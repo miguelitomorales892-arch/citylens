@@ -8,9 +8,17 @@
 
 [**快速开始**](#快速开始)　·　[**界面演示**](#界面演示)　·　[**前后端对照**](docs/frontend-coverage.md)　·　[**接口索引**](docs/api.md)　·　[**下载源码 ZIP**](https://github.com/miguelitomorales892-arch/citylens/archive/refs/heads/main.zip)
 
-[项目功能](#项目功能) · [管理后台](#管理后台) · [抢券与履约](#抢券与履约) · [缓存与消息](#缓存与消息) · [构建与测试](#构建与测试)
+[项目功能](#项目功能) · [系统架构](#系统架构) · [管理后台](#管理后台) · [抢券与履约](#抢券与履约) · [缓存与消息](#缓存与消息) · [压测与故障恢复](#压测与故障恢复) · [构建与测试](#构建与测试)
 
 </div>
+
+觅城是一个可以在本地运行的城市探索与优惠券交易应用。顾客能在地图上找店、看探店笔记、抢限时券，店员能核销到店凭证，运营人员能在独立后台核对库存和异常订单。仓库包含网页、Java 服务、示例数据、数据库迁移、容器编排和自动化测试。
+
+| 想了解什么 | 推荐从这里开始 |
+| --- | --- |
+| 跑通一次完整体验 | [启动服务](#快速开始) → [核对网页和 API](#启动自检) → [领取一张券](#试一次从探店到领券) |
+| 读懂一次门店查询 | [请求路径](#系统架构) → [源码导航](#源码导航) → [缓存更新](#缓存与消息) |
+| 看高并发下会不会多扣库存 | [受理与建单时序](#抢券与履约) → [异常恢复](#中断后谁来接手) → [逐单核对与复测](docs/seckill-load.md) |
 
 ## 界面演示
 
@@ -36,6 +44,44 @@
 | 到店 | 持券人出示短时凭证，店员按门店授权核销，商家查看经营数据 | [核销](src/main/java/com/citylens/controller/VoucherUseController.java) · [经营看板](src/main/java/com/citylens/controller/MerchantController.java) |
 | 管理 | 维护门店、发放普通券与限时券、查看经营数据、核对库存、复核异常任务和投递事件 | [管理后台](#管理后台) · [运营接口](src/main/java/com/citylens/reliability/OperationsController.java) |
 
+## 系统架构
+
+后端是一个按业务模块组织的 Spring Boot 应用。HTTP 接口、定时任务和消息消费者运行在同一 Java 进程中。下图展示默认开发环境中的数据流，箭头上的文字说明各组件的职责。
+
+```mermaid
+flowchart LR
+    UI["浏览器 · Vue"] -->|"页面和 /api 请求"| NG["Nginx"]
+    NG -->|"去掉 /api 前缀"| APP["Java 21 · Spring Boot 4"]
+    APP -->|"MyBatis-Plus"| DB[("MySQL 8")]
+    APP -->|"共享缓存"| MC[("Memcached")]
+    APP <-->|"会话、GEO、Lua、Stream"| RD[("Redis")]
+    DB -->|"行变更"| CDC["Canal"]
+    CDC -->|"通知缓存失效"| APP
+    APP -->|"履约与延迟任务"| MQ["RocketMQ"]
+    MQ -->|"消费、去重"| APP
+    APP -->|"行为事件"| KF["Kafka"]
+    KF -->|"统计、热榜"| APP
+```
+
+以分类查询为例，浏览器请求 `GET /api/shop-type/list`。[Nginx](dev/nginx.conf) 将它转发为 Java 端的 `GET /shop-type/list`。查店详情时，应用还会尝试复用请求内缓存和进程内的 Caffeine，再访问共享缓存与数据库。网页上的抢券进度和站内消息使用 SSE，经同一个代理转发。
+
+| 运行方式 | 包含的能力 | 适合做什么 |
+| --- | --- | --- |
+| [开发 Compose](dev/docker-compose.yml) | 网页、Java、MySQL、Redis、Memcached、Canal、RocketMQ 和 Kafka，默认开启消息履约与行为分析 | 验证页面、缓存失效、抢券与热榜 |
+| [单独运行 Java](src/main/resources/application.yaml) | 需自行准备 MySQL、Redis 和连接配置。Memcached、Canal、RocketMQ 与行为分析默认关闭 | 在 IDE 调试控制器和业务方法 |
+| [测试 Compose](dev/docker-compose.test.yml) | 独立测试库、缓存和消息服务，测试进程将源码复制到临时目录执行 | 复现集成用例与压测，避免改动演示数据 |
+
+### 源码导航
+
+| 要跟踪的行为 | 网页入口 | 服务端关键位置 | 可对照的测试 |
+| --- | --- | --- | --- |
+| 在地图上筛选附近门店 | [列表与筛选](frontend/scripts/shop-explorer.js) · [地图](frontend/scripts/shop-map.js) | [ShopController](src/main/java/com/citylens/controller/ShopController.java) · [ShopServiceImpl](src/main/java/com/citylens/service/impl/ShopServiceImpl.java) | [筛选边界](src/test/java/com/citylens/ShopSearchBoundaryTest.java) |
+| 一次查出本页门店的券 | [门店分页与批量查券](frontend/scripts/app.js#L654) | [VoucherController](src/main/java/com/citylens/controller/VoucherController.java) · [VoucherServiceImpl](src/main/java/com/citylens/service/impl/VoucherServiceImpl.java) | [批量查券](src/test/java/com/citylens/VoucherBatchIntegrationTest.java) |
+| 查询抢券进度、追踪订单状态 | [预约进度](frontend/scripts/reservation.js) · [状态流水](frontend/scripts/order-history.js) | [SeckillServiceImpl](src/main/java/com/citylens/service/impl/SeckillServiceImpl.java) · [OrderTransitionServiceImpl](src/main/java/com/citylens/service/impl/OrderTransitionServiceImpl.java) | [交易全程](src/test/java/com/citylens/JourneyIntegrationTest.java) |
+| 检查后台操作权限 | [后台会话](frontend/scripts/admin-access.js) · [运营操作](frontend/scripts/admin-ops.js) | [AccessGuard](src/main/java/com/citylens/reliability/AccessGuard.java) · [AdminPolicy](src/main/java/com/citylens/auth/AdminPolicy.java) | [后台权限](src/test/java/com/citylens/reliability/AdminAccessIntegrationTest.java) |
+
+从表结构入手可以先看[初始数据](src/main/resources/db/citylens.sql)，再按版本阅读 [Flyway 迁移](src/main/resources/db/migration)。SQL 集中在 [Mapper XML](src/main/resources/mapper)，Java 接口位于 [mapper 包](src/main/java/com/citylens/mapper)。
+
 ## 快速开始
 
 准备 Docker Compose v2 和 Node.js 18 或更高版本。在仓库根目录执行以下命令。首次启动会下载镜像和 Maven 依赖，部分中间件镜像使用 Linux AMD64。
@@ -52,6 +98,19 @@ docker compose --env-file .env -f dev/docker-compose.yml logs -f java
 
 > [!NOTE]
 > [初始化脚本](dev/init-env.mjs)在本机生成四个独立的随机值，写入已忽略的 `.env`。已有文件会保留。请妥善保存它，已有 MySQL 数据卷的口令不会随文件自动更新。开发环境仅向本机映射网页和 API 端口。
+
+### 启动自检
+
+静态页面可能先于 Java 服务就绪。下面的检查使用默认端口，无需账号，也不会下单。如果修改了端口，请同时替换链接中的端口号。
+
+| 检查 | 正常结果 | 出现偏差时先查什么 |
+| --- | --- | --- |
+| `docker compose --env-file .env -f dev/docker-compose.yml ps -a` | 数据库和消息服务正常运行。名称带 `init` 的一次性初始化容器成功后会以 0 退出 | 查看退出码非 0 的初始化容器日志，确认镜像、依赖和数据卷可用 |
+| [Java 健康检查](http://127.0.0.1:8081/actuator/health) | 返回 `status: UP` | 检查 Java 日志中的第一条启动错误、数据库连接和迁移结果 |
+| [直连分类列表](http://127.0.0.1:8081/shop-type/list) 与 [代理分类列表](http://127.0.0.1:8080/api/shop-type/list) | 两边的 `success` 都为 `true`，分类 ID 和名称一致 | 仅代理失败时检查网页端口和 `/api` 转发。两边都失败时先查 Java 服务 |
+| [后台会话](http://127.0.0.1:8080/api/admin/session) | 未附带登录令牌时返回 HTTP 401 | 登录后仍需由后台页面在请求中携带令牌。普通账号会收到 HTTP 403 |
+
+若首页能加载但请求返回 502，可先用 `docker compose --env-file .env -f dev/docker-compose.yml logs --tail=100 java web` 对照两个服务的日志。已有数据卷遇到认证失败时，先核对创建数据卷时的凭据，保留原数据。
 
 ### 地图与收藏
 
@@ -109,6 +168,14 @@ docker compose --env-file .env -f dev/docker-compose.yml up -d canal
 
 后台使用独立页面 `/admin.html`。默认没有管理员。普通顾客和只获得门店授权的店员看不到管理入口，店员仍可按原授权核销和查看本店经营数据。
 
+| 身份 | 可操作的范围 | 服务端依据 |
+| --- | --- | --- |
+| 顾客 | 查看本人收藏、订单和抢券进度，出示本人的核销凭证 | [登录令牌与请求身份](src/main/java/com/citylens/utils/RefreshTokenInterceptor.java) |
+| 门店操作员 | 对已授权门店进行核销、查看经营看板 | [核销校验](src/main/resources/mapper/VoucherRedemptionMapper.xml)和[商户服务](src/main/java/com/citylens/service/impl/MerchantServiceImpl.java)依据 `tb_shop_operator` 中的门店与用户关系判断 |
+| 平台管理员 | 管理门店和券、复核任务、执行运营操作 | [管理员策略](src/main/java/com/citylens/auth/AdminPolicy.java)校验服务端配置的账号 ID。核销和商户看板仍需对应门店授权 |
+
+### 配置管理员
+
 1. 先用准备授权的账号登录。在浏览器开发者工具的网络面板中查看 `GET /api/user/me` 的响应，确认 `data.id` 对应本人。
 2. 在本机 `.env` 的 `CITYLENS_ADMIN_IDS` 中填入已存在的账号 ID。多个 ID 用英文逗号分隔。直接运行 Java 时使用环境变量 `CITYLENS_CATALOG_ADMIN_IDS`。
 3. 在项目根目录执行 `docker compose --env-file .env -f dev/docker-compose.yml up -d java`。服务就绪后刷新页面，从桌面顶部导航或手机端「我的」进入「管理后台」。撤权时移除对应 ID，再执行同一命令。
@@ -139,7 +206,10 @@ sequenceDiagram
     R->>R: 预占库存并写入 Stream
     A-->>C: 受理成功，返回订单号
     W->>R: 读取 Stream 任务
-    W->>D: 保存预约与 Outbox 任务
+    W->>D: 登记预约并提交
+    W->>D: 在独立事务中登记 Outbox 履约任务
+    D-->>W: 履约任务已提交
+    W->>R: 确认 Stream 消息
     W->>Q: 投递履约消息
     Q-->>W: 消费并核对预约
     W->>D: 条件扣库存、创建订单、更新预约
@@ -149,18 +219,47 @@ sequenceDiagram
 
 上图展示完整 Compose 环境中的成功路径。[Lua 脚本](src/main/resources/seckill.lua)在一次执行内完成资格校验、库存预占和入队。客户端可用 `GET /voucher-order/requests/{id}` 查询处理结果，或在同一路径后加 `/events` 订阅 SSE。预约状态 `SUCCESS` 表示订单已落库，支付结果需另查订单。
 
+### 中断后谁来接手
+
+| 场景 | 处理方式 | 如何核对 |
+| --- | --- | --- |
+| 用户抢到最后一张券后重试 | 活动有效期内，Lua 先查用户集合和用户到订单的映射，再判断余量。任一索引命中就进入原订单查询分支 | 对比两次返回的订单号，确认库存只扣一次。入口限流可能提前返回 429 |
+| Redis 已预占，履约任务还未持久化 | [Stream 消费端](src/main/java/com/citylens/service/impl/SeckillServiceImpl.java)在履约任务提交后才确认消息。中断时未确认记录仍可重新处理 | 核对 Stream 待确认消息和 [预约状态](src/main/resources/mapper/SeckillReservationMapper.xml) |
+| 业务消息发送失败 | [Outbox 投递任务](src/main/java/com/citylens/service/impl/OutboxRelayServiceImpl.java)按退避策略重试，达到 [10 次发送上限](src/main/java/com/citylens/messaging/DeliveryRetryPolicy.java)后转入 `REVIEW` | 管理员可查看 `GET /ops/outbox`，先定位失败原因，再决定是否重试 |
+| 发送成功后未及时消费 | [超期任务](src/main/resources/mapper/BusinessOutboxMapper.xml)保留原事件编号重新排队，[消费端](src/main/java/com/citylens/service/impl/BusinessEventServiceImpl.java)按消费者组和事件编号去重 | 对照 `tb_message_inbox` 消费回执和订单状态流水，检查业务结果是否只生效一次 |
+| 库存对账刚好遇到订单提交 | [库存对账查询](src/main/resources/mapper/SeckillVoucherMapper.xml)在同一数据库快照中读取库存与订单。Redis 预占和 MySQL 落库之间可能存在短时差额 | 用 `GET /ops/seckill/{id}/reconcile` 核对活动，结合待处理预约判断差额来源 |
+
+上表按开发 Compose 默认配置说明。只有同时开启 RocketMQ 和抢券消息履约，Stream 消费端才会把任务交给业务 Outbox。关闭其中任一开关时，消费端直接调用建单逻辑。两条路径都需要处理重复投递。
+
 ## 缓存与消息
 
 | 问题 | 处理方式 | 代码 |
 | --- | --- | --- |
-| 同一请求多次查店 | 依次查询请求内缓存、Caffeine、Memcached、Redis 和 MySQL，用版本校验阻止过期数据回填 | [CacheClient](src/main/java/com/citylens/utils/CacheClient.java) |
-| 数据库直接更新后缓存过期 | Canal 消费行变更，触发相关缓存失效 | [CanalCacheConsumer](src/main/java/com/citylens/cache/CanalCacheConsumer.java) |
+| 同一请求多次查店 | 详情数据依次从请求内缓存、Caffeine、Memcached、Redis 和 MySQL 读取。读取 Memcached 前还会向 Redis 查询版本，阻止过期数据回填 | [CacheClient](src/main/java/com/citylens/utils/CacheClient.java) |
+| 数据库被直接更新 | Canal 订阅店铺、普通券和秒杀券三张表的行变更，触发相关缓存失效 | [CanalCacheConsumer](src/main/java/com/citylens/cache/CanalCacheConsumer.java) |
 | 事务提交后消息投递失败 | 在业务事务中记录 Outbox，后台重投，消费端按事件去重 | [OutboxRelayServiceImpl](src/main/java/com/citylens/service/impl/OutboxRelayServiceImpl.java) |
-| 浏览事件重放 | Kafka 消费端先按事件编号去重、聚合入库，再确认消费进度 | [KafkaBehaviorTransport](src/main/java/com/citylens/analytics/KafkaBehaviorTransport.java) |
+| 行为事件重放 | Kafka 消费端先按事件编号去重、聚合入库，再确认消费进度 | [KafkaBehaviorTransport](src/main/java/com/citylens/analytics/KafkaBehaviorTransport.java) |
+
+**为什么订单已经可用，热榜上的数字却还没变？** 订单履约和行为统计各有进度。RocketMQ 处理履约等业务任务，订单创建和支付再由[业务事件投影](src/main/java/com/citylens/service/impl/BusinessProjectionServiceImpl.java)写入 `tb_behavior_outbox`，等待 Kafka 消费。统计延迟时可按事件编号查看[行为发件记录和去重表](src/main/resources/mapper/BehaviorMapper.xml)。订单是否成立以订单及预约记录为准。
+
+[门店详情浏览](src/main/java/com/citylens/service/impl/BehaviorJournalServiceImpl.java)采用尽力投递。消息服务不可用时，这类访问统计可能缺失。[评论、点赞和关注](src/main/java/com/citylens/service/impl/ActivityServiceImpl.java)等行为有持久化发件记录，可继续跟踪投递进度。
 
 [104 个业务接口与 2 个运行状态入口](docs/api.md)按功能分组，可直接跳转到源码。访问网页代理时路径加 `/api`，直连 Java 服务时使用原路径。登录请求返回的令牌放在 `authorization` 请求头中。
 
 [前后端接口对照表](docs/frontend-coverage.md)列出用户前台和管理后台直接使用的 93 个接口，标出替代路径、渠道回调和仅由服务端使用的接口。
+
+## 压测与故障恢复
+
+以下数据来自仓库已有的[单机 Docker 压测报告](docs/seckill-load.md)。测试使用合成账号、预建登录会话和免费限时券，保留用户及全站限流，最高使用 512 个并发客户端。每组各跑 6 个场景。
+
+| 运行条件 | 总请求 | HTTP 429 | 售罄 | 返回原单 | 唯一订单 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 正常运行 | 42,304 | 34,190 | 4,877 | 1,524 | 1,713 |
+| 分别短暂停止 RocketMQ 和 Kafka 后恢复 | 42,304 | 32,807 | 5,592 | 2,192 | 1,713 |
+
+两组额外重放了 324 条 RocketMQ 履约消息。[逐单核对程序](src/test/java/com/citylens/load/SeckillLedger.java)按订单号比对 Redis 受理、MySQL 库存和订单、RocketMQ 消费回执及 Kafka 行为事件。这两组最终未发现超卖、重复下单或受测事件缺失。
+
+在 10,000 个账号抢 256 张券的正常场景中，入口 P95 为 133.4 毫秒，包含 7,706 次限流响应。从最后一次 HTTP 请求结束算起，全部订单落库又用时 7.559 秒，Kafka 两类行为全部入库用时 14.109 秒。三项指标分别反映入口响应、订单完成和统计追平。结果仅覆盖该配置和负载，不能直接推算生产吞吐量。
 
 ## 构建与测试
 
@@ -180,11 +279,13 @@ docker compose --env-file .env -f dev/docker-compose.test.yml run --rm test
 docker compose --env-file .env -f dev/docker-compose.test.yml down
 ```
 
-[抢券并发压测与消息核对](docs/seckill-load.md)覆盖 6 个场景，最高 512 个并发客户端、单轮 10,000 个合成账号。按订单号核对 Redis 受理记录、MySQL 库存、RocketMQ 履约与 Kafka 行为事件，并验证重复投递和短时服务暂停后的恢复。压测需单独启动，不影响常规回归测试。
+常规回归不会启动大规模压测。需要复测时按[独立压测步骤](docs/seckill-load.md#本地复测)创建单独的 Compose 项目，使用其中的临时数据库和消息服务。只在这套临时环境里执行故障演练。
 
 [RocketMQ 集成测试](src/test/java/com/citylens/messaging/RocketMqIntegrationTest.java)使用实际的业务和延时主题，检查重复消费、投递恢复、到期关单和抢购履约。其中 `orderAndPaymentTravelThroughRocketMqThenKafka` 在同一笔订单上核对 RocketMQ 消费回执、Kafka 发送确认及最终的下单与模拟付款记录。[Kafka 集成测试](src/test/java/com/citylens/analytics/KafkaBehaviorIntegrationTest.java)还核对重放消息的分区位点、统计去重和异常隔离。
 
 可从[端到端交易测试](src/test/java/com/citylens/JourneyIntegrationTest.java)、[库存与重复提交测试](src/test/java/com/citylens/reliability/ReliabilityIntegrationTest.java)和[消息消费测试](src/test/java/com/citylens/messaging/MessagingIntegrationTest.java)查看具体断言。
+
+## 地图与前端资源
 
 地图使用 [Leaflet 1.9.4](frontend/vendor/leaflet/LICENSE)，底图来自 [OpenFreeMap](https://openfreemap.org/) 和 [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)，数据采用 [OpenMapTiles](https://openmaptiles.org/) 的图层结构。
 
