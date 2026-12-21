@@ -769,6 +769,27 @@ class ReliabilityIntegrationTest {
   }
 
   @Test
+  void adminQueueOnlyReturnsTheOrderReferenceNeededForFulfillment() {
+    jdbc.update(
+        "INSERT INTO tb_business_outbox(kind,aggregate_id,user_id,state) "
+            + "VALUES('FOLLOW',201,202,'REVIEW'),('SECKILL_FULFILL',203,204,'REVIEW')");
+    String token = "test-outbox-fields";
+    redis.opsForHash().put("login:token:" + token, "id", "1010");
+    try {
+      List<?> rows = (List<?>) outboxPage("?state=REVIEW", token).getData();
+      assertEquals(2, rows.size());
+      Map<?, ?> follow = (Map<?, ?>) rows.get(0);
+      Map<?, ?> order = (Map<?, ?>) rows.get(1);
+      assertFalse(follow.containsKey("user_id"));
+      assertFalse(follow.containsKey("aggregate_id"));
+      assertFalse(order.containsKey("user_id"));
+      assertEquals("203", order.get("aggregate_id").toString());
+    } finally {
+      redis.delete("login:token:" + token);
+    }
+  }
+
+  @Test
   void adminCanFindReviewEventBeyondFirstHundredUnfinishedEvents() {
     // 前 100 条等待消费，第 101 条待核对，最后插入的已完成任务必须从列表和总数中同时排除。
     jdbc.update(

@@ -1,9 +1,10 @@
 package com.citylens.controller;
 
 import com.citylens.dto.Result;
+import com.citylens.dto.ShopForm;
 import com.citylens.dto.ShopSearchDTO;
-import com.citylens.entity.Shop;
 import com.citylens.service.IShopService;
+import com.citylens.service.IShopTypeService;
 import com.citylens.utils.UserHolder;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.Cookie;
@@ -38,6 +39,9 @@ public class ShopController {
 
   @Resource
   private IShopService shopService;
+
+  @Resource
+  private IShopTypeService shopTypeService;
 
   /**
    * 根据id查询商铺信息
@@ -119,8 +123,8 @@ public class ShopController {
    * @return 商铺id
    */
   @PostMapping
-  public Result saveShop(@RequestBody Shop shop) {
-    return shopService.saveShop(shop);
+  public Result saveShop(@RequestBody ShopForm shop) {
+    return writeShop(shop, true);
   }
 
   /**
@@ -130,9 +134,19 @@ public class ShopController {
    * @return 无
    */
   @PutMapping
-  public Result updateShop(@RequestBody Shop shop) {
-    // 写入数据库
-    return shopService.update(shop);
+  public Result updateShop(@RequestBody ShopForm shop) {
+    return writeShop(shop, false);
+  }
+
+  private Result writeShop(ShopForm form, boolean create) {
+    String error = form.validate(create);
+    if (error != null) {
+      return Result.fail(error);
+    }
+    if (form.typeId() != null && shopTypeService.getById(form.typeId()) == null) {
+      return Result.fail("门店分类不存在");
+    }
+    return create ? shopService.saveShop(form.toShop()) : shopService.update(form.toShop());
   }
 
   /**

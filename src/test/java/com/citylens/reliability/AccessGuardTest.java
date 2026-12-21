@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.citylens.auth.AdminPolicy;
 import com.citylens.dto.UserDTO;
 import com.citylens.utils.RefreshTokenInterceptor;
 import com.citylens.utils.UserHolder;
@@ -35,15 +36,14 @@ class AccessGuardTest {
             new MockHttpServletRequest(), new MockHttpServletResponse(), new Object());
     MockHttpServletResponse response = new MockHttpServletResponse();
     assertFalse(
-        new AccessGuard(mock(RateLimiter.class))
+        new AccessGuard(mock(RateLimiter.class), new AdminPolicy(""))
             .preHandle(new MockHttpServletRequest("GET", "/user/me"), response, new Object()));
     assertEquals(401, response.getStatus());
   }
 
   @Test
   void publicReadsStayOpenButAnonymousAndNonAdminWritesAreRejected() throws Exception {
-    AccessGuard guard = new AccessGuard(mock(RateLimiter.class));
-    ReflectionTestUtils.setField(guard, "admins", "1010");
+    AccessGuard guard = new AccessGuard(mock(RateLimiter.class), new AdminPolicy("1010"));
     assertTrue(
         guard.preHandle(
             new MockHttpServletRequest("GET", "/shop/1"),
@@ -78,7 +78,7 @@ class AccessGuardTest {
       throws Exception {
     RateLimiter limits = mock(RateLimiter.class);
     when(limits.allow(anyString(), eq(60), eq(60000L))).thenReturn(true);
-    AccessGuard guard = new AccessGuard(limits);
+    AccessGuard guard = new AccessGuard(limits, new AdminPolicy(""));
     assertTrue(
         guard.preHandle(
             new MockHttpServletRequest("GET", "/experience/cache"),
@@ -103,7 +103,7 @@ class AccessGuardTest {
 
   @Test
   void publicExperienceIsRateLimitedBeforeDataAccess() throws Exception {
-    AccessGuard guard = new AccessGuard(mock(RateLimiter.class));
+    AccessGuard guard = new AccessGuard(mock(RateLimiter.class), new AdminPolicy(""));
     MockHttpServletResponse response = new MockHttpServletResponse();
     assertFalse(
         guard.preHandle(
@@ -113,7 +113,7 @@ class AccessGuardTest {
 
   @Test
   void monitoringCredentialOnlyGrantsReadAccessToMetrics() throws Exception {
-    AccessGuard guard = new AccessGuard(mock(RateLimiter.class));
+    AccessGuard guard = new AccessGuard(mock(RateLimiter.class), new AdminPolicy(""));
     String credential = java.util.UUID.randomUUID().toString();
     ReflectionTestUtils.setField(guard, "monitorToken", credential);
     MockHttpServletRequest request = new MockHttpServletRequest("GET", "/actuator/prometheus");

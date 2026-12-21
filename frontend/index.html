@@ -37,6 +37,9 @@
             <span>{{ link.label }}</span>
             <b v-if="link.key === 'inbox' && inboxUnread > 0">{{ inboxUnread > 99 ? '99+' : inboxUnread }}</b>
           </a>
+          <a v-if="user && adminLink && !pageHidden" class="admin-entry" href="/admin.html">
+            <i class="el-icon-monitor" aria-hidden="true"></i>管理后台
+          </a>
         </nav>
         <div class="rail-art" aria-hidden="true"></div>
       </header>
@@ -381,6 +384,11 @@
               :api="requestApi" :author-id="profileUser.id" :key="'author-'+profileUser.id"></author-connections>
           </section>
           <div v-if="isOwnProfile" class="profile-navigation">
+            <a v-if="user && adminLink && !pageHidden" class="admin-entry" href="/admin.html">
+              <i class="el-icon-monitor" aria-hidden="true"></i>
+              <div><h3>管理后台</h3><p>门店、发券与运营</p></div>
+              <i class="el-icon-arrow-right" aria-hidden="true"></i>
+            </a>
             <a href="/orders.html"
               ><i class="el-icon-tickets" aria-hidden="true"></i>
               <div>

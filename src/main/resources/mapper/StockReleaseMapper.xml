@@ -67,9 +67,7 @@
             UNION
             SELECT order_id FROM tb_stock_release WHERE voucher_id=#{voucherId}
         )
-        SELECT t.order_id,#{voucherId} AS voucher_id,COALESCE(o.user_id,r.user_id) AS user_id,
-               o.status+0 AS status,r.state AS reservation_state,x.state,x.reason,
-               x.before_stock,x.after_stock,x.redis_before,x.redis_after,x.created_at,x.updated_at,
+        SELECT t.order_id,x.before_stock,x.after_stock,x.redis_before,x.redis_after,
                CASE
                  WHEN o.id IS NULL AND r.state='PROCESSING' AND x.order_id IS NULL THEN 'PROCESSING'
                  WHEN o.id IS NULL AND r.state='REVIEW' AND x.order_id IS NULL THEN 'REVIEW'

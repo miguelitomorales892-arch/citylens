@@ -4,7 +4,7 @@
 
 表中路径供 Java 服务直连使用。经过网页代理时加 `/api`。点击用途可跳到接口定义，查看请求参数与返回类型。
 
-登录后将原始令牌放在 `authorization` 请求头。店员权限由店铺授权决定，`/ops/` 需要管理员权限。浏览器请以字符串保存长整型订单号。
+登录后将原始令牌放在 `authorization` 请求头。门店授权只适用于店员业务。管理会话、门店与优惠券写入及全部 `/ops/` 请求均要求[平台管理员权限](../README.md#管理后台)。未登录返回 401，权限不足返回 403。浏览器请以字符串保存长整型订单号。
 
 [登录与个人资料](#登录与个人资料) · [店铺探索](#店铺探索) · [探店社区](#探店社区) · [优惠券与订单](#优惠券与订单) · [商户与观察](#商户与观察) · [运营与复核](#运营与复核) · [运行状态](#运行状态)
 
@@ -15,6 +15,7 @@
 | POST | `/user/code` | [申请手机验证码](../src/main/java/com/citylens/controller/UserController.java#L40) |
 | POST | `/user/login` | [验证码登录](../src/main/java/com/citylens/controller/UserController.java#L51) |
 | POST | `/user/logout` | [退出登录](../src/main/java/com/citylens/controller/UserController.java#L62) |
+| GET | `/admin/session` | [核验管理员会话](../src/main/java/com/citylens/controller/AdminController.java#L14) |
 | GET | `/user/me` | [当前登录用户](../src/main/java/com/citylens/controller/UserController.java#L67) |
 | GET | `/user/info/{id}` | [个人资料](../src/main/java/com/citylens/controller/UserController.java#L74) |
 | GET | `/user/{id}` | [用户公开信息](../src/main/java/com/citylens/controller/UserController.java#L79) |
@@ -30,15 +31,15 @@
 | 方法 | 路径 | 用途 |
 | --- | --- | --- |
 | GET | `/shop-type/list` | [全部店铺分类](../src/main/java/com/citylens/controller/ShopTypeController.java#L22) |
-| GET | `/shop/{id}` | [查看店铺并记录访问](../src/main/java/com/citylens/controller/ShopController.java#L53) |
-| GET | `/shop/search` | [组合筛选与距离排序](../src/main/java/com/citylens/controller/ShopController.java#L87) |
-| GET | `/shop/catalog` | [跨分类分页浏览](../src/main/java/com/citylens/controller/ShopController.java#L93) |
-| GET | `/shop/batch` | [按 ID 批量查询](../src/main/java/com/citylens/controller/ShopController.java#L104) |
-| GET | `/shop/areas` | [可用商圈](../src/main/java/com/citylens/controller/ShopController.java#L110) |
-| POST | `/shop` | [创建店铺](../src/main/java/com/citylens/controller/ShopController.java#L121) |
-| PUT | `/shop` | [更新店铺](../src/main/java/com/citylens/controller/ShopController.java#L132) |
-| GET | `/shop/of/type` | [按分类与可选位置分页](../src/main/java/com/citylens/controller/ShopController.java#L145) |
-| GET | `/shop/of/name` | [按名称检索](../src/main/java/com/citylens/controller/ShopController.java#L161) |
+| GET | `/shop/{id}` | [查看店铺并记录访问](../src/main/java/com/citylens/controller/ShopController.java#L57) |
+| GET | `/shop/search` | [组合筛选与距离排序](../src/main/java/com/citylens/controller/ShopController.java#L91) |
+| GET | `/shop/catalog` | [跨分类分页浏览](../src/main/java/com/citylens/controller/ShopController.java#L97) |
+| GET | `/shop/batch` | [按 ID 批量查询](../src/main/java/com/citylens/controller/ShopController.java#L108) |
+| GET | `/shop/areas` | [可用商圈](../src/main/java/com/citylens/controller/ShopController.java#L114) |
+| POST | `/shop` | [创建店铺](../src/main/java/com/citylens/controller/ShopController.java#L125) |
+| PUT | `/shop` | [更新店铺](../src/main/java/com/citylens/controller/ShopController.java#L136) |
+| GET | `/shop/of/type` | [按分类与可选位置分页](../src/main/java/com/citylens/controller/ShopController.java#L159) |
+| GET | `/shop/of/name` | [按名称检索](../src/main/java/com/citylens/controller/ShopController.java#L175) |
 | GET | `/shop/hot-ranking` | [按时间窗口查询热度榜](../src/main/java/com/citylens/analytics/ShopHeatController.java#L18) |
 | GET | `/shop/recommendations` | [获取店铺推荐，可选经纬度](../src/main/java/com/citylens/controller/RecommendationController.java#L18) |
 | GET | `/user/interests` | [查看个人兴趣](../src/main/java/com/citylens/controller/InterestController.java#L17) |
@@ -122,7 +123,7 @@
 | GET | `/ops/activity` | [查询店铺活动统计](../src/main/java/com/citylens/controller/ActivityController.java#L17) |
 | GET | `/ops/visitors` | [按店铺汇总访客](../src/main/java/com/citylens/controller/VisitorStatsController.java#L17) |
 | GET | `/ops/consistency` | [检查数据一致性](../src/main/java/com/citylens/controller/ConsistencyController.java#L19) |
-| POST | `/ops/consistency` | [按类型执行修复，需显式开启](../src/main/java/com/citylens/controller/ConsistencyController.java#L27) |
+| POST | `/ops/consistency` | [按类型和批次核对并修复](../src/main/java/com/citylens/controller/ConsistencyController.java#L27) |
 | GET | `/ops/seckill/tasks` | [待复核的预约](../src/main/java/com/citylens/reliability/OperationsController.java#L20) |
 | GET | `/ops/seckill/dead-letters` | [抢券死信](../src/main/java/com/citylens/reliability/OperationsController.java#L25) |
 | GET | `/ops/outbox` | [未完成的业务事件](../src/main/java/com/citylens/reliability/OperationsController.java#L30) |

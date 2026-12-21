@@ -92,20 +92,16 @@ public class ConsistencyServiceImpl implements IConsistencyService {
         }
         checks.audit(kind, user, target, original.actual(), current, state, attempts);
       }
-      details.add(
-          Map.of(
-              "user_id",
-              user,
-              "target_id",
-              target,
-              "before",
-              original.actual(),
-              "expected",
-              original.expected(),
-              "after",
-              current,
-              "state",
-              state));
+      // 操作审计在服务端保留完整主键，网页无需知道关注关系两端或收件人身份。
+      Map<String, Object> detail = new HashMap<>();
+      if ("LIKE".equals(kind) || "BLOG".equals(kind)) {
+        detail.put("target_id", target);
+      }
+      detail.put("before", original.actual());
+      detail.put("expected", original.expected());
+      detail.put("after", current);
+      detail.put("state", state);
+      details.add(detail);
     }
     long next = rows.size() < limit ? 0 : number(rows.getLast(), "scan_id");
     return Result.ok(

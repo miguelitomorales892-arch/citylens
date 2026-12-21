@@ -31,6 +31,8 @@ public class RefreshTokenInterceptor implements AsyncHandlerInterceptor {
     if (isStreamCompletion(request)) {
       return true;
     }
+    // 缺失、过期或无效的令牌均不得沿用工作线程残留的身份。
+    UserHolder.removeUser();
     // 1.获取请求头中的token
     String token = request.getHeader("authorization");
     if (StrUtil.isBlank(token)) {
@@ -45,6 +47,9 @@ public class RefreshTokenInterceptor implements AsyncHandlerInterceptor {
     }
     // 5.将查询到的hash数据转为UserDTO
     UserDTO userDTO = BeanUtil.fillBeanWithMap(userMap, new UserDTO(), false);
+    if (userDTO.getId() == null || userDTO.getId() <= 0) {
+      return true;
+    }
     // 6.存在，保存用户信息到 ThreadLocal
     UserHolder.saveUser(userDTO);
     // 7.刷新token有效期

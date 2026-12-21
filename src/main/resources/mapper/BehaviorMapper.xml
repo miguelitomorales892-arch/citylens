@@ -3,14 +3,14 @@
 <mapper namespace="com.citylens.mapper.BehaviorMapper">
 
     <select id="selectUnsentEvents" resultType="map">
-        SELECT *
+        SELECT event_id,shop_id,state,attempts,created_at
         FROM tb_behavior_outbox
         WHERE state&lt;&gt;'SENT'
         ORDER BY created_at LIMIT 100
     </select>
 
     <select id="selectFailures" resultType="map">
-        SELECT *
+        SELECT topic,partition_id,message_offset,created_at
         FROM tb_behavior_failure
         ORDER BY created_at DESC LIMIT 100
     </select>

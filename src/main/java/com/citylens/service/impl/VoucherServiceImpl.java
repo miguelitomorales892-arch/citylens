@@ -1,6 +1,7 @@
 package com.citylens.service.impl;
 
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
+import com.citylens.auth.AdminPolicy;
 import com.citylens.cache.VoucherCatalog;
 import com.citylens.dto.Result;
 import com.citylens.entity.SeckillVoucher;
@@ -12,12 +13,10 @@ import com.citylens.service.ISeckillVoucherService;
 import com.citylens.service.IShopService;
 import com.citylens.service.IVoucherService;
 import com.citylens.utils.CacheClient;
-import com.citylens.utils.UserHolder;
 import jakarta.annotation.Resource;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -26,7 +25,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -177,19 +175,12 @@ public class VoucherServiceImpl extends ServiceImpl<VoucherMapper, Voucher>
   @Resource
   private IShopService shopService;
 
-  @Value("${citylens.catalog-admin-ids:}")
-  private String catalogAdminIds;
-
-  private boolean canManage() {
-    return UserHolder.getUser() != null
-        && Arrays.stream(catalogAdminIds.split(","))
-            .map(String::trim)
-            .anyMatch(id -> id.equals(UserHolder.getUser().getId().toString()));
-  }
+  @Resource
+  private AdminPolicy admins;
 
   private String validate(Voucher v, boolean seckill) {
-    if (!canManage()) {
-      return "当前账号没有演示商品管理权限";
+    if (!admins.currentUserIsAdmin()) {
+      return "当前账号没有发券权限";
     }
     if (v.getId() != null
         || v.getShopId() == null
@@ -236,7 +227,7 @@ public class VoucherServiceImpl extends ServiceImpl<VoucherMapper, Voucher>
   @Override
   public Result capabilities() {
     Map<String, Object> data = new HashMap<>();
-    data.put("can_create_voucher", canManage());
+    data.put("can_create_voucher", admins.currentUserIsAdmin());
     data.put("server_time", LocalDateTime.now().toString());
     data.put("server_zone", ZoneId.systemDefault().toString());
     return Result.ok(data);

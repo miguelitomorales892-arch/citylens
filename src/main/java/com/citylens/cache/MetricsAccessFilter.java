@@ -1,5 +1,6 @@
 package com.citylens.cache;
 
+import com.citylens.auth.AdminPolicy;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -7,7 +8,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.util.Arrays;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -25,11 +25,11 @@ public class MetricsAccessFilter extends OncePerRequestFilter {
   @Value("${citylens.monitor-token:}")
   private String monitorToken;
 
-  @Value("${citylens.catalog-admin-ids:}")
-  private String admins;
+  private final AdminPolicy admins;
 
-  public MetricsAccessFilter(StringRedisTemplate redis) {
+  public MetricsAccessFilter(StringRedisTemplate redis, AdminPolicy admins) {
     this.redis = redis;
+    this.admins = admins;
   }
 
   @Override
@@ -56,14 +56,10 @@ public class MetricsAccessFilter extends OncePerRequestFilter {
                 ("Bearer " + monitorToken).getBytes(StandardCharsets.UTF_8),
                 authorization.getBytes(StandardCharsets.UTF_8));
       }
-      if (!authorized && admins != null && !admins.isEmpty()) {
+      if (!authorized && admins.enabled()) {
         try {
           Object id = redis.opsForHash().get("login:token:" + authorization, "id");
-          authorized =
-              id != null
-                  && Arrays.stream(admins.split(","))
-                      .map(String::trim)
-                      .anyMatch(admin -> admin.equals(id.toString()));
+          authorized = id != null && admins.contains(id.toString());
         } catch (RuntimeException unavailable) {
           response.sendError(503, "Monitoring authentication unavailable");
           return;

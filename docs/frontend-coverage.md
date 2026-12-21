@@ -1,14 +1,14 @@
 # 觅城前后端接口对照
 
-[项目首页](../README.md) · [后端接口定义](api.md) · [网页入口](../frontend/index.html)
+[项目首页](../README.md) · [后端接口定义](api.md) · [用户前台](../frontend/index.html) · [管理后台](../frontend/admin.html)
 
-按 HTTP 方法和路径去重，覆盖 99 条业务路由及 2 个运行状态入口。点击“页面直连”可打开对应的前端源文件。一个接口在多个页面复用时只列一次。
+按 HTTP 方法和路径去重，覆盖 100 条业务路由及 2 个运行状态入口。点击“页面直连”可打开对应的前端源文件。一个接口在多个页面复用时只列一次。
 
-| 页面直连 | 仅后端 | 替代路径 | 渠道回调 | 后台观察 | 运营 | 运行状态 |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 66 | 6 | 4 | 1 | 5 | 17 | 2 |
+| 页面直连 | 仅后端 | 替代路径 | 渠道回调 | 后台观察 | 运行状态 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 89 | 1 | 4 | 1 | 5 | 2 |
 
-页面直连包括登录后、获得门店授权或开启支付渠道后才会发起的请求。替代路径表示同一需求由另一接口处理。店铺维护、发券与运营操作没有网页管理入口。后台观察默认关闭，网页不提供观察入口。
+页面直连包括登录、授权或开启支付渠道后才会发起的请求。替代路径表示同一需求由另一接口处理。门店维护、发券与运营操作在[独立管理后台](../README.md#管理后台)中完成，仅对平台管理员开放。后台观察接口默认关闭，网页不提供观察入口。
 
 ## 核对方法
 
@@ -23,6 +23,7 @@
 | POST | `/user/code` | [页面直连](../frontend/scripts/verification-form.js) | 手机号登录用查询参数 `phone` 申请验证码。 |
 | POST | `/user/login` | [页面直连](../frontend/scripts/verification-form.js) | 提交 `phone` 和 `code`，登录成功后保存令牌。 |
 | POST | `/user/logout` | [页面直连](../frontend/scripts/app.js) | 携带当前令牌退出，清理订单和消息会话。 |
+| GET | `/admin/session` | [页面直连](../frontend/scripts/admin-access.js) | 后台校验当前会话，核验通过才加载管理界面。 |
 | GET | `/user/me` | [页面直连](../frontend/scripts/app.js) | 页面启动时读取当前用户，供导航和登录判断使用。 |
 | GET | `/user/info/{id}` | [页面直连](../frontend/scripts/profile.js) | 作者简介仅返回 `userId`、`city`、`introduce`。无资料时隐藏该区块。 |
 | GET | `/user/{id}` | [页面直连](../frontend/scripts/app.js) | 作者主页读取 `id`、`nickName` 和 `icon`。 |
@@ -41,10 +42,10 @@
 | GET | `/shop/{id}` | [页面直连](../frontend/scripts/app.js) | 店铺详情及笔记关联店铺按编号查询。发布页若未列出预选店铺，会补查该店。 |
 | GET | `/shop/search` | [页面直连](../frontend/scripts/shop-explorer.js) | 按 `typeId`、`keyword`、`area`、`maxPrice`、`minScore`、`hasVoucher` 和 `sort` 筛选，用 `page`、`size` 翻页。距离排序另传 `x` 和 `y`。 |
 | GET | `/shop/catalog` | [页面直连](../frontend/scripts/shop-explorer.js) | 全部分类按 `keyword`、`page`、`size` 和 `sort` 查店铺，读列表与 `total`。发布页也用此接口选店。 |
-| GET | `/shop/batch` | 仅后端 | 按 `ids` 批量查询，最多 40 家。页面未使用批量补查。 |
+| GET | `/shop/batch` | [页面直连](../frontend/scripts/admin-catalog.js) | 按编号读取待编辑门店或发券目标，不产生访问记录。 |
 | GET | `/shop/areas` | [页面直连](../frontend/scripts/shop-explorer.js) | 商圈筛选项来自字符串数组。 |
-| POST | `/shop` | 仅后端 | 管理员新增店铺，无管理表单。 |
-| PUT | `/shop` | 仅后端 | 管理员修改店铺，无管理表单。 |
+| POST | `/shop` | [页面直连](../frontend/scripts/admin-catalog.js) | 管理员新增门店，销量、评价数和评分由服务端初始化。 |
+| PUT | `/shop` | [页面直连](../frontend/scripts/admin-catalog.js) | 管理员提交门店编号和修改过的字段。 |
 | GET | `/shop/of/type` | 替代路径 | 分类和附近筛选使用 `/shop/search`。 |
 | GET | `/shop/of/name` | 替代路径 | 按店名查找使用 `/shop/catalog` 或 `/shop/search`。 |
 | GET | `/shop/hot-ranking` | [页面直连](../frontend/scripts/discovery.js) | 热榜按 5 或 60 分钟设置 `windowMinutes`，`limit` 为 6，显示 `heat`，按 `shop_id` 跳转。 |
@@ -87,9 +88,9 @@
 
 | 方法 | 路径 | 接入方式 | 页面行为或用途 |
 | --- | --- | --- | --- |
-| GET | `/voucher/manage/capabilities` | [页面直连](../frontend/scripts/components.js) | 限时券读取 `server_time` 校时。未使用 `can_create_voucher` 提供创建入口。 |
-| POST | `/voucher/seckill` | 仅后端 | 管理员创建限时券，页面只展示活动与抢购入口。 |
-| POST | `/voucher` | 仅后端 | 管理员创建普通券，无创建表单。 |
+| GET | `/voucher/manage/capabilities` | [页面直连](../frontend/scripts/admin-access.js) | 前台按 `can_create_voucher` 显示管理入口，限时券按 `server_time` 校时。 |
+| POST | `/voucher/seckill` | [页面直连](../frontend/scripts/admin-catalog.js) | 管理员确认活动时间、金额和库存后发放限时券。 |
+| POST | `/voucher` | [页面直连](../frontend/scripts/admin-catalog.js) | 管理员核对目标门店和金额后发放普通券。 |
 | GET | `/voucher/list/{shopId}` | [页面直连](../frontend/scripts/app.js) | 根据 `type`、`orderable`、`stock`、`beginTime` 和 `endTime` 判断是否开放领取。 |
 | GET | `/voucher-order/{id}/history` | [页面直连](../frontend/scripts/order-history.js) | 本人订单流水读取 `from_status`、`to_status`、`occurred_at`、`reason` 和 `business_ref`。 |
 | GET | `/voucher-order/requests/{id}/events` | [页面直连](../frontend/scripts/reservation.js) | 通过 SSE 订阅 `reservation`，校验 `order_id` 和递增版本 `version`。 |
@@ -132,23 +133,23 @@
 
 | 方法 | 路径 | 接入方式 | 页面行为或用途 |
 | --- | --- | --- | --- |
-| GET | `/ops/activity` | 运营 | 按 `shopId`、`from` 和 `to` 查活动统计。 |
-| GET | `/ops/visitors` | 运营 | 按 `shopId`、`end` 和 `days` 汇总访客。 |
-| GET | `/ops/consistency` | 运营 | 以 `kind`、`after`、`limit` 分批检查数据一致性。 |
-| POST | `/ops/consistency` | 运营 | 按检查范围执行修复，需显式开启。 |
-| GET | `/ops/seckill/tasks` | 运营 | 查询待复核的抢购任务。 |
-| GET | `/ops/seckill/dead-letters` | 运营 | 查看抢购死信。 |
-| GET | `/ops/outbox` | 运营 | 按 `page`、`size`、`state` 查待投递业务事件。 |
-| POST | `/ops/outbox/{id}/retry` | 运营 | 重试指定业务事件。 |
-| GET | `/ops/messages/failures` | 运营 | 查看业务消息消费失败记录。 |
-| GET | `/ops/analytics/outbox` | 运营 | 查看待投递的分析事件。 |
-| GET | `/ops/analytics/failures` | 运营 | 查看分析事件的消费失败记录。 |
-| POST | `/ops/analytics/outbox/{eventId}/retry` | 运营 | 按事件编号重投分析事件。 |
-| GET | `/ops/seckill/{id}/reconcile` | 运营 | 核对指定券库存。 |
-| POST | `/ops/seckill/{id}/publish` | 运营 | 发布指定活动。 |
-| POST | `/ops/seckill/{id}/recover` | 运营 | 恢复指定活动。 |
-| POST | `/ops/seckill/requests/{id}/retry` | 运营 | 重试指定抢购申请。 |
-| POST | `/ops/seckill/requests/{id}/fail` | 运营 | 确认指定申请失败并补偿。 |
+| GET | `/ops/activity` | [页面直连](../frontend/scripts/admin-ops.js) | 按 `shopId`、`from` 和 `to` 查活动统计。 |
+| GET | `/ops/visitors` | [页面直连](../frontend/scripts/admin-ops.js) | 按 `shopId`、`end` 和 `days` 汇总访客。 |
+| GET | `/ops/consistency` | [页面直连](../frontend/scripts/admin-ops.js) | 以 `kind`、`after`、`limit` 分批检查数据一致性。 |
+| POST | `/ops/consistency` | [页面直连](../frontend/scripts/admin-ops.js) | 管理员确认后按本批范围重新核对并修复差异。 |
+| GET | `/ops/seckill/tasks` | [页面直连](../frontend/scripts/admin-ops.js) | 查询待复核的抢购任务。 |
+| GET | `/ops/seckill/dead-letters` | [页面直连](../frontend/scripts/admin-ops.js) | 查看抢购死信。 |
+| GET | `/ops/outbox` | [页面直连](../frontend/scripts/admin-ops.js) | 按 `page`、`size`、`state` 查待投递业务事件。 |
+| POST | `/ops/outbox/{id}/retry` | [页面直连](../frontend/scripts/admin-ops.js) | 重试指定业务事件。 |
+| GET | `/ops/messages/failures` | [页面直连](../frontend/scripts/admin-ops.js) | 查看业务消息消费失败记录。 |
+| GET | `/ops/analytics/outbox` | [页面直连](../frontend/scripts/admin-ops.js) | 查看待投递的分析事件。 |
+| GET | `/ops/analytics/failures` | [页面直连](../frontend/scripts/admin-ops.js) | 查看分析事件的消费失败记录。 |
+| POST | `/ops/analytics/outbox/{eventId}/retry` | [页面直连](../frontend/scripts/admin-ops.js) | 按事件编号重投分析事件。 |
+| GET | `/ops/seckill/{id}/reconcile` | [页面直连](../frontend/scripts/admin-ops.js) | 核对指定券库存。 |
+| POST | `/ops/seckill/{id}/publish` | [页面直连](../frontend/scripts/admin-ops.js) | 发布指定活动。 |
+| POST | `/ops/seckill/{id}/recover` | [页面直连](../frontend/scripts/admin-ops.js) | 恢复指定活动。 |
+| POST | `/ops/seckill/requests/{id}/retry` | [页面直连](../frontend/scripts/admin-ops.js) | 重试指定抢购申请。 |
+| POST | `/ops/seckill/requests/{id}/fail` | [页面直连](../frontend/scripts/admin-ops.js) | 确认指定申请失败并补偿。 |
 
 ## 运行状态
 

@@ -78,6 +78,7 @@ public class ActivityServiceImpl implements IActivityService {
     long start = from.atStartOfDay(ZONE).toInstant().toEpochMilli();
     long end = to.plusDays(1).atStartOfDay(ZONE).toInstant().toEpochMilli();
     var data = new LinkedHashMap<>(activities.metrics(shop, start, end));
+    data.put("analytics_enabled", enabled);
     rate(data, "visit_order_rate", "converted_users", "logged_uv");
     rate(data, "claim_order_rate", "claim_orders", "claims");
     rate(data, "payment_rate", "paid_orders", "tracked_orders");

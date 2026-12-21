@@ -10,7 +10,7 @@
 
 [**快速开始**](#快速开始)　·　[**界面演示**](#界面演示)　·　[**前后端对照**](docs/frontend-coverage.md)　·　[**接口索引**](docs/api.md)　·　[**下载源码 ZIP**](https://github.com/miguelitomorales892-arch/citylens/archive/refs/heads/main.zip)
 
-[项目功能](#项目功能) · [抢券与履约](#抢券与履约) · [缓存与消息](#缓存与消息) · [构建与测试](#构建与测试)
+[项目功能](#项目功能) · [管理后台](#管理后台) · [抢券与履约](#抢券与履约) · [缓存与消息](#缓存与消息) · [构建与测试](#构建与测试)
 
 </div>
 
@@ -33,7 +33,7 @@
 | 分享 | 发布图文笔记、搜索店内笔记、关注作者、查看共同关注、点赞和回复，接收站内消息 | [探店笔记](src/main/java/com/citylens/service/impl/BlogServiceImpl.java) · [消息订阅](src/main/java/com/citylens/service/impl/InboxStreamServiceImpl.java) |
 | 领券 | 领取普通券、参加限时抢券、跟踪进度，查看订单状态流水 | [订单](src/main/java/com/citylens/controller/VoucherOrderController.java) · [限时抢券](src/main/java/com/citylens/service/impl/SeckillServiceImpl.java) |
 | 到店 | 持券人出示短时凭证，店员按门店授权核销，商家查看经营数据 | [核销](src/main/java/com/citylens/controller/VoucherUseController.java) · [经营看板](src/main/java/com/citylens/controller/MerchantController.java) |
-| 运维 | 查看未完成任务和死信，核对库存，按订单复核异常预约 | [运营接口](src/main/java/com/citylens/reliability/OperationsController.java) |
+| 管理 | 维护门店、发放普通券与限时券、查看经营数据、核对库存、复核异常任务和投递事件 | [管理后台](#管理后台) · [运营接口](src/main/java/com/citylens/reliability/OperationsController.java) |
 
 ## 快速开始
 
@@ -82,6 +82,23 @@ docker compose --env-file .env -f dev/docker-compose.yml --profile monitoring up
 docker compose --env-file .env -f dev/docker-compose.yml --profile monitoring down
 ```
 
+## 管理后台
+
+后台使用独立页面 `/admin.html`。默认没有管理员。普通顾客和只获得门店授权的店员看不到管理入口，店员仍可按原授权核销和查看本店经营数据。
+
+1. 先用准备授权的账号登录。在浏览器开发者工具的网络面板中查看 `GET /api/user/me` 的响应，确认 `data.id` 对应本人。
+2. 在本机 `.env` 的 `CITYLENS_ADMIN_IDS` 中填入已存在的账号 ID。多个 ID 用英文逗号分隔。直接运行 Java 时使用环境变量 `CITYLENS_CATALOG_ADMIN_IDS`。
+3. 在项目根目录执行 `docker compose --env-file .env -f dev/docker-compose.yml up -d java`。服务就绪后刷新页面，从桌面侧栏或手机端「我的」进入「管理后台」。撤权时移除对应 ID，再执行同一命令。
+
+<picture>
+  <source media="(max-width: 650px)" srcset="docs/readme/admin-mobile.png">
+  <img src="docs/readme/admin.png" width="100%" alt="觅城管理后台，门店列表及编辑、发券和统计入口。">
+</picture>
+
+截图中的管理员编号和门店均为虚构示例。新建优惠券时可预览金额和适用门店，限时券还需确认库存和服务端时区。示例环境会给新券标题加上「【演示】」前缀。
+
+[后台会话](src/main/java/com/citylens/controller/AdminController.java)通过校验后才加载管理界面。[服务端权限校验](src/main/java/com/citylens/reliability/AccessGuard.java)覆盖每次门店和券的写入以及所有运营请求。重试、补偿和批量修复均需在后台确认，页面刷新不会执行这些操作。
+
 ## 抢券与履约
 
 普通券先核对同一用户已有的有效订单，再写入金额与使用规则快照。限时券有独立的受理和履约步骤，客户端拿到订单号后，可订阅进度或主动查询。
@@ -118,9 +135,9 @@ sequenceDiagram
 | 事务提交后消息投递失败 | 在业务事务中记录 Outbox，后台重投，消费端按事件去重 | [OutboxRelayServiceImpl](src/main/java/com/citylens/service/impl/OutboxRelayServiceImpl.java) |
 | 浏览事件重放 | Kafka 消费端先按事件编号去重、聚合入库，再确认消费进度 | [KafkaBehaviorTransport](src/main/java/com/citylens/analytics/KafkaBehaviorTransport.java) |
 
-[99 个业务接口与 2 个运行状态入口](docs/api.md)按功能分组，可直接跳转到源码。访问网页代理时路径加 `/api`，直连 Java 服务时使用原路径。登录请求返回的令牌放在 `authorization` 请求头中。
+[100 个业务接口与 2 个运行状态入口](docs/api.md)按功能分组，可直接跳转到源码。访问网页代理时路径加 `/api`，直连 Java 服务时使用原路径。登录请求返回的令牌放在 `authorization` 请求头中。
 
-[前后端接口对照表](docs/frontend-coverage.md)列出网页直接使用的 66 个接口，并标出由其他路径实现的功能、仅后端提供的功能和运营接口。门店维护和发券目前需要调用授权接口，网页没有管理入口。
+[前后端接口对照表](docs/frontend-coverage.md)列出用户前台和管理后台直接使用的 89 个接口，标出替代路径、渠道回调和仅由服务端使用的接口。
 
 ## 构建与测试
 

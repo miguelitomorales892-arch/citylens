@@ -39,7 +39,9 @@
     </sql>
 
     <select id="selectUnfinishedEvents" resultType="map">
-        SELECT * FROM tb_business_outbox
+        SELECT id,kind,state,attempts,consume_attempts,created_at,
+               CASE WHEN kind='SECKILL_FULFILL' THEN aggregate_id END AS aggregate_id
+        FROM tb_business_outbox
         <include refid="unfinishedFilter"/>
         ORDER BY id LIMIT #{offset}, #{size}
     </select>

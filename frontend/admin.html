@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#103f38" />
+    <title>觅城 CityLens</title>
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/assets/icons.css" />
+    <link rel="stylesheet" href="/assets/admin.css" />
+    <link rel="stylesheet" href="/assets/admin-catalog.css" />
+    <link rel="stylesheet" href="/assets/admin-ops.css" />
+    <script defer src="/vendor/vue.js"></script>
+    <script type="module" src="/scripts/admin.js"></script>
+  </head>
+  <body>
+    <noscript>请启用 JavaScript 后重试。</noscript>
+    <div id="gate" role="status">
+      <img src="/assets/favicon.svg" alt="觅城" width="46" height="46" />
+      <p id="gate-text">正在确认访问权限…</p>
+      <a href="/">返回首页</a>
+      <button type="button" id="retry" hidden>重新加载</button>
+    </div>
+    <div id="workspace" hidden></div>
+  </body>
+</html>

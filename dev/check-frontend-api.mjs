@@ -61,7 +61,7 @@ function scan(file) {
   if (seen.has(file)) return;
   seen.add(file);
   const text = read(file);
-  for (const [, local] of text.matchAll(/(?:import|from)\s+["'](\.\/[^"']+\.js)["']/g)) {
+  for (const [, local] of text.matchAll(/(?:import\s*\(\s*|(?:import|from)\s+)["'](\.\/[^"']+\.js)["']/g)) {
     scan(join(dirname(file), local));
   }
   for (const call of text.matchAll(/\bapi\(\s*/g)) {
@@ -87,8 +87,17 @@ function scan(file) {
     }
   }
 }
-for (const [, source] of read("frontend/index.html").matchAll(/<script[^>]+src="\/(scripts\/[^"]+)"/g)) {
-  scan(join("frontend", source));
+for (const entry of ["frontend/index.html", "frontend/admin.html"]) {
+  for (const [, source] of read(entry).matchAll(/<script[^>]+src="\/(scripts\/[^"]+)"/g)) {
+    scan(join("frontend", source));
+  }
+  if (entry === "frontend/index.html") {
+    for (const route of frontend.keys()) {
+      if (/^\w+ \/ops\//.test(route) || /^(POST|PUT|DELETE|PATCH) \/(shop|voucher)(\/|$)/.test(route)) {
+        issues.push("用户前台引入了后台操作 " + route);
+      }
+    }
+  }
 }
 
 const direct = new Set();

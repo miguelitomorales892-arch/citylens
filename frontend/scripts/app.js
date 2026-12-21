@@ -9,6 +9,7 @@ import { followInbox } from "./inbox-stream.js";
 import { ShopRecommendations } from "./shop-recommendations.js";
 import { MerchantDashboard } from "./merchant-dashboard.js";
 import { ShopRanking, spreadCovers, toggleNoteLike } from "./discovery.js";
+import { showAdminLink } from "./admin-access.js";
 import "./components.js";
 import "./verification-form.js";
 import { ShopExplorer } from "./shop-explorer.js";
@@ -65,6 +66,7 @@ app = new Vue({
     inboxOrderId: query.get("order") || "",
     inboxCommentId: query.get("comment") || "",
     userReady: false,
+    adminLink: false,
     types: [],
     typesError: false,
     catalogUrl: location.pathname + location.search,
@@ -196,7 +198,7 @@ app = new Vue({
     window.addEventListener("pagehide", this.pauseReservation);
     window.addEventListener("pageshow", this.resumeReservation);
     // 切换标签页通常没有 pagehide。单独监听可见性，后台暂停，重新可见时从本页游标续读。
-    document.addEventListener("visibilitychange", this.updateInboxConnection);
+    document.addEventListener("visibilitychange", this.refreshVisibleSession);
     window.addEventListener("storage", this.updateInboxConnection);
     this.boot();
   },
@@ -205,7 +207,7 @@ app = new Vue({
     this.pauseReservation();
     window.removeEventListener("pagehide", this.pauseReservation);
     window.removeEventListener("pageshow", this.resumeReservation);
-    document.removeEventListener("visibilitychange", this.updateInboxConnection);
+    document.removeEventListener("visibilitychange", this.refreshVisibleSession);
     window.removeEventListener("storage", this.updateInboxConnection);
   },
   watch: {
@@ -324,6 +326,7 @@ app = new Vue({
       if (this.user) {
         // 仅在当前页面内记录通过身份校验的会话，不跨标签页保存消息游标。
         this.inboxSession = sessionStorage.getItem("token");
+        this.checkAdminLink();
         this.refreshUnread();
         this.updateInboxConnection();
       }
@@ -832,7 +835,26 @@ app = new Vue({
       // 仅接收 inboxLink 依据消息类型与编号生成的站内地址。
       location.assign(path);
     },
+    refreshVisibleSession() {
+      this.updateInboxConnection();
+      this.checkAdminLink();
+    },
+    hideAdminLink() {
+      this.accessRequest?.abort();
+      this.adminLink = false;
+    },
+    async checkAdminLink() {
+      this.hideAdminLink();
+      if (!this.user || this.pageHidden || document.hidden) return;
+      const owner = sessionStorage.getItem("token");
+      const request = this.accessRequest = new AbortController();
+      const allowed = await showAdminLink(api, request.signal);
+      if (!request.signal.aborted && owner === sessionStorage.getItem("token")) {
+        this.adminLink = allowed;
+      }
+    },
     clearOrderSession() {
+      this.hideAdminLink();
       // 登出、令牌失效或切换身份时，一并移除订单数据与版本记录。
       // 避免恢复浏览器缓存时沿用前一个账号的订单号和结果。
       this.clearInboxCount();
@@ -847,6 +869,7 @@ app = new Vue({
     },
     pauseReservation() {
       this.pageHidden = true;
+      this.hideAdminLink();
       this.clearInboxCount();
       this.stopReservation();
       this.disableSandbox();
@@ -859,6 +882,7 @@ app = new Vue({
         return;
       }
       if (!["orders", "inbox", "profile"].includes(this.page)) {
+        this.checkAdminLink();
         this.updateInboxConnection();
         this.refreshUnread();
         return;

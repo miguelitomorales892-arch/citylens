@@ -14,7 +14,7 @@
     </select>
 
     <select id="selectFailures" resultType="map">
-        SELECT *
+        SELECT consumer_group,event_id,created_at
         FROM tb_message_failure
         ORDER BY created_at DESC LIMIT 100
     </select>

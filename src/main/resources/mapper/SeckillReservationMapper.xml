@@ -12,7 +12,7 @@
     </resultMap>
 
     <select id="selectDeadLetters" resultType="map">
-        SELECT *
+        SELECT message_id,order_id,created_at
         FROM tb_seckill_dead_letter
         ORDER BY created_at DESC LIMIT 100
     </select>
@@ -127,7 +127,7 @@
     </update>
 
     <select id="selectReviewRequests" resultType="map">
-        SELECT order_id,voucher_id,user_id,state,attempts,reason,updated_at
+        SELECT order_id,voucher_id,state,attempts,updated_at
         FROM tb_seckill_reservation
         WHERE state IN ('REVIEW','FAILED')
         ORDER BY updated_at DESC LIMIT 100

@@ -339,3 +339,10 @@
   .channels button { font-size: 13px; }
   .voucher-banner.page-intro { background-image: none; }
 }
+
+.rail .admin-entry { color: #daedbc; }
+@media (max-width: 1050px) {
+  .rail .admin-entry { display: none; }
+  .profile-navigation:has(.admin-entry) { flex-wrap: wrap; }
+  .profile-navigation .admin-entry { flex-basis: 100%; }
+}
