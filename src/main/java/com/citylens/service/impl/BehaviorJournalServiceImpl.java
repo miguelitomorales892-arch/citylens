@@ -148,7 +148,7 @@ public class BehaviorJournalServiceImpl implements IBehaviorJournalService {
     return null;
   }
 
-  @Scheduled(fixedDelay = 1000)
+  @Scheduled(fixedDelayString = "${citylens.reliability.relay-delay-ms:100}")
   /**
    * 领取并发送一批持久分析事件，网络发送在认领事务提交后进行。
    *

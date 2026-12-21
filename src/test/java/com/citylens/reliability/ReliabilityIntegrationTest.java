@@ -24,6 +24,7 @@ import com.citylens.entity.Shop;
 import com.citylens.entity.Voucher;
 import com.citylens.entity.VoucherOrder;
 import com.citylens.enums.OrderStatus;
+import com.citylens.mapper.SeckillVoucherMapper;
 import com.citylens.service.IBlogService;
 import com.citylens.service.IFollowService;
 import com.citylens.service.IShopService;
@@ -61,6 +62,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -818,6 +820,62 @@ class ReliabilityIntegrationTest {
     } finally {
       redis.delete("login:token:" + token);
     }
+  }
+
+  @Test
+  void inventoryReportKeepsOneSnapshotWhenFulfillmentCommitsDuringTheRead() {
+    user(23008);
+    Result<?> accepted = orders.seckillVoucher(SKU);
+    assertTrue(accepted.getSuccess());
+    MapRecord<String, Object, Object> message = read().get(0);
+    VoucherOrder pending =
+        new VoucherOrder()
+            .setId(((Number) accepted.getData()).longValue())
+            .setVoucherId(SKU)
+            .setUserId(23008L);
+    ReflectionTestUtils.invokeMethod(coordinator, "registerAndValidateReservation", pending);
+
+    // 精确控制提交窗口。库存查询返回后，在另一连接完成整笔履约，再让对账读取明细。
+    // 若各自查询库存和订单，旧库存 1 加上新订单 1 会把最后一张券误报为超卖。
+    SeckillVoucherMapper actual = context.getBean(SeckillVoucherMapper.class);
+    SeckillVoucherMapper gate = mock(SeckillVoucherMapper.class, delegatesTo(actual));
+    doAnswer(
+            invocation -> {
+              var snapshot = actual.selectInventory(SKU);
+              CompletableFuture.runAsync(() -> handle(message)).get(10, TimeUnit.SECONDS);
+              return snapshot;
+            })
+        .when(gate)
+        .selectInventory(SKU);
+    SeckillServiceImpl reader =
+        new SeckillServiceImpl(
+            redis,
+            transactions,
+            redisson,
+            context.getBeanProvider(IVoucherOrderService.class),
+            new SimpleMeterRegistry());
+    context.getAutowireCapableBeanFactory().autowireBean(reader);
+    ReflectionTestUtils.setField(reader, "seckillVoucherMapper", gate);
+    try {
+      Map<?, ?> before = (Map<?, ?>) reader.queryInventoryReconciliationReport(SKU).getData();
+      assertEquals(true, before.get("database_consistent"));
+      assertEquals(1L, before.get("database_remaining"));
+      assertEquals(0L, before.get("persisted_orders"));
+      assertEquals(1L, before.get("unresolved_reservations"));
+      assertEquals(0L, before.get("redis_difference"));
+      List<?> details = (List<?>) before.get("release_details");
+      assertEquals(1, details.size());
+      assertEquals("PROCESSING", ((Map<?, ?>) details.get(0)).get("issue"));
+    } finally {
+      reader.stop();
+    }
+    Map<?, ?> after = (Map<?, ?>) coordinator.queryInventoryReconciliationReport(SKU).getData();
+    assertEquals(true, after.get("database_consistent"));
+    assertEquals(0L, after.get("database_remaining"));
+    assertEquals(1L, after.get("persisted_orders"));
+    assertEquals(0L, after.get("unresolved_reservations"));
+    assertEquals(0L, after.get("redis_difference"));
+    assertEquals(List.of(), after.get("release_details"));
   }
 
   @Test

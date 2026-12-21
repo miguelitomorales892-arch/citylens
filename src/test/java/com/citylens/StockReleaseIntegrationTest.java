@@ -3,10 +3,13 @@ package com.citylens;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.citylens.service.ISeckillService;
 import com.citylens.service.IStockReleaseService;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +22,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 /** 独立核对数据库中的实物库存与 Redis 中可继续抢购的库存。 */
 @SpringBootTest(properties = "citylens.reliability.scheduling-enabled=false")
 class StockReleaseIntegrationTest {
+  @Autowired private ISeckillService coordinator;
   @Autowired private IStockReleaseService releases;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private StringRedisTemplate redis;
@@ -146,6 +150,13 @@ class StockReleaseIntegrationTest {
     assertEquals(1, databaseStock());
     assertEquals(
         1, count("SELECT COUNT(*) FROM tb_stock_release WHERE voucher_id=? AND state='PENDING'"));
+    // 释放记录在 MySQL 内已经生效，Redis 故障只影响执行库存，不能把它当成数据库超卖。
+    Map<?, ?> snapshot =
+        (Map<?, ?>) coordinator.queryInventoryReconciliationReport(voucher).getData();
+    assertEquals(1L, snapshot.get("released_orders"));
+    assertEquals(1L, snapshot.get("persisted_orders"));
+    assertEquals(true, snapshot.get("database_consistent"));
+    assertNull(snapshot.get("redis_difference"));
     redis.opsForValue().set(key, "0");
     assertEquals(1, releases.reconcile(voucher));
     assertEquals(0, releases.reconcile(voucher));

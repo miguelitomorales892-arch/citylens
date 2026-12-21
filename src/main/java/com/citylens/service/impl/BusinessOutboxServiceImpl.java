@@ -89,7 +89,7 @@ public class BusinessOutboxServiceImpl implements IBusinessOutboxService {
     businessOutboxMapper.insertDeadline(orderId, userId, deadline);
   }
 
-  @Scheduled(fixedDelay = 1000)
+  @Scheduled(fixedDelayString = "${citylens.reliability.relay-delay-ms:100}")
   @Override
   public void relayOutboxBatch() {
     relay.getObject().relayOutboxBatch();

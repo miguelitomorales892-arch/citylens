@@ -36,7 +36,16 @@
     </select>
 
     <select id="selectInventory" resultType="map">
-        SELECT a.total_stock,s.stock
+        <!-- 库存与占用量必须来自同一快照。各项分开计数，避免多张明细表联接后重复计数。
+             库存返还记录和 MySQL 加库存一同提交，尚未同步 Redis 的 PENDING 也算已返还。 -->
+        SELECT a.total_stock,s.stock,
+               (SELECT COUNT(*) FROM tb_voucher_order o
+                WHERE o.voucher_id=s.voucher_id) AS persisted_orders,
+               (SELECT COUNT(*) FROM tb_stock_release x
+                WHERE x.voucher_id=s.voucher_id) AS released_orders,
+               (SELECT COUNT(*) FROM tb_seckill_reservation r
+                WHERE r.voucher_id=s.voucher_id AND r.state IN ('PROCESSING','REVIEW'))
+                   AS unresolved_reservations
         FROM tb_seckill_activity a
         JOIN tb_seckill_voucher s USING(voucher_id)
         WHERE voucher_id=#{voucherId}

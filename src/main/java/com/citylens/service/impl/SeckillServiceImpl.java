@@ -61,6 +61,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -824,6 +825,23 @@ public class SeckillServiceImpl implements ISeckillService {
     }
   }
 
+  private Map<String, Object> inventorySnapshot(long voucherId) {
+    // 让明细和汇总看到同一时刻的预约与返还记录。使用独立的只读模板，定时巡检自调用也会生效。
+    TransactionTemplate read = new TransactionTemplate(transactions.getTransactionManager());
+    read.setReadOnly(true);
+    read.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
+    return read.execute(
+        tx -> {
+          List<Map<String, Object>> rows = seckillVoucherMapper.selectInventory(voucherId);
+          if (rows.isEmpty()) {
+            return null;
+          }
+          Map<String, Object> snapshot = new LinkedHashMap<>(rows.get(0));
+          snapshot.put("release_details", releases.details(voucherId));
+          return snapshot;
+        });
+  }
+
   /**
    * 读取数据库库存、已落库订单、持久预约和 Redis 库存，生成差异报告。
    *
@@ -831,26 +849,26 @@ public class SeckillServiceImpl implements ISeckillService {
    */
   @Override
   public Result queryInventoryReconciliationReport(long voucherId) {
-    Map<String, Object> report = new LinkedHashMap<>();
-    report.put("voucher_id", voucherId);
-    List<Map<String, Object>> inventoryRows = seckillVoucherMapper.selectInventory(voucherId);
-    if (inventoryRows.isEmpty()) {
+    Map<String, Object> snapshot = inventorySnapshot(voucherId);
+    if (snapshot == null) {
       return Result.fail("活动不存在");
     }
-    long initialStock = ((Number) inventoryRows.get(0).get("total_stock")).longValue();
-    long databaseRemainingStock = ((Number) inventoryRows.get(0).get("stock")).longValue();
-
-    long persistedOrderCount = voucherOrderMapper.countByVoucherId(voucherId);
-    // 已关闭和退款的订单仍需保留以便审计，只有确实返还过库存的订单才能从占用量扣除。
-    long released = releases.released(voucherId);
+    long initialStock = ((Number) snapshot.get("total_stock")).longValue();
+    long databaseRemainingStock = ((Number) snapshot.get("stock")).longValue();
+    long persistedOrderCount = ((Number) snapshot.get("persisted_orders")).longValue();
+    long released = ((Number) snapshot.get("released_orders")).longValue();
     boolean balanced = initialStock == databaseRemainingStock + persistedOrderCount - released;
-    long unresolvedReservationCount = seckillReservationMapper.countUnfinishedRequests(voucherId);
+    long unresolvedReservationCount =
+        ((Number) snapshot.get("unresolved_reservations")).longValue();
+    // 先释放数据库连接，再访问 Redis。两种存储之间仍可能有在途差异。
     String redisRemainingStock = redis.opsForValue().get("seckill:stock:" + voucherId);
+    Map<String, Object> report = new LinkedHashMap<>();
+    report.put("voucher_id", voucherId);
     report.put("initial_stock", initialStock);
     report.put("database_remaining", databaseRemainingStock);
     report.put("persisted_orders", persistedOrderCount);
     report.put("released_orders", released);
-    report.put("release_details", releases.details(voucherId));
+    report.put("release_details", snapshot.get("release_details"));
     report.put("database_consistent", balanced);
     report.put("unresolved_reservations", unresolvedReservationCount);
     report.put("redis_remaining", redisRemainingStock);

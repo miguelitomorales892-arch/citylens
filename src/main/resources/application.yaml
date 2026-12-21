@@ -2,6 +2,11 @@ server:
   port: 8081
   address: ${SERVER_ADDRESS:127.0.0.1}
 spring:
+  task:
+    scheduling:
+      # RocketMQ、Kafka 同步等待确认时，其他投递和超时补偿仍可调度。
+      pool:
+        size: 4
   # 只有在运行环境显式配置 SMTP 主机时才启用发信。限制连接和读写时间，
   # 防止邮件网关不可用时长时间占住登录请求线程。这里不存放邮箱授权码。
   mail:
@@ -62,6 +67,8 @@ management:
 citylens:
   reliability:
     scheduling-enabled: true
+    # 每批完成后再计时。同一投递任务不会重叠，失败任务仍按各自的退避时间重试。
+    relay-delay-ms: 100
     max-deliveries: 5
     claim-idle-ms: 30000
     order-timeout-minutes: 30

@@ -180,6 +180,8 @@ docker compose --env-file .env -f dev/docker-compose.test.yml run --rm test
 docker compose --env-file .env -f dev/docker-compose.test.yml down
 ```
 
+[抢券并发压测与消息核对](docs/seckill-load.md)覆盖 6 个场景，最高 512 个并发客户端、单轮 10,000 个合成账号。按订单号核对 Redis 受理记录、MySQL 库存、RocketMQ 履约与 Kafka 行为事件，并验证重复投递和短时服务暂停后的恢复。压测需单独启动，不影响常规回归测试。
+
 [RocketMQ 集成测试](src/test/java/com/citylens/messaging/RocketMqIntegrationTest.java)使用实际的业务和延时主题，检查重复消费、投递恢复、到期关单和抢购履约。其中 `orderAndPaymentTravelThroughRocketMqThenKafka` 在同一笔订单上核对 RocketMQ 消费回执、Kafka 发送确认及最终的下单与模拟付款记录。[Kafka 集成测试](src/test/java/com/citylens/analytics/KafkaBehaviorIntegrationTest.java)还核对重放消息的分区位点、统计去重和异常隔离。
 
 可从[端到端交易测试](src/test/java/com/citylens/JourneyIntegrationTest.java)、[库存与重复提交测试](src/test/java/com/citylens/reliability/ReliabilityIntegrationTest.java)和[消息消费测试](src/test/java/com/citylens/messaging/MessagingIntegrationTest.java)查看具体断言。
