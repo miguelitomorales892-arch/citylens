@@ -8,12 +8,14 @@ import static org.junit.jupiter.api.Assertions.fail;
 import com.citylens.FaultProbe;
 import com.citylens.dto.UserDTO;
 import com.citylens.mapper.BusinessOutboxMapper;
+import com.citylens.service.IBehaviorJournalService;
 import com.citylens.service.IBusinessEventService;
 import com.citylens.service.impl.BusinessOutboxServiceImpl;
 import com.citylens.service.impl.OutboxRelayServiceImpl;
 import com.citylens.service.impl.SeckillServiceImpl;
 import com.citylens.service.impl.VoucherOrderServiceImpl;
 import com.citylens.utils.UserHolder;
+import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.net.InetSocketAddress;
 import java.net.Socket;
@@ -44,7 +46,9 @@ import tools.jackson.databind.ObjectMapper;
       "citylens.reliability.scheduling-enabled=false",
       "citylens.mq.enabled=true",
       "citylens.mq.seckill-enabled=true",
-      "citylens.mq.group-prefix=citylens-integration"
+      "citylens.mq.group-prefix=citylens-integration",
+      "citylens.analytics.enabled=true",
+      "citylens.analytics.group=citylens-order-flow-integration"
     })
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class RocketMqIntegrationTest {
@@ -56,6 +60,8 @@ class RocketMqIntegrationTest {
   @Autowired RocketMqTransport transport;
   @Autowired ObjectMapper json;
   @Autowired IBusinessEventService handler;
+  @Autowired IBehaviorJournalService journal;
+  @Autowired MeterRegistry metrics;
   @Autowired VoucherOrderServiceImpl orders;
   @Autowired SeckillServiceImpl coordinator;
   @Autowired StringRedisTemplate redis;
@@ -91,7 +97,7 @@ class RocketMqIntegrationTest {
       }
       Thread.sleep(100);
     }
-    fail("真实 RocketMQ 消费未在 45 秒内完成");
+    fail("真实消息链路未在 45 秒内完成");
   }
 
   @Test
@@ -193,6 +199,12 @@ class RocketMqIntegrationTest {
         eventId);
   }
 
+  private double duplicates(String group) {
+    return metrics
+        .counter("citylens.mq.consumptions", "group", group, "result", "duplicate")
+        .count();
+  }
+
   @Test
   void realBrokerAcceptsAndDeduplicatesRepeatedDelivery() throws Exception {
     transactions.execute(
@@ -200,19 +212,25 @@ class RocketMqIntegrationTest {
           outbox.appendBusinessEvent("ORDER_CREATED", 916003, USER);
           return null;
         });
-    long id = jdbc.queryForObject("SELECT MAX(id) FROM tb_business_outbox", Long.class);
+    long id =
+        jdbc.queryForObject(
+            "SELECT MAX(id) FROM tb_business_outbox WHERE kind='ORDER_CREATED' AND aggregate_id=?",
+            Long.class,
+            916003L);
+    double before = duplicates("orders");
     BusinessEvent event = BusinessEvent.from(businessOutboxMapper.selectEventById(id));
     for (int i = 0; i < 5; i++) {
       transport.publish(event);
     }
-    await(
-        () ->
-            jdbc.queryForObject(
-                    "SELECT COUNT(*) FROM tb_message_inbox WHERE event_id=? AND "
-                        + "consumer_group='orders'",
-                    Long.class,
-                    id)
-                == 1);
+    // 第一次落库后还必须等到另外四次消费进入去重分支，再核对业务结果。
+    await(() -> duplicates("orders") >= before + 4);
+    assertEquals(
+        1L,
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM tb_message_inbox WHERE event_id=? AND "
+                + "consumer_group='orders'",
+            Long.class,
+            id));
     assertEquals(
         1L,
         jdbc.queryForObject(
@@ -220,6 +238,42 @@ class RocketMqIntegrationTest {
     assertEquals(
         "DONE",
         jdbc.queryForObject("SELECT state FROM tb_business_outbox WHERE id=?", String.class, id));
+  }
+
+  @Test
+  void orderAndPaymentTravelThroughRocketMqThenKafka() throws Exception {
+    // 同一订单经过两个真实 Broker。只触发应用的投递批次，不在测试代码中直接调用消费者。
+    long order = ((Number) orders.orderOrdinaryVoucher(SKU).getData()).longValue();
+    assertTrue(orders.payMockOrder(order, 100L).getSuccess());
+    String business =
+        " FROM tb_business_outbox b JOIN tb_message_inbox i"
+            + " ON i.event_id=b.id AND i.consumer_group='orders'"
+            + " JOIN tb_behavior_outbox a ON a.event_id=CONCAT('order:',b.id)";
+    String scope =
+        " WHERE b.aggregate_id=? AND b.kind IN ('ORDER_CREATED','ORDER_PAID')"
+            + " AND b.state='DONE' AND b.consumed_at IS NOT NULL";
+    await(
+        () -> {
+          relay.relayOutboxBatch();
+          return jdbc.queryForObject(
+                  "SELECT COUNT(DISTINCT b.kind)" + business + scope, Integer.class, order)
+              == 2;
+        });
+
+    String delivered =
+        "SELECT e.action" + business
+            + " JOIN tb_behavior_event e ON e.event_id=a.event_id" + scope
+            + " AND a.state='SENT' AND a.sent_at IS NOT NULL"
+            + " AND e.object_id=b.aggregate_id AND e.user_id=? AND e.shop_id=1"
+            + " AND e.source='ORDINARY' AND e.schema_version=2"
+            + " AND e.action=IF(b.kind='ORDER_CREATED','ORDER','PAID') ORDER BY e.action";
+    await(
+        () -> {
+          journal.relayAnalyticsOutboxBatch();
+          return jdbc.queryForList(delivered, String.class, order, USER).size() == 2;
+        });
+    assertEquals(
+        List.of("ORDER", "PAID"), jdbc.queryForList(delivered, String.class, order, USER));
   }
 
   @Test
@@ -333,7 +387,9 @@ class RocketMqIntegrationTest {
             "SELECT id FROM tb_business_outbox WHERE idempotency_key=?",
             Long.class,
             "seckill:" + order);
+    double before = duplicates("fulfillment");
     transport.publish(BusinessEvent.from(businessOutboxMapper.selectEventById(event)));
+    await(() -> duplicates("fulfillment") >= before + 1);
     assertEquals(
         1L,
         jdbc.queryForObject("SELECT COUNT(*) FROM tb_voucher_order WHERE id=?", Long.class, order));

@@ -66,7 +66,7 @@ class ExperienceIntegrationTest {
     assertEquals("hit", reads.get(1).path("events").get(0).path("result").asString());
     // 保护接口可能没有 JSON 正文，直接断言 401，避免把解析失败误当作正确的拒绝访问。
     http.get().uri("/experience/orders/1").exchange().expectStatus().isUnauthorized();
-    http.get().uri("/ops/messages").exchange().expectStatus().isUnauthorized();
+    http.get().uri("/ops/messages/failures").exchange().expectStatus().isUnauthorized();
   }
 
   @Test

@@ -82,6 +82,20 @@ docker compose --env-file .env -f dev/docker-compose.yml --profile monitoring up
 docker compose --env-file .env -f dev/docker-compose.yml --profile monitoring down
 ```
 
+### Canal 升级
+
+新环境直接使用 `node dev/init-env.mjs` 生成的配置即可。Canal 在向 MySQL 注册副本时要求口令不超过 32 个 ASCII 字符。初始化脚本用 24 个随机字节生成 32 个字符，并保留已有 `.env` 文件。
+
+旧版若出现 `too long 'report-password'`，请只将本机 `.env` 的 `CANAL_PASSWORD` 换成 32 位随机字符串，可使用字母、数字、点、下划线和连字符。若出现枚举 `performance_schema` 被拒绝的错误，下面的命令也会补齐读取 `setup_consumers.NAME` 的权限。
+
+已有数据卷且已创建 `canal` 账户时，在可短暂停服的时间执行以下命令。它们会重建相关容器，按当前配置更新该账户并保留数据卷。若需要升级独立测试环境，把文件名换成 `dev/docker-compose.test.yml`。
+
+```bash
+docker compose --env-file .env -f dev/docker-compose.yml up -d --wait mysql
+docker compose --env-file .env -f dev/docker-compose.yml exec -T mysql sh /docker-entrypoint-initdb.d/02-canal.sh --update-existing
+docker compose --env-file .env -f dev/docker-compose.yml up -d canal
+```
+
 ## 管理后台
 
 后台使用独立页面 `/admin.html`。默认没有管理员。普通顾客和只获得门店授权的店员看不到管理入口，店员仍可按原授权核销和查看本店经营数据。
@@ -156,6 +170,8 @@ node dev/check-frontend-api.mjs
 docker compose --env-file .env -f dev/docker-compose.test.yml run --rm test
 docker compose --env-file .env -f dev/docker-compose.test.yml down
 ```
+
+[RocketMQ 集成测试](src/test/java/com/citylens/messaging/RocketMqIntegrationTest.java)使用实际的业务和延时主题，检查重复消费、投递恢复、到期关单和抢购履约。其中 `orderAndPaymentTravelThroughRocketMqThenKafka` 在同一笔订单上核对 RocketMQ 消费回执、Kafka 发送确认及最终的下单与模拟付款记录。[Kafka 集成测试](src/test/java/com/citylens/analytics/KafkaBehaviorIntegrationTest.java)还核对重放消息的分区位点、统计去重和异常隔离。
 
 可从[端到端交易测试](src/test/java/com/citylens/JourneyIntegrationTest.java)、[库存与重复提交测试](src/test/java/com/citylens/reliability/ReliabilityIntegrationTest.java)和[消息消费测试](src/test/java/com/citylens/messaging/MessagingIntegrationTest.java)查看具体断言。
 
