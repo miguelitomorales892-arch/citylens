@@ -14,14 +14,14 @@
 
 ## 界面演示
 
-在「发现」页翻看本周的杭州专题，或从笔记封面上的店名找到感兴趣的店。在「找店」页按分类、商圈、人均价格、评分和优惠筛选，点开店铺就能看笔记和领券。
+在「发现」页翻看本周的杭州专题，或从笔记封面上的店名找到感兴趣的店。在「找店」筛选商圈、人均和优惠，再切到地图看看它们离得多近。点照片右上角的书签，就能在「我的收藏」中找到店铺和笔记。
 
 <picture>
   <source media="(max-width: 650px)" srcset="docs/readme/mobile.png">
   <img src="docs/readme/home.png" width="100%" alt="觅城首页，顶部导航、湖边咖啡馆专题和四列探店笔记。">
 </picture>
 
-[查看手机首页](docs/readme/mobile.png) · [查看找店筛选](docs/readme/shops.png) · [查看店铺详情](docs/readme/store.png) · [查看领券中心](docs/readme/voucher.png)
+[查看手机首页](docs/readme/mobile.png) · [查看找店筛选](docs/readme/shops.png) · [地图找店](docs/readme/map.png) · [手机地图](docs/readme/map-mobile.png) · [我的收藏](docs/readme/favorites.png) · [查看店铺详情](docs/readme/store.png) · [查看领券中心](docs/readme/voucher.png)
 
 以上为本地运行截图。示例商户、用户和笔记均为虚构，专题和门店的摄影风格配图由 AI 生成。用户上传的图片按原图展示。
 
@@ -29,7 +29,8 @@
 
 | 场景 | 能做什么 | 实现入口 |
 | --- | --- | --- |
-| 找店 | 按距离、价格或评分排序，筛选商圈和有券门店，查看推荐与热榜 | [店铺查询](src/main/java/com/citylens/service/impl/ShopServiceImpl.java) |
+| 找店 | 在列表和地图之间切换，按距离、价格或评分排序，筛选商圈和有券门店 | [店铺查询](src/main/java/com/citylens/service/impl/ShopServiceImpl.java) |
+| 收藏 | 分别收藏店铺和笔记，按时间倒序翻页或取消收藏，仅本人可见 | [收藏服务](src/main/java/com/citylens/service/impl/FavoriteServiceImpl.java) · [收藏页](frontend/scripts/favorites.js) |
 | 分享 | 发布图文笔记、搜索店内笔记、关注作者、查看共同关注、点赞和回复，接收站内消息 | [探店笔记](src/main/java/com/citylens/service/impl/BlogServiceImpl.java) · [消息订阅](src/main/java/com/citylens/service/impl/InboxStreamServiceImpl.java) |
 | 领券 | 领取普通券、参加限时抢券、跟踪进度，查看订单状态流水 | [订单](src/main/java/com/citylens/controller/VoucherOrderController.java) · [限时抢券](src/main/java/com/citylens/service/impl/SeckillServiceImpl.java) |
 | 到店 | 持券人出示短时凭证，店员按门店授权核销，商家查看经营数据 | [核销](src/main/java/com/citylens/controller/VoucherUseController.java) · [经营看板](src/main/java/com/citylens/controller/MerchantController.java) |
@@ -52,9 +53,17 @@ docker compose --env-file .env -f dev/docker-compose.yml logs -f java
 > [!NOTE]
 > [初始化脚本](dev/init-env.mjs)在本机生成四个独立的随机值，写入已忽略的 `.env`。已有文件会保留。请妥善保存它，已有 MySQL 数据卷的口令不会随文件自动更新。开发环境仅向本机映射网页和 API 端口。
 
+### 地图与收藏
+
+打开[地图找店](http://127.0.0.1:8080/shop-list.html?view=map)，可以拖动和缩放地图，点击聚合标记展开相邻门店。地图展示已加载的门店，加载更多后会补入新标记。在详情页点「返回地图」可恢复筛选、选中的门店和最多 5 页结果。
+
+底图为[杭州城区的本地矢量数据](frontend/assets/map/README.md)，无需地图密钥。示例店铺的名称、地址和坐标仅用于功能演示。点击「我的位置」才会请求浏览器定位，在本页标出位置和直线距离。分类下选择「离我最近」时，网页会把本次经纬度发给本站附近门店接口，不写入页面链接。拒绝定位仍可浏览地图。
+
+登录后在列表、地图或详情页点击书签，进入[个人中心 → 我的收藏](http://127.0.0.1:8080/info.html?tab=favorites)即可按店铺和笔记分别查看。已有环境重启更新后的 Java 服务时，Flyway 会自动执行 [V25 收藏表迁移](src/main/resources/db/migration/V25__favorites.sql)。
+
 ### 试一次从探店到领券
 
-1. 在首页搜「火锅」，打开「雾屿山椒火锅」。店内有双人抵用券和免费小食券。也可以在[领券中心](http://127.0.0.1:8080/vouchers.html)按店铺查看。
+1. 在首页搜「火锅」，打开「雾屿山椒火锅」。店内有双人抵用券和免费小食券。也可以在[领券中心](http://127.0.0.1:8080/vouchers.html)按类型筛选。领券中心一次取 20 家门店，再用[一个批量请求](src/main/java/com/citylens/controller/VoucherController.java#L57)查本页在售券。限时券在创建订单时仍会校验活动时间和库存。
 2. 在[登录页](http://127.0.0.1:8080/login.html)使用符合手机号格式的测试号码，点「获取验证码」。默认环境不发送真实短信。将下方的 `TEST_PHONE` 替换为刚才的测试号码，在本机读取两分钟内有效的验证码。
 
    ```bash
@@ -149,9 +158,9 @@ sequenceDiagram
 | 事务提交后消息投递失败 | 在业务事务中记录 Outbox，后台重投，消费端按事件去重 | [OutboxRelayServiceImpl](src/main/java/com/citylens/service/impl/OutboxRelayServiceImpl.java) |
 | 浏览事件重放 | Kafka 消费端先按事件编号去重、聚合入库，再确认消费进度 | [KafkaBehaviorTransport](src/main/java/com/citylens/analytics/KafkaBehaviorTransport.java) |
 
-[100 个业务接口与 2 个运行状态入口](docs/api.md)按功能分组，可直接跳转到源码。访问网页代理时路径加 `/api`，直连 Java 服务时使用原路径。登录请求返回的令牌放在 `authorization` 请求头中。
+[104 个业务接口与 2 个运行状态入口](docs/api.md)按功能分组，可直接跳转到源码。访问网页代理时路径加 `/api`，直连 Java 服务时使用原路径。登录请求返回的令牌放在 `authorization` 请求头中。
 
-[前后端接口对照表](docs/frontend-coverage.md)列出用户前台和管理后台直接使用的 89 个接口，标出替代路径、渠道回调和仅由服务端使用的接口。
+[前后端接口对照表](docs/frontend-coverage.md)列出用户前台和管理后台直接使用的 93 个接口，标出替代路径、渠道回调和仅由服务端使用的接口。
 
 ## 构建与测试
 
@@ -174,5 +183,7 @@ docker compose --env-file .env -f dev/docker-compose.test.yml down
 [RocketMQ 集成测试](src/test/java/com/citylens/messaging/RocketMqIntegrationTest.java)使用实际的业务和延时主题，检查重复消费、投递恢复、到期关单和抢购履约。其中 `orderAndPaymentTravelThroughRocketMqThenKafka` 在同一笔订单上核对 RocketMQ 消费回执、Kafka 发送确认及最终的下单与模拟付款记录。[Kafka 集成测试](src/test/java/com/citylens/analytics/KafkaBehaviorIntegrationTest.java)还核对重放消息的分区位点、统计去重和异常隔离。
 
 可从[端到端交易测试](src/test/java/com/citylens/JourneyIntegrationTest.java)、[库存与重复提交测试](src/test/java/com/citylens/reliability/ReliabilityIntegrationTest.java)和[消息消费测试](src/test/java/com/citylens/messaging/MessagingIntegrationTest.java)查看具体断言。
+
+地图使用 [Leaflet 1.9.4](frontend/vendor/leaflet/LICENSE)，底图来自 [OpenFreeMap](https://openfreemap.org/) 和 [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)，数据采用 [OpenMapTiles](https://openmaptiles.org/) 的图层结构。
 
 前端使用 [Vue](frontend/vendor/vue.LICENSE.txt) 和 [Element UI 图标](frontend/vendor/element-ui.LICENSE.txt)。专题和登录页标题使用本地的 [Noto Serif SC](https://github.com/google/fonts/tree/main/ofl/notoserifsc) 字体子集，按 [SIL Open Font License](frontend/vendor/NotoSerifSC-OFL.txt) 分发。

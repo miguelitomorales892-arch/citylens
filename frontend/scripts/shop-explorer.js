@@ -1,3 +1,4 @@
+import { ShopMap } from "./shop-map.js";
 import { images } from "./api.js";
 import { readLocation } from "./shop-recommendations.js";
 
@@ -41,17 +42,44 @@ export function initialSearch(search) {
   };
 }
 
-function searchUrl(filters) {
+// 只恢复地图视图、已加载的页数和选中门店。刷新时不重放定位，也不允许任意长的请求链。
+export function initialMap(search) {
+  const q = new URLSearchParams(search);
+  const map = q.get("view") === "map";
+  const pages = map && /^[2-5]$/.test(q.get("pages")) ? Number(q.get("pages")) : 1;
+  const focus = map && validId(q.get("focus")) ? q.get("focus") : "";
+  return { map, pages, focus };
+}
+
+function searchQuery(filters, { map, pages, focus }) {
   const q = new URLSearchParams();
   if (filters.typeId) q.set("type", filters.typeId);
   if (filters.sort === "price") q.set("sort", filters.sort);
   for (const key of ["keyword", "area", "maxPrice", "minScore", "hasVoucher"]) {
     if (filters[key]) q.set(key, filters[key]);
   }
-  return "/shop-list.html" + (q.size ? "?" + q : "");
+  if (map) {
+    q.set("view", "map");
+    if (pages > 1) q.set("pages", Math.min(pages, 5));
+    if (focus) q.set("focus", focus);
+  }
+  return q.toString();
+}
+
+function searchUrl(filters, view) {
+  const query = searchQuery(filters, view);
+  return "/shop-list.html" + (query ? "?" + query : "");
+}
+
+// from 仅承载一层已编码的筛选参数。始终重建站内路径，不把来源当作跳转地址。
+export function catalogReturn(from) {
+  if (typeof from !== "string" || !from || /[/?#]/.test(from)) return "";
+  const url = searchUrl(initialSearch(from), initialMap(from));
+  return url.includes("?") ? url : "";
 }
 
 export const ShopExplorer = {
+  components: { ShopMap },
   props: {
     api: { type: Function, required: true },
     types: { type: Array, default: () => [] },
@@ -61,6 +89,7 @@ export const ShopExplorer = {
     const filters = initialSearch(globalThis.location?.search);
     return {
       filters, draft: filters.keyword, budgets, scores,
+      view: initialMap(globalThis.location?.search),
       areas: [], areasFailed: false, mobileFilters: false,
       scrollLeft: false, scrollRight: false,
       rows: [], page: 1, total: 0, busy: true, error: "",
@@ -94,7 +123,7 @@ export const ShopExplorer = {
       this.trackSize.observe(this.$refs.track);
     }
     this.loadAreas();
-    this.load();
+    this.load(false, this.view.pages);
   },
   beforeDestroy() {
     this.pending?.abort();
@@ -105,6 +134,31 @@ export const ShopExplorer = {
   },
   methods: {
     images,
+    syncUrl() {
+      const url = searchUrl(this.filters, this.view);
+      globalThis.history?.replaceState(globalThis.history.state, "", url);
+      this.$emit("url-change", url);
+    },
+    setMap(map) {
+      if (this.view.map === map) return;
+      this.view.map = map;
+      this.syncUrl();
+      if (map) this.$nextTick(() => {
+        // 只响应手动切换。自动恢复及地图内选店不改变外层页面的滚动位置。
+        const panel = this.$refs.mapView?.$el;
+        if (!panel || panel.clientWidth > 820) return;
+        const reduced = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+        panel.scrollIntoView({ block: "nearest", behavior: reduced ? "instant" : "smooth" });
+      });
+    },
+    selectMapShop(id) {
+      this.view.focus = String(id);
+      this.syncUrl();
+    },
+    detailUrl(id) {
+      const from = searchQuery(this.filters, { ...this.view, focus: id });
+      return "/shop-detail.html?id=" + id + (from ? "&from=" + encodeURIComponent(from) : "");
+    },
     icon(name) {
       return categoryIcons[name] || "M4 10v11h16V10M2 10l3-7h14l3 7H2Zm7 11v-7h6v7";
     },
@@ -193,7 +247,7 @@ export const ShopExplorer = {
       this.filters.sort = sort;
       return this.load();
     },
-    async load(append = false) {
+    async load(append = false, restorePages = 0) {
       if (append && (this.busy || !this.more)) return;
       this.pending?.abort();
       const request = this.pending = new AbortController();
@@ -206,9 +260,11 @@ export const ShopExplorer = {
         this.rows = [];
         this.total = 0;
         this.page = 1;
-        const url = searchUrl(this.filters);
-        globalThis.history?.replaceState(null, "", url);
-        this.$emit("url-change", url);
+        if (!restorePages) {
+          this.view.focus = "";
+          this.view.pages = 1;
+        }
+        this.syncUrl();
       }
       const { keyword, sort, typeId, area, minScore, maxPrice, hasVoucher } = this.filters;
       const params = { keyword, sort, page: this.page, size: 12 };
@@ -220,17 +276,20 @@ export const ShopExplorer = {
           if (hasVoucher) params.hasVoucher = true;
           if (sort === "distance") Object.assign(params, this.point);
         }
-        const result = typeId
-          ? await this.api("/shop/search", options)
-          : await this.api("/shop/catalog", options);
-        if (request.signal.aborted) return;
-        if (!Array.isArray(result.data) || !Number.isSafeInteger(result.total)
-            || result.data.some(shop => !validId(shop?.id))) {
-          throw new Error("店铺列表暂时不可用");
-        }
-        this.rows = this.rows.concat(result.data);
-        this.total = result.data.length ? result.total : this.rows.length;
-        this.page++;
+        do {
+          params.page = this.page;
+          const result = await this.api(typeId ? "/shop/search" : "/shop/catalog", options);
+          if (request.signal.aborted) return;
+          if (!Array.isArray(result.data) || !Number.isSafeInteger(result.total)
+              || result.data.some(shop => !validId(shop?.id))) {
+            throw new Error("店铺列表暂时不可用");
+          }
+          this.rows = this.rows.concat(result.data);
+          this.total = result.data.length ? result.total : this.rows.length;
+          this.view.pages = this.page;
+          this.page++;
+        } while (this.view.map && this.more && this.page <= restorePages);
+        if (this.view.map) this.syncUrl();
       } catch (error) {
         if (!request.signal.aborted) this.error = error.message || "暂时无法读取店铺";
       } finally {
@@ -252,6 +311,14 @@ export const ShopExplorer = {
           <input v-model="draft" type="search" maxlength="50" placeholder="搜索店名，比如咖啡、火锅" aria-label="搜索店名">
           <button type="submit">搜索</button>
         </form>
+        <div class="guide-view" role="group" aria-label="找店视图">
+          <button type="button" :aria-pressed="String(!view.map)" @click="setMap(false)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5"/></svg>列表
+          </button>
+          <button type="button" :aria-pressed="String(view.map)" @click="setMap(true)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3ZM9 3v15m6-12v15"/></svg>地图
+          </button>
+        </div>
       </header>
 
       <div class="guide-index">
@@ -327,32 +394,37 @@ export const ShopExplorer = {
       </div>
       <p v-if="locationNotice" class="guide-hint" role="status">{{ locationNotice }}</p>
 
-      <div class="guide-grid" :class="{'guide-single': rows.length === 1 && !more}" :aria-busy="String(busy)">
-        <a class="guide-shop" v-for="(shop, index) in rows" :key="shop.id" :href="'/shop-detail.html?id=' + shop.id">
-          <div class="guide-photo">
-            <app-image :src="images(shop.images)[0]" :shop-id="shop.id" :eager="index < 4" alt=""></app-image>
-            <div v-if="shop.openHours || (point && distance(shop.distance))" class="guide-window">
-              <span v-if="shop.openHours"><i class="el-icon-time" aria-hidden="true"></i>{{ shop.openHours }}</span>
-              <span v-if="point && distance(shop.distance)"><i class="el-icon-aim" aria-hidden="true"></i>{{ distance(shop.distance) }}</span>
+      <shop-map v-if="view.map && rows.length" ref="mapView" :rows="rows" :total="total" :point="point"
+        :selected="view.focus" :detail-url="detailUrl" :distance="distance" @select="selectMapShop"></shop-map>
+      <div v-else class="guide-grid" :class="{'guide-single': rows.length === 1 && !more}" :aria-busy="String(busy)">
+        <article v-for="(shop,index) in rows" :key="shop.id" class="guide-entry">
+          <a class="guide-shop" :href="detailUrl(shop.id)">
+            <div class="guide-photo">
+              <app-image :src="images(shop.images)[0]" :shop-id="shop.id" :card="rows.length > 1" :eager="index < 4" alt=""></app-image>
+              <div v-if="shop.openHours || (point && distance(shop.distance))" class="guide-window">
+                <span v-if="shop.openHours"><i class="el-icon-time" aria-hidden="true"></i>{{ shop.openHours }}</span>
+                <span v-if="point && distance(shop.distance)"><i class="el-icon-aim" aria-hidden="true"></i>{{ distance(shop.distance) }}</span>
+              </div>
             </div>
-          </div>
-          <div class="guide-info">
-            <h2 :title="shop.name">{{ shop.name }}</h2>
-            <strong v-if="shop.score != null" class="guide-rating">
-              <i class="el-icon-star-on" aria-hidden="true"></i>{{ (shop.score / 10).toFixed(1) }}
-            </strong>
-            <span v-else class="guide-no-score">暂无评分</span>
-          </div>
-          <p class="guide-review">
-            <span v-if="typeName(shop.typeId)">{{ typeName(shop.typeId) }}</span>
-            <span v-if="shop.comments != null">{{ shop.comments }} 条评价</span>
-            <span v-if="shop.avgPrice != null">人均 ¥{{ shop.avgPrice }}</span>
-          </p>
-          <p v-if="shop.area || shop.address" class="guide-address" :title="shop.address">
-            <i class="el-icon-location-outline" aria-hidden="true"></i>{{ shop.area }} {{ shop.address }}
-          </p>
-          <span v-if="rows.length === 1 && !more" class="guide-open">查看店铺 <i class="el-icon-top-right" aria-hidden="true"></i></span>
-        </a>
+            <div class="guide-info">
+              <h2 :title="shop.name">{{ shop.name }}</h2>
+              <strong v-if="shop.score != null" class="guide-rating">
+                <i class="el-icon-star-on" aria-hidden="true"></i>{{ (shop.score / 10).toFixed(1) }}
+              </strong>
+              <span v-else class="guide-no-score">暂无评分</span>
+            </div>
+            <p class="guide-review">
+              <span v-if="typeName(shop.typeId)">{{ typeName(shop.typeId) }}</span>
+              <span v-if="shop.comments != null">{{ shop.comments }} 条评价</span>
+              <span v-if="shop.avgPrice != null">人均 ¥{{ shop.avgPrice }}</span>
+            </p>
+            <p v-if="shop.area || shop.address" class="guide-address" :title="shop.address">
+              <i class="el-icon-location-outline" aria-hidden="true"></i>{{ shop.area }} {{ shop.address }}
+            </p>
+            <span v-if="rows.length === 1 && !more" class="guide-open">查看店铺 <i class="el-icon-top-right" aria-hidden="true"></i></span>
+          </a>
+          <save-button type="shop" :target-id="shop.id" :detail-path="detailUrl(shop.id)"></save-button>
+        </article>
       </div>
       <p v-if="busy" class="guide-message" role="status"><i class="el-icon-loading" aria-hidden="true"></i> 正在查找店铺…</p>
       <p v-else-if="error" class="guide-message" role="alert">{{ error }} <button type="button" class="guide-link" @click="load(rows.length > 0)">重试</button></p>

@@ -193,7 +193,7 @@ test("领券中心按金额及限时类型分别筛选，切回全部保留原�
 test("从店铺进入发布页时，首屏外的目标店补查后置顶，已在列表中时不重复查询", async (t) => {
   const page = Array.from({ length: 20 }, (_, i) => ({ id: i + 1 }));
   const { app, requests } = await fixture(t, "/blog-edit.html?shop=42", [
-    { data: page }, { data: { id: 42 } }, { data: [{ id: 42 }] },
+    { data: page }, { data: [{ id: 99 }, { id: 42 }] }, { data: [{ id: 42 }] },
   ]);
   const pending = app.loadPublishShops();
   await app.loadPublishShops();
@@ -206,7 +206,7 @@ test("从店铺进入发布页时，首屏外的目标店补查后置顶，已�
   assert.equal(app.publishShopLoading, false);
   assert.deepEqual(requests, [
     ["GET", "/api/shop/catalog", { size: "20", sort: "score" }],
-    ["GET", "/api/shop/42", {}],
+    ["GET", "/api/shop/batch", { ids: "42" }],
     ["GET", "/api/shop/catalog", { keyword: "咖啡", size: "20", sort: "score" }],
   ]);
 });
@@ -235,4 +235,178 @@ test("游客点击关注动态，登录后返回关注频道", async (t) => {
   assert.equal(target.pathname, "/login.html");
   assert.equal(target.searchParams.get("return"), "/?feed=follow");
   assert.equal(requests.length, 0);
+});
+
+test("笔记详情补查门店，不额外产生进店浏览记录", async t => {
+  const { app, requests } = await fixture(t, "/blog-detail.html?id=8", [
+    { data: { id: 8, shopId: 17 } }, { data: [] }, { data: [{ id: "17", name: "咖啡馆" }] },
+  ]);
+  await app.loadBlog();
+  assert.equal(app.blogShop.name, "咖啡馆");
+  assert.deepEqual(requests.at(-1), ["GET", "/api/shop/batch", { ids: "17" }]);
+  assert.equal(requests.some(([, path]) => path === "/api/shop/17"), false);
+});
+
+test("高分店铺、热度榜、推荐与热门切换均更新登录回跳及刷新地址", async t => {
+  const { app, location } = await fixture(t, "/?feed=score");
+  assert.equal(app.homeView, "score");
+  for (const feed of ["heat", "picks", "score", "hot"]) {
+    await app.changeFeed(feed);
+    assert.equal(location.search, feed === "hot" ? "" : "?feed=" + feed);
+    assert.equal(app.browseUrl, "/" + location.search);
+  }
+  await app.changeFeed("other");
+  assert.equal(app.homeView, "hot");
+});
+
+test("领券页保留合法筛选，切换类型移除过期锚点，登录后只定位选中券", async t => {
+  const { app, requests, location } = await fixture(t, "/vouchers.html?filter=paid#voucher-1");
+  assert.equal(app.offerFilter, "paid");
+  app.changeOfferFilter("free");
+  assert.equal(app.browseUrl, "/vouchers.html?filter=free");
+  assert.equal(location.hash, "");
+  let target;
+  location.assign = path => { target = new URL(path, location); };
+  app.claim({ id: "7834673200000000011", shopId: 2 }, 1);
+  assert.equal(target.searchParams.get("return"), "/vouchers.html?filter=free#voucher-7834673200000000011");
+  app.claim({ id: 21, shopId: 3 }, 2);
+  assert.equal(target.searchParams.get("return"), "/shop-detail.html?id=3#voucher-21");
+  app.changeOfferFilter("all");
+  assert.equal(location.search, "");
+  assert.equal(app.dialog, null);
+  assert.equal(requests.length, 0);
+});
+
+test("忽略未知频道与券类型，门店登录回跳保留找店条件并定位到券", async t => {
+  const { app, requests, location } = await fixture(t, "/shop-detail.html?id=2&from=type%3D1&filter=bad&feed=bad#coupons");
+  assert.equal(app.offerFilter, "all");
+  assert.equal(app.homeView, "hot");
+  assert.equal(app.catalogBack, "/shop-list.html?type=1");
+  let target;
+  location.assign = path => { target = new URL(path, location); };
+  app.claim({ id: 12, shopId: 2 });
+  assert.equal(target.searchParams.get("return"), "/shop-detail.html?id=2&from=type%3D1&filter=bad&feed=bad#voucher-12");
+  assert.equal(requests.length, 0);
+});
+
+test("首页读取笔记后再观察页尾，接近页尾时才为高分店加载优惠", async t => {
+  const { app, requests } = await fixture(t, "/", [
+    { data: [] }, { data: [{ id: 17 }] }, { data: [{ id: 5, shopId: 17, payValue: 0, type: 0 }] },
+  ]);
+  let notify;
+  let disconnected = false;
+  const original = globalThis.IntersectionObserver;
+  t.after(() => {
+    if (original) globalThis.IntersectionObserver = original;
+    else delete globalThis.IntersectionObserver;
+  });
+  globalThis.IntersectionObserver = class {
+    constructor(callback) { notify = callback; }
+    observe(node) { assert.equal(node, app.$refs.footer); }
+    disconnect() { disconnected = true; }
+  };
+  app.$refs = { footer: {} };
+  app.$nextTick = () => Promise.resolve();
+  await app.loadHome();
+  notify([{ isIntersecting: false }]);
+  assert.deepEqual(requests.map(([, path]) => path), ["/api/blog/hot", "/api/shop/catalog"]);
+  notify([{ isIntersecting: true }]);
+  assert.equal(disconnected, true);
+  assert.deepEqual(requests.at(-1), ["GET", "/api/voucher/list/batch", { ids: "17" }]);
+});
+
+test("首页页尾只批查前三家不同门店，优先可领取的普通免费券，失败时不保留旧券", async t => {
+  const { app, requests } = await fixture(t, "/", [
+    { data: [
+      { id: 1, shopId: 1, type: 1, payValue: 0, orderable: true },
+      { id: 2, shopId: 1, type: 0, payValue: 0, orderable: false },
+      { id: 3, shopId: 2, type: 0, payValue: 10, orderable: true },
+      { id: 4, shopId: "3", type: 0, payValue: 0, orderable: true },
+    ] },
+    { success: false, errorMsg: "优惠暂不可用" },
+  ]);
+  await app.loadHomeOffer();
+  assert.equal(requests.length, 0);
+  app.homeShops = [1, "1", 2, 3, 4].map(id => ({ id }));
+  await app.loadHomeOffer();
+  assert.equal(app.homeOffer.id, 4);
+  assert.deepEqual(requests, [["GET", "/api/voucher/list/batch", { ids: "1,2,3" }]]);
+  await app.loadHomeOffer();
+  assert.equal(app.homeOffer, null);
+  assert.equal(requests.length, 2);
+});
+
+test("领券中心每页最多两次请求，按门店顺序去重并保留限时券状态与封面", async t => {
+  const shops = Array.from({ length: 20 }, (_, i) => ({
+    id: i + 1, name: "门店" + (i + 1), images: "/assets/places/tea.svg,/assets/places/park.svg",
+  }));
+  const { app, requests } = await fixture(t, "/vouchers.html", [
+    { data: shops, total: 20 },
+    { data: [
+      { id: 8, type: 1, shopId: "20", orderable: false, stock: 0 },
+      { id: "7", type: 0, shopId: 3, orderable: true, payValue: 0 },
+      { id: 7, type: 0, shopId: 3, orderable: true, payValue: 0 },
+      { id: 10, type: 0, shopId: 5, orderable: false },
+      { id: 11, type: 0, shopId: 21, orderable: true },
+    ] },
+  ]);
+  const first = app.loadOffers(true);
+  await app.loadOffers();
+  await first;
+  await app.loadOffers();
+  assert.deepEqual(requests, [
+    ["GET", "/api/shop/catalog", { page: "1", size: "20", sort: "score" }],
+    ["GET", "/api/voucher/list/batch", { ids: shops.map(s => s.id).join(",") }],
+  ]);
+  assert.deepEqual(app.offers.map(v => [v.id, v.shopName, v.catalogPage]), [
+    ["7", "门店3", 1], [8, "门店20", 1],
+  ]);
+  assert.equal(app.offers[0].cover, "/assets/places/tea.svg");
+  assert.equal(app.offers[1].orderable, false);
+  assert.equal(app.offers[1].stock, 0);
+  assert.equal(app.offerHasMore, false);
+});
+
+test("批量查券失败保留页码，重试去掉重复门店和跨页重复券", async t => {
+  const first = { data: [{ id: 17 }], total: 22 };
+  const next = { data: [{ id: 17 }, { id: "17" }, { id: 18 }], total: 22 };
+  const voucher = { id: 9, type: 0, shopId: 17, orderable: true };
+  const { app, requests } = await fixture(t, "/vouchers.html", [
+    first, { data: [voucher] },
+    next, { success: false, errorMsg: "请稍后重试" },
+    next, { data: [voucher, { ...voucher, id: 10, shopId: 18 }] },
+  ]);
+  await app.loadOffers(true);
+  await app.loadOffers();
+  assert.equal(app.offerLoading, false);
+  assert.equal(app.offerHasMore, true);
+  assert.equal(app.offerShopsPage, 2);
+  assert.equal(app.toast.message, "请稍后重试");
+  assert.deepEqual(app.offers.map(v => v.id), [9]);
+  await app.loadOffers();
+  assert.equal(requests[2][2].page, "2");
+  assert.equal(requests[4][2].page, "2");
+  assert.equal(requests[5][2].ids, "17,18");
+  assert.deepEqual(app.offers.map(v => [v.id, v.catalogPage]), [[9, 1], [10, 2]]);
+  assert.equal(app.offerHasMore, false);
+});
+
+test("领券首屏批量请求失败可重试，无券可翻页，空门店页不请求券接口", async t => {
+  const first = { data: [{ id: 1 }], total: 21 };
+  const { app, requests } = await fixture(t, "/vouchers.html", [
+    first, { success: false, errorMsg: "服务忙" },
+    first, { data: [] },
+    { data: [], total: 20 },
+  ]);
+  await assert.rejects(app.loadOffers(true), /服务忙/);
+  assert.equal(app.offerShopsPage, 1);
+  app.pageError = "服务忙";
+  await app.loadOffers();
+  assert.equal(app.pageError, "");
+  assert.equal(app.offerHasMore, true);
+  await app.loadOffers();
+  assert.equal(app.offerHasMore, false);
+  assert.deepEqual(app.offers, []);
+  assert.equal(requests.length, 5);
+  assert.equal(requests[4][1], "/api/shop/catalog");
 });

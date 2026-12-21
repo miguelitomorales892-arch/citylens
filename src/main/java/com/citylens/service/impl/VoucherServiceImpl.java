@@ -68,13 +68,12 @@ public class VoucherServiceImpl extends ServiceImpl<VoucherMapper, Voucher>
     ORDERABLE.setResultType(List.class);
   }
 
-  private Set<Long> activeAdmissions(Set<Long> voucherIds) {
+  private Set<Long> activeAdmissions(List<Long> ids) {
     Set<Long> active = new HashSet<>();
-    if (voucherIds.isEmpty()) {
+    if (ids.isEmpty()) {
       return active;
     }
     // 固定同一批 ID 的顺序，按位置对应脚本结果。普通券不参与 Redis 准入判断。
-    List<Long> ids = new ArrayList<>(voucherIds);
     List<String> keys = new ArrayList<>();
     for (Long id : ids) {
       keys.add("seckill:activity:" + id);
@@ -94,6 +93,19 @@ public class VoucherServiceImpl extends ServiceImpl<VoucherMapper, Voucher>
       log.warn("秒杀入口状态查询失败，本次列表暂不开放秒杀", unavailable);
     }
     return active;
+  }
+
+  @Override
+  public Result<List<Voucher>> queryVoucherBatch(List<Long> shopIds) {
+    if (shopIds == null
+        || shopIds.isEmpty()
+        || shopIds.size() > 20
+        || shopIds.stream().anyMatch(id -> id == null || id <= 0)) {
+      return Result.fail("ids 必须包含 1~20 个正整数");
+    }
+    List<Voucher> vouchers = baseMapper.selectActiveForShops(shopIds.stream().distinct().toList());
+    markOrderable(vouchers);
+    return Result.ok(vouchers);
   }
 
   @Override
@@ -119,9 +131,6 @@ public class VoucherServiceImpl extends ServiceImpl<VoucherMapper, Voucher>
     for (SeckillVoucher activity : seckillVoucherService.listByIds(catalog.getIds())) {
       activities.put(activity.getVoucherId(), activity);
     }
-    // 数据库库存尚未扣减时，Redis 可能已预占完毕或正在恢复。两边条件均满足才开放按钮。
-    Set<Long> admissions = activeAdmissions(activities.keySet());
-    LocalDateTime now = LocalDateTime.now();
     for (Long id : catalog.getIds()) {
       Voucher voucher =
           cache.queryWithMutex(
@@ -137,10 +146,26 @@ public class VoucherServiceImpl extends ServiceImpl<VoucherMapper, Voucher>
         voucher.setBeginTime(activity.getBeginTime());
         voucher.setEndTime(activity.getEndTime());
       }
+      vouchers.add(voucher);
+    }
+    markOrderable(vouchers);
+    return Result.ok(vouchers);
+  }
+
+  // 单店页与领券中心共用同一套判断。数据库仍有库存时，Redis 可能已预占完毕或正在恢复。
+  private void markOrderable(List<Voucher> vouchers) {
+    List<Long> timedIds =
+        vouchers.stream()
+            .filter(v -> Objects.equals(v.getType(), 1))
+            .map(Voucher::getId)
+            .toList();
+    Set<Long> admissions = activeAdmissions(timedIds);
+    LocalDateTime now = LocalDateTime.now();
+    for (Voucher voucher : vouchers) {
       boolean active =
           Objects.equals(voucher.getType(), 0)
               || (Objects.equals(voucher.getType(), 1)
-                  && admissions.contains(id)
+                  && admissions.contains(voucher.getId())
                   && voucher.getStock() != null
                   && voucher.getStock() > 0
                   && voucher.getBeginTime() != null
@@ -148,10 +173,7 @@ public class VoucherServiceImpl extends ServiceImpl<VoucherMapper, Voucher>
                   && !now.isBefore(voucher.getBeginTime())
                   && !now.isAfter(voucher.getEndTime()));
       voucher.setOrderable(active);
-      vouchers.add(voucher);
     }
-    // 返回结果
-    return Result.ok(vouchers);
   }
 
   @Override

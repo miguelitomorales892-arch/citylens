@@ -1,8 +1,8 @@
-import { editorialPhoto } from "./city-guide.js";
+import { cardSources, editorialPhoto } from "./city-guide.js";
 import { imagePath, images, money } from "./api.js";
 
 Vue.component("app-image", {
-  props: ["src", "alt", "eager", "shopId", "authorId"],
+  props: ["src", "alt", "eager", "shopId", "authorId", "card"],
   data() {
     return { failed: false, loaded: false };
   },
@@ -13,6 +13,7 @@ Vue.component("app-image", {
     },
   },
   computed: {
+    candidates() { return this.card && !this.failed ? cardSources(this.source) : null; },
     source() {
       return this.failed
         ? "/assets/image-placeholder.svg"
@@ -20,7 +21,7 @@ Vue.component("app-image", {
     },
   },
   template:
-    '<img :src="source" :alt="alt || \'\'" :loading="eager ? \'eager\' : \'lazy\'" decoding="async" referrerpolicy="no-referrer" :class="{ pending: !loaded && !failed }" @load="loaded = true" @error="failed = true">',
+    '<img sizes="(max-width: 760px) 53vw, 28vw" :srcset="candidates" :src="source" :alt="alt || \'\'" :loading="eager ? \'eager\' : \'lazy\'" decoding="async" referrerpolicy="no-referrer" :class="{ pending: !loaded && !failed }" @load="loaded = true" @error="failed = true">',
 });
 
 Vue.component("blog-card", {
@@ -32,11 +33,12 @@ Vue.component("blog-card", {
     <article class="blog-card">
       <div class="blog-cover">
         <a :href="'/blog-detail.html?id=' + blog.id" class="note-photo" :aria-label="blog.title">
-          <app-image :src="photos[0]" :shop-id="blog.shopId" :alt="blog.title"></app-image>
+          <app-image :card="true" :src="photos[0]" :shop-id="blog.shopId" :alt="blog.title"></app-image>
           <span v-if="photos.length > 1" class="photo-count">
             <i class="el-icon-picture-outline" aria-hidden="true"></i>{{ photos.length }}
           </span>
         </a>
+        <save-button type="blog" :target-id="blog.id"></save-button>
         <a v-if="blog.placeName" class="note-place" :href="'/shop-detail.html?id=' + blog.shopId"
           :aria-label="'查看店铺：' + blog.placeName">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>{{blog.placeName}}
@@ -181,7 +183,7 @@ Vue.component("voucher-card", {
     },
   },
   template: `
-    <article class="voucher-card">
+    <article class="voucher-card" :id="'voucher-' + voucher.id" tabindex="-1" :aria-label="item.title">
       <a v-if="voucher.cover" class="voucher-cover" :href="'/shop-detail.html?id=' + item.shopId" :aria-label="shopName">
         <app-image :src="voucher.cover" :shop-id="voucher.shopId" alt=""></app-image>
         <span>{{ item.type === 1 ? '限时抢购' : item.payValue === 0 ? '免费领取' : '到店抵扣' }}</span>

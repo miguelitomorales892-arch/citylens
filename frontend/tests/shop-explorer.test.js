@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { createApi } from "../scripts/api.js";
-import { ShopExplorer, initialSearch } from "../scripts/shop-explorer.js";
+import { ShopExplorer, catalogReturn, initialSearch } from "../scripts/shop-explorer.js";
 
 const context = {
   clearInterval, setInterval,
@@ -41,6 +41,8 @@ function nodes(node) {
   return [node, ...(node.children || []).flatMap(nodes)];
 }
 const text = view => nodes(view._render()).map(item => item.text).join("").replace(/\s+/g, " ");
+const shopHref = view => nodes(view._render()).find(node => node.tag === "a").data.attrs.href;
+const fromQuery = view => new URL(shopHref(view), "https://example.test").searchParams.get("from");
 
 test("兼容首页分类和关键词链接，不信任链接中的位置、分类别名或无效过滤值", () => {
   const filters = initialSearch("?type=5&name=手作&sort=distance&x=120&y=30&keyword=%20窗边%20");
@@ -52,6 +54,29 @@ test("兼容首页分类和关键词链接，不信任链接中的位置、分�
   assert.deepEqual(invalid, initialSearch(""));
   assert.equal(initialSearch("?type=5&minScore=51&maxPrice=-10").minScore, "");
   assert.equal(initialSearch("?typeId=1").typeId, "1");
+});
+
+test("无筛选时保留普通详情链接，未提交的关键词不写入返回参数", async t => {
+  const { view } = mount(t);
+  await view.load();
+  view.draft = "未提交";
+  assert.equal(shopHref(view), "/shop-detail.html?id=17");
+  await view.sortBy("price");
+  assert.equal(fromQuery(view), "sort=price");
+  assert.equal(catalogReturn(fromQuery(view)), "/shop-list.html?sort=price");
+});
+
+test("返回入口只恢复站内筛选，拒绝外部地址和嵌套跳转，关键词中的特殊字符按原文保留", () => {
+  for (const value of [null, "", "https://example.org/?type=5&sort=price",
+    "//example.org/?type=1", "/admin.html", "from=type%3D1", "x=120&y=30&sort=distance",
+    "type=0&minScore=49&area=浮灯里&hasVoucher=true"]) {
+    assert.equal(catalogReturn(value), "");
+  }
+  assert.equal(catalogReturn("typeId=5&sort=distance&x=120&y=30&maxPrice=999&from=evil&hasVoucher=true"),
+    "/shop-list.html?type=5&hasVoucher=true");
+  const keyword = "茶 & 咖啡/书店#1+2";
+  const from = new URLSearchParams({ keyword, redirect: "//example.org" });
+  assert.equal(catalogReturn(from.toString()), "/shop-list.html?" + new URLSearchParams({ keyword }));
 });
 
 test("跨分类查询使用 catalog，店名提交后才生效，评分按十分制转为星级，人均价保持元", async t => {
@@ -67,8 +92,12 @@ test("跨分类查询使用 catalog，店名提交后才生效，评分按十分
   assert.equal(calls[1].method, "GET");
   assert.equal(initialSearch(urls.at(-1).slice("/shop-list.html".length)).keyword, "窗边");
   assert.match(text(view), /槐影窗边咖啡.*4\.9.*243 条评价.*人均 ¥33/);
-  const link = nodes(view._render()).find(node => node.tag === "a");
-  assert.equal(link.data.attrs.href, "/shop-detail.html?id=7834673200000000011");
+  const link = new URL(shopHref(view), "https://example.test");
+  assert.equal(link.pathname, "/shop-detail.html");
+  assert.deepEqual(Object.fromEntries(link.searchParams), {
+    id: "7834673200000000011", from: new URLSearchParams({ sort: "price", keyword: "窗边" }).toString(),
+  });
+  assert.equal(catalogReturn(fromQuery(view)), urls.at(-1));
 });
 
 test("商圈来自后端，分类查询提交组合条件并可恢复，切回全部不保留不可用条件", async t => {
@@ -88,10 +117,12 @@ test("商圈来自后端，分类查询提交组合条件并可恢复，切回�
   });
   const restored = initialSearch(new URL(urls.at(-1), "https://example.test").search);
   assert.deepEqual(restored, { ...view.filters });
+  assert.equal(catalogReturn(fromQuery(view)), urls.at(-1));
   await view.chooseType("");
   assert.deepEqual(calls.at(-1).params, { keyword: "咖啡", sort: "score", page: "1", size: "12" });
   await view.reset();
   assert.equal(urls.at(-1), "/shop-list.html");
+  assert.equal(shopHref(view), "/shop-detail.html?id=17");
 });
 
 test("点击定位后才提交坐标，5 公里查询在加载更多时复用，停用后 URL 和新请求均无坐标", async t => {
@@ -111,6 +142,8 @@ test("点击定位后才提交坐标，5 公里查询在加载更多时复用，
   assert.equal(calls.at(-1).params.page, "2");
   assert.equal(calls.at(-1).params.x, "0");
   assert.equal(view.more, false);
+  assert.equal(fromQuery(view), "type=5");
+  assert.equal(catalogReturn(fromQuery(view)), "/shop-list.html?type=5");
   await view.sortBy("score");
   assert.equal(calls.at(-1).params.x, undefined);
   assert.doesNotMatch(text(view), /公里/);

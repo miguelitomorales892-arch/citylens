@@ -1,3 +1,4 @@
+import { createFavorites, FavoritesPage, SaveButton } from "./favorites.js";
 import { GuideCover } from "./city-guide.js";
 import { createApi, images, imagePath, money, safeReturn } from "./api.js";
 import { followReservation, reservationMessages } from "./reservation.js";
@@ -13,9 +14,10 @@ import { ShopRanking, spreadCovers, toggleNoteLike } from "./discovery.js";
 import { showAdminLink } from "./admin-access.js";
 import "./components.js";
 import "./verification-form.js";
-import { ShopExplorer } from "./shop-explorer.js";
+import { ShopExplorer, catalogReturn } from "./shop-explorer.js";
 import { DailySign, AuthorConnections, ProfileBio, ProfileInterests } from "./profile.js";
 
+Vue.component("save-button", SaveButton);
 const query = new URLSearchParams(location.search);
 const routes = {
   "/": "home",
@@ -27,12 +29,16 @@ const routes = {
   "/login.html": "login",
   "/login2.html": "login",
   // 复用已放行的个人主页地址，带 tab=inbox 时进入当前登录用户的消息中心。
-  "/info.html": query.get("tab") === "inbox" ? "inbox" : "profile",
+  "/info.html": query.get("tab") === "inbox" ? "inbox"
+    : query.get("tab") === "favorites" && !query.has("id") ? "favorites" : "profile",
   "/other-info.html": "profile",
   "/orders.html": "orders",
   "/vouchers.html": "vouchers",
 };
 const page = routes[location.pathname] || "not-found";
+const feedViews = ["hot", "picks", "follow", "score", "heat"];
+const offerViews = ["all", "free", "paid", "flash"];
+const homeView = page === "home" && feedViews.includes(query.get("feed")) ? query.get("feed") : "hot";
 let app;
 const api = createApi({
   tokenProvider: () => sessionStorage.getItem("token"),
@@ -55,12 +61,13 @@ const api = createApi({
 app = new Vue({
   el: "#app",
   components: {
-    GuideCover, ShopExplorer, DailySign, AuthorConnections, ProfileBio, ProfileInterests,
+    GuideCover, FavoritesPage, ShopExplorer, DailySign, AuthorConnections, ProfileBio, ProfileInterests,
     OrderHistory, SandboxPayment, MerchantRedeem, VoucherActions, BlogComments,
     InboxPage, InboxOrder, ShopRecommendations, ShopRanking, MerchantDashboard,
   },
   data: {
     page,
+    favorites: createFavorites(api, (object, key, value) => Vue.set(object, key, value)),
     user: null,
     // 未读数按登录会话查询，关联目标只用来定位已有的业务详情，不携带用户身份。
     inboxUnread: null,
@@ -70,7 +77,8 @@ app = new Vue({
     adminLink: false,
     types: [],
     typesError: false,
-    catalogUrl: location.pathname + location.search,
+    browseUrl: location.pathname + location.search + location.hash,
+    catalogBack: page === "shop" ? catalogReturn(query.get("from")) : "",
     navigation: [
       { key: "home", label: "发现", url: "/", icon: "house" },
       { key: "shops", label: "找店", url: "/shop-list.html", icon: "map-location" },
@@ -90,10 +98,10 @@ app = new Vue({
     blogPage: 1,
     blogLoading: false,
     blogHasMore: true,
-    feed: query.get("feed") === "follow" ? "follow" : "hot",
+    feed: homeView === "follow" ? "follow" : "hot",
     feedLastId: Date.now(),
     feedOffset: 0,
-    homeView: query.get("feed") === "follow" ? "follow" : "hot",
+    homeView,
     compactFeed: false,
     homeShops: [],
     homeOffer: null,
@@ -105,7 +113,7 @@ app = new Vue({
     notesTotal: 0,
     notesPage: 0,
     likedBy: [],
-    offerFilter: "all",
+    offerFilter: offerViews.includes(query.get("filter")) ? query.get("filter") : "all",
     heldOnly: query.get("tab") === "held",
     paying: false,
     shop: null,
@@ -162,11 +170,10 @@ app = new Vue({
     },
     loginLink() {
       if (this.page === "login") return location.pathname + location.search;
-      const back = this.page === "shops" ? this.catalogUrl : location.pathname + location.search + location.hash;
-      return "/login.html?return=" + encodeURIComponent(back);
+      return "/login.html?return=" + encodeURIComponent(this.browseUrl);
     },
     activeNav() {
-      if (this.page === "inbox") return "inbox";
+      if (this.page === "inbox" || this.page === "favorites") return "profile";
       if (this.page === "vouchers") {
         return "vouchers";
       }
@@ -205,6 +212,7 @@ app = new Vue({
   },
   beforeDestroy() {
     clearTimeout(this.toastTimer);
+    this.offerObserver?.disconnect();
     this.pauseReservation();
     window.removeEventListener("pagehide", this.pauseReservation);
     window.removeEventListener("pageshow", this.resumeReservation);
@@ -318,8 +326,9 @@ app = new Vue({
           }
         }
       }
+      this.favorites.reset(this.user?.id);
       this.userReady = true;
-      if (["orders", "publish", "blog", "profile", "inbox"].includes(this.page)) {
+      if (["orders", "publish", "blog", "profile", "inbox", "favorites"].includes(this.page)) {
         if (!this.requireUser()) {
           return;
         }
@@ -331,7 +340,8 @@ app = new Vue({
         this.refreshUnread();
         this.updateInboxConnection();
       }
-      await this.loadTypes();
+      // 分类名可后补，不让分类服务延迟阻塞正文，也不在登录、订单等页面发起无用请求。
+      if (["home", "shops", "shop", "profile"].includes(this.page)) this.loadTypes();
       try {
         if (this.page === "home") {
           await this.loadHome();
@@ -368,6 +378,21 @@ app = new Vue({
       } finally {
         this.loading = false;
       }
+      if ((this.page === "vouchers" || this.page === "shop") && /^#voucher-[1-9]\d{0,18}$/.test(location.hash)) {
+        // 登录返回时只定位，券的可领状态重新由接口决定，须再次点击并确认。
+        this.$nextTick(() => {
+          const card = document.getElementById(location.hash.slice(1));
+          if (!card) {
+            if (!this.pageError) this.notify("当前列表中没找到这张券，请重新选择。", "error");
+            return;
+          }
+          card.focus({ preventScroll: true });
+          card.scrollIntoView({ block: "center" });
+        });
+      }
+      if (location.hash === "#save-focus" && (this.page === "shop" || this.page === "blog")) {
+        this.$nextTick(() => document.getElementById("save-focus")?.scrollIntoView({ block: "center" }));
+      }
       document.title =
         (this.shop
           ? this.shop.name
@@ -378,6 +403,7 @@ app = new Vue({
                 vouchers: "超值优惠",
                 profile: this.profileName,
                 inbox: "消息中心",
+                favorites: "我的收藏",
                 orders: "我的订单",
                 publish: "发布探店笔记",
                 login: "欢迎回来",
@@ -399,26 +425,55 @@ app = new Vue({
       } else {
         this.asideError = results[1].reason.message;
       }
+      if (!this.homeShops.length) return;
+      // 页尾优惠临近可见时才查券。先等笔记列表完成布局，避免空列表让页尾提前进入视口。
+      await this.$nextTick();
+      const footer = this.$refs.footer;
+      if (!globalThis.IntersectionObserver || !footer) return this.loadHomeOffer();
+      this.offerObserver = new IntersectionObserver(entries => {
+        if (!entries.some(entry => entry.isIntersecting)) return;
+        this.offerObserver.disconnect();
+        this.loadHomeOffer();
+      }, { rootMargin: "200px" });
+      this.offerObserver.observe(footer);
+    },
+    async loadHomeOffer() {
       // 只从评分靠前的三家取首页优惠，更多券在领券中心按需加载。
-      const vouchers = await Promise.allSettled(
-        this.homeShops.slice(0, 3).map((shop) => api("/voucher/list/" + shop.id)),
-      );
-      const offers = vouchers.flatMap((item) =>
-        item.status === "fulfilled" ? item.value.data || [] : [],
-      ).filter((offer) => offer.orderable !== false && !offer.type);
-      this.homeOffer = offers.find((offer) => offer.payValue === 0) || offers[0] || null;
+      const ids = [...new Set(this.homeShops.map(shop => String(shop.id)))].slice(0, 3);
+      this.homeOffer = null;
+      if (!ids.length) return;
+      try {
+        const { data } = await api("/voucher/list/batch", {
+          params: { ids: ids.join(",") }, quiet: true,
+        });
+        const offers = data.filter(offer =>
+          ids.includes(String(offer.shopId)) && offer.orderable !== false && !offer.type);
+        this.homeOffer = offers.find(offer => offer.payValue === 0) || offers[0] || null;
+      } catch {
+        // 页尾推荐加载失败时保留发现页主体，避免用过期的券引导用户进店。
+      }
+    },
+    updateChannel(key, value, defaultValue) {
+      const url = new URL(location.href);
+      if (value === defaultValue) url.searchParams.delete(key);
+      else url.searchParams.set(key, value);
+      url.hash = "";
+      history.replaceState(history.state, "", url);
+      this.browseUrl = url.pathname + url.search;
+    },
+    changeOfferFilter(filter) {
+      if (!offerViews.includes(filter) || this.offerFilter === filter) return;
+      this.offerFilter = filter;
+      this.updateChannel("filter", filter, "all");
     },
     async changeFeed(feed) {
-      if (feed === this.homeView || this.blogLoading) return;
+      if (!feedViews.includes(feed) || feed === this.homeView || this.blogLoading) return;
       if (feed === "follow" && !this.requireUser("/?feed=follow")) return;
       this.homeView = feed;
+      this.updateChannel("feed", feed, "hot");
       if (feed !== "hot" && feed !== "follow") return;
       if (feed === this.feed) return;
       this.feed = feed;
-      const url = new URL(location.href);
-      if (feed === "hot") url.searchParams.delete("feed");
-      else url.searchParams.set("feed", feed);
-      history.replaceState(null, "", url);
       this.pageError = "";
       await this.loadBlogs(true);
     },
@@ -548,6 +603,11 @@ app = new Vue({
         this.likedBy = [];
       }
     },
+    async shopSummary(id) {
+      // 补查关联门店不走记入访问量的详情接口。
+      const { data } = await api("/shop/batch", { params: { ids: id } });
+      return data?.find(shop => String(shop.id) === String(id)) || null;
+    },
     async loadBlog() {
       const id = query.get("id");
       if (!/^\d+$/.test(id || "")) {
@@ -559,7 +619,7 @@ app = new Vue({
       }
       this.loadLikes();
       try {
-        this.blogShop = (await api("/shop/" + this.blog.shopId)).data;
+        this.blogShop = await this.shopSummary(this.blog.shopId);
       } catch {
         /* The note remains readable if its shop is unavailable. */
       }
@@ -587,42 +647,46 @@ app = new Vue({
       }
     },
     async loadOffers(initial = false) {
-      if (this.offerLoading) {
-        return;
-      }
+      if (this.offerLoading || !this.offerHasMore) return;
       this.offerLoading = true;
       try {
+        const page = this.offerShopsPage;
         const result = await api("/shop/catalog", {
-          params: { page: this.offerShopsPage, size: 20, sort: "score" },
+          params: { page, size: 20, sort: "score" },
         });
-        const shops = result.data || [];
-        this.offerShopsTotal = Number(result.total || 0);
-        let failures = 0;
-        // Bound parallel requests when listing vouchers across many shops.
-        for (let index = 0; index < shops.length; index += 4) {
-          const rows = await Promise.allSettled(
-            shops.slice(index, index + 4).map(async (shop) => {
-              const vouchers =
-                (await api("/voucher/list/" + shop.id)).data || [];
-              return vouchers
-                // 限时券也展示活动时段和不可领取的原因，按钮仍受服务端准入标记约束。
-                .filter((voucher) => voucher.orderable !== false || voucher.type === 1)
-                .map((voucher) => ({ ...voucher, shopName: shop.name, cover: images(shop.images)[0] }));
-            }),
-          );
-          rows.forEach((row) => {
-            if (row.status === "fulfilled") {
-              this.offers.push(...row.value);
-            } else {
-              failures += 1;
-            }
+        const total = Number(result.total);
+        if (!Array.isArray(result.data) || !Number.isSafeInteger(total) || total < 0) {
+          throw new Error("店铺列表暂时不可用，请重试");
+        }
+        const groups = new Map();
+        for (const shop of result.data) {
+          const id = String(shop.id);
+          if (!groups.has(id)) groups.set(id, { shop, rows: [] });
+        }
+        if (groups.size) {
+          const { data } = await api("/voucher/list/batch", {
+            params: { ids: [...groups.keys()].join(",") },
           });
+          if (!Array.isArray(data)) throw new Error("优惠列表暂时不可用，请重试");
+          const seen = new Set(this.offers.map(voucher => String(voucher.id)));
+          for (const voucher of data) {
+            const group = groups.get(String(voucher.shopId));
+            const id = String(voucher.id);
+            if (!group || seen.has(id)) continue;
+            // 限时券仍展示时段和不可领取的原因，按钮由服务端准入标记控制。
+            if (voucher.orderable === false && voucher.type !== 1) continue;
+            seen.add(id);
+            group.rows.push({
+              ...voucher, shopName: group.shop.name, cover: images(group.shop.images)[0], catalogPage: page,
+            });
+          }
         }
-        if (failures) {
-          this.notify("部分店铺的优惠加载失败，请稍后刷新重试", "error");
-        }
-        this.offerHasMore = this.offerShopsPage * 20 < this.offerShopsTotal;
-        this.offerShopsPage += 1;
+        // 整批成功后才合并列表并翻页，失败重试仍查询本页，不丢失已加载的券。
+        this.offers = this.offers.concat([...groups.values()].flatMap(group => group.rows));
+        this.offerShopsTotal = total;
+        this.offerHasMore = groups.size > 0 && page * 20 < total;
+        this.offerShopsPage = page + 1;
+        this.pageError = "";
       } catch (error) {
         this.showError(error);
         if (initial === true) {
@@ -632,10 +696,10 @@ app = new Vue({
         this.offerLoading = false;
       }
     },
-    claim(voucher) {
-      if (!this.requireUser() || this.claimBusy) {
-        return;
-      }
+    claim(voucher, catalogPage = 1) {
+      // 追加页的券不在首次加载结果内，直接回到对应门店，避免逐页重放请求。
+      const path = catalogPage > 1 ? "/shop-detail.html?id=" + voucher.shopId : location.pathname + location.search;
+      if (this.claimBusy || !this.requireUser(path + "#voucher-" + voucher.id)) return;
       this.dialog = { kind: "claim", voucher };
     },
     async confirmClaim() {
@@ -868,6 +932,7 @@ app = new Vue({
       }
     },
     clearOrderSession() {
+      this.favorites.reset();
       this.hideAdminLink();
       // 登出、令牌失效或切换身份时，一并移除订单数据与版本记录。
       // 避免恢复浏览器缓存时沿用前一个账号的订单号和结果。
@@ -883,6 +948,7 @@ app = new Vue({
     },
     pauseReservation() {
       this.pageHidden = true;
+      this.favorites.reset();
       this.hideAdminLink();
       this.clearInboxCount();
       this.stopReservation();
@@ -895,7 +961,8 @@ app = new Vue({
         location.reload();
         return;
       }
-      if (!["orders", "inbox", "profile"].includes(this.page)) {
+      if (!["orders", "inbox", "profile", "favorites"].includes(this.page)) {
+        this.favorites.reset(this.user?.id);
         this.checkAdminLink();
         this.updateInboxConnection();
         this.refreshUnread();
@@ -1005,8 +1072,8 @@ app = new Vue({
             this.draft.shopId = "";
             throw new Error("店铺地址无效，请重新选择店铺");
           }
-          const { data } = await api("/shop/" + id);
-          if (data) this.publishShops.unshift(data);
+          const shop = await this.shopSummary(id);
+          if (shop) this.publishShops.unshift(shop);
           else this.draft.shopId = "";
         }
       } catch (error) {

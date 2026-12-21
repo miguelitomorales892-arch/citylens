@@ -271,6 +271,11 @@
   border-radius: 5px;
   background: var(--detail-blue);
 }
+.voucher-card:focus {
+  outline: 3px solid var(--brand);
+  outline-offset: 3px;
+  scroll-margin-block: 90px;
+}
 #app[data-page="vouchers"] .voucher-grid,
 #app[data-page="shop"] .store-tickets {
   display: grid;

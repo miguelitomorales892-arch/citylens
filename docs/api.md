@@ -67,6 +67,9 @@
 | DELETE | `/blog-comments/{id}` | [删除评论](../src/main/java/com/citylens/controller/BlogCommentsController.java#L62) |
 | PUT | `/follow/{id}/{isFollow}` | [设置关注状态](../src/main/java/com/citylens/controller/FollowController.java#L25) |
 | GET | `/follow/or/not/{id}` | [是否已关注](../src/main/java/com/citylens/controller/FollowController.java#L31) |
+| GET | `/favorite/list` | [分页查看本人收藏的店铺或笔记](../src/main/java/com/citylens/controller/FavoriteController.java#L21) |
+| GET | `/favorite/status` | [批量查询本人已收藏的编号](../src/main/java/com/citylens/controller/FavoriteController.java#L29) |
+| PUT | `/favorite/{type}/{id}` | [设置店铺或笔记的收藏状态](../src/main/java/com/citylens/controller/FavoriteController.java#L34) |
 | GET | `/follow/common/{id}` | [共同关注](../src/main/java/com/citylens/controller/FollowController.java#L36) |
 | POST | `/upload/blog` | [上传笔记图片](../src/main/java/com/citylens/controller/UploadController.java#L22) |
 | GET | `/upload/blog/delete` | [兼容旧客户端的删除入口，优先使用 DELETE](../src/main/java/com/citylens/controller/UploadController.java#L27) |
@@ -80,10 +83,11 @@
 
 | 方法 | 路径 | 用途 |
 | --- | --- | --- |
-| GET | `/voucher/manage/capabilities` | [查询商品管理权限](../src/main/java/com/citylens/controller/VoucherController.java#L27) |
-| POST | `/voucher/seckill` | [创建限时券](../src/main/java/com/citylens/controller/VoucherController.java#L38) |
-| POST | `/voucher` | [创建普通券](../src/main/java/com/citylens/controller/VoucherController.java#L49) |
-| GET | `/voucher/list/{shopId}` | [查店铺的券](../src/main/java/com/citylens/controller/VoucherController.java#L60) |
+| GET | `/voucher/manage/capabilities` | [查询商品管理权限](../src/main/java/com/citylens/controller/VoucherController.java#L29) |
+| POST | `/voucher/seckill` | [创建限时券](../src/main/java/com/citylens/controller/VoucherController.java#L40) |
+| POST | `/voucher` | [创建普通券](../src/main/java/com/citylens/controller/VoucherController.java#L51) |
+| GET | `/voucher/list/batch` | [一次查询最多 20 家店的在售券](../src/main/java/com/citylens/controller/VoucherController.java#L57) |
+| GET | `/voucher/list/{shopId}` | [查店铺的券](../src/main/java/com/citylens/controller/VoucherController.java#L69) |
 | GET | `/voucher-order/{id}/history` | [订单状态流水](../src/main/java/com/citylens/controller/VoucherOrderController.java#L46) |
 | GET | `/voucher-order/requests/{id}/events` | [订阅抢券进度](../src/main/java/com/citylens/controller/VoucherOrderController.java#L53) |
 | GET | `/voucher-order/requests/{id}` | [查询抢券处理结果](../src/main/java/com/citylens/controller/VoucherOrderController.java#L74) |

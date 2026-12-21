@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.citylens.mapper.FavoriteMapper">
+    <sql id="favorites">
+        <choose>
+            <when test="type == 'shop'">tb_shop_favorite</when>
+            <otherwise>tb_blog_favorite</otherwise>
+        </choose>
+    </sql>
+    <select id="lockTarget" resultType="long">
+        SELECT id FROM
+        <choose>
+            <when test="type == 'shop'">tb_shop</when>
+            <otherwise>tb_blog</otherwise>
+        </choose>
+        WHERE id=#{id} FOR SHARE
+    </select>
+
+    <!-- 幂等写入，重放收藏请求保留最初的收藏时间和排列位置。 -->
+    <insert id="save">
+        INSERT INTO <include refid="favorites"/> (user_id, target_id)
+        VALUES (#{owner}, #{id})
+        ON DUPLICATE KEY UPDATE target_id=#{id}
+    </insert>
+    <delete id="remove">
+        DELETE FROM <include refid="favorites"/>
+        WHERE user_id=#{owner} AND target_id=#{id}
+    </delete>
+    <select id="count" resultType="long">
+        SELECT COUNT(*) FROM <include refid="favorites"/> WHERE user_id=#{owner}
+    </select>
+    <select id="savedIds" resultType="long">
+        SELECT target_id FROM <include refid="favorites"/>
+        WHERE user_id=#{owner}
+        <choose>
+            <when test="ids != null and !ids.isEmpty()">
+                AND target_id IN
+                <foreach collection="ids" item="id" open="(" separator="," close=")">
+                    #{id}
+                </foreach>
+            </when>
+            <otherwise>AND 1=0</otherwise>
+        </choose>
+        ORDER BY target_id
+    </select>
+
+    <!-- 列表仅投影公开的卡片字段，读取收藏不触发详情页访问事件。 -->
+    <select id="shops" resultType="com.citylens.entity.Shop">
+        SELECT s.id, s.name, s.type_id, s.images, s.area, s.address,
+               s.avg_price, s.score, s.comments, s.open_hours, s.x, s.y
+        FROM tb_shop_favorite f JOIN tb_shop s ON s.id=f.target_id
+        WHERE f.user_id=#{owner}
+        ORDER BY f.id DESC LIMIT #{size} OFFSET #{offset}
+    </select>
+    <select id="blogs" resultType="com.citylens.entity.Blog">
+        SELECT b.id, b.title, b.images, b.shop_id, b.user_id, b.liked, b.comments, b.create_time,
+               u.nick_name AS name, u.icon, (l.user_id IS NOT NULL) AS is_like
+        FROM tb_blog_favorite f JOIN tb_blog b ON b.id=f.target_id
+        LEFT JOIN tb_user u ON u.id=b.user_id
+        LEFT JOIN tb_blog_like l ON l.blog_id=b.id AND l.user_id=f.user_id
+        WHERE f.user_id=#{owner}
+        ORDER BY f.id DESC LIMIT #{size} OFFSET #{offset}
+    </select>
+</mapper>

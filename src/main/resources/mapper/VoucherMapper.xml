@@ -11,6 +11,24 @@
         WHERE v.shop_id = #{shopId} AND v.status = 1
     </select>
 
+    <!-- 分页由门店列表负责。批量读取在售券及实时活动，先按门店入参顺序，再按店内券编号排序。 -->
+    <select id="selectActiveForShops" resultType="com.citylens.entity.Voucher">
+        SELECT v.id, v.shop_id, v.title, v.sub_title, v.rules, v.pay_value,
+               v.actual_value, v.type, v.status, v.create_time, v.update_time,
+               sv.stock, sv.begin_time, sv.end_time
+        FROM tb_voucher v
+        LEFT JOIN tb_seckill_voucher sv ON sv.voucher_id = v.id
+        WHERE v.status = 1 AND v.shop_id IN
+        <foreach collection="shopIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        ORDER BY FIELD(v.shop_id,
+        <foreach collection="shopIds" item="id" separator=",">
+            #{id}
+        </foreach>
+        ), v.id
+    </select>
+
     <select id="selectActiveVoucherIds" resultType="Long">
         SELECT id
         FROM tb_voucher

@@ -9,13 +9,25 @@ const portraits = { 1: "park", 2: "live", 4: "flowers", 5: "cruise" };
 
 export function editorialPhoto(src, shopId, authorId) {
   if (src === "/assets/avatar.svg" && Object.hasOwn(portraits, authorId)) {
-    return "/assets/photos/" + portraits[authorId] + ".webp";
+    return "/assets/photos/portraits/" + portraits[authorId] + ".webp";
   }
   const cover = /^\/assets\/places\/(coffee|hotpot|bakery|books|noodles|sushi|music|grill|tea|park)\.svg$/.exec(src);
   if (!cover) return src;
   const variant = variants[shopId];
   const name = variant?.[0] === cover[1] ? variant[1] : cover[1];
   return "/assets/photos/" + name + ".webp";
+}
+
+// 卡片缩略图只用于自带的示例图，详情页和用户上传的照片直接使用原图。
+const imageWidths = {
+  coffee: 758, hotpot: 758, bakery: 758, books: 758, noodles: 758, sushi: 758, tea: 758, park: 758,
+  music: 638, grill: 638, brunch: 638, flowers: 638,
+};
+
+export function cardSources(source) {
+  const name = /^\/assets\/photos\/([a-z]+)\.webp$/.exec(source)?.[1];
+  const width = imageWidths[name];
+  return width ? `/assets/photos/cards/${name}.webp 480w, ${source} ${width}w` : null;
 }
 
 export const features = [
@@ -37,10 +49,19 @@ export const features = [
 ];
 
 export const GuideCover = {
-  data: () => ({ index: 0, features, gesture: null }),
+  data: () => ({ index: 0, features, gesture: null, visited: [0], ready: [], visible: 0 }),
   computed: { slide() { return features[this.index]; } },
   methods: {
-    move(delta) { this.index = (this.index + delta + features.length) % features.length; },
+    move(delta) {
+      this.index = (this.index + delta + features.length) % features.length;
+      if (!this.visited.includes(this.index)) this.visited.push(this.index);
+      if (this.ready.includes(this.index)) this.visible = this.index;
+    },
+    showScene(i) {
+      // 慢网切换时先保留上一幅。迟到的图片不能覆盖用户刚选的专题。
+      if (!this.ready.includes(i)) this.ready.push(i);
+      if (this.index === i) this.visible = i;
+    },
     start(event) {
       const touch = event.touches[0];
       this.gesture = event.touches.length === 1 ? [touch.clientX, touch.clientY] : null;
@@ -58,8 +79,11 @@ export const GuideCover = {
     <section class="city-cover" aria-label="杭州精选专题" aria-roledescription="轮播图"
       @keydown.left.prevent="move(-1)" @keydown.right.prevent="move(1)"
       @touchstart.passive="start" @touchcancel="gesture=null" @touchend.passive="end">
-      <img v-for="(item,i) in features" :key="item.photo" :src="'/assets/photos/'+item.photo+'.webp'"
-        :class="['cover-scene',item.photo,{shown:index===i}]" :fetchpriority="i===0?'high':'low'" alt="" />
+      <picture v-for="i in visited" :key="features[i].photo">
+        <source media="(max-width: 560px)" :srcset="'/assets/photos/mobile/'+features[i].photo+'.webp'">
+        <img :src="'/assets/photos/'+features[i].photo+'.webp'" @load="showScene(i)"
+          :class="['cover-scene',features[i].photo,{shown:visible===i}]" fetchpriority="high" alt="">
+      </picture>
       <div class="cover-copy" aria-live="polite" aria-atomic="true">
         <div class="cover-kicker">
           <svg viewBox="0 0 28 28" fill="currentColor" aria-hidden="true">

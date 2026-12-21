@@ -10,7 +10,7 @@
   container-type: inline-size;
   padding-bottom: 40px;
 }
-.shop-explorer button {
+.shop-explorer button:where(:not(.save-button)) {
   padding: 0;
   border: 0;
   background: transparent;
@@ -38,7 +38,8 @@
   color: var(--guide-muted);
 }
 .guide-title form {
-  width: min(45%, 415px);
+  margin-left: auto;
+  width: min(40%, 415px);
   padding: 5px 5px 5px 17px;
   border: 1px solid #dcdee6;
   background: #fff;
@@ -61,14 +62,42 @@
 }
 .shop-explorer .guide-title input:focus-visible { outline: none; }
 .guide-title input::placeholder { color: #787e8b; }
-.guide-title button, .shop-explorer .guide-mobile-apply {
+.guide-title form button, .shop-explorer .guide-mobile-apply {
   color: #fff;
   background: var(--guide-accent);
   padding: 7px 21px;
   border-radius: 40px;
   font-weight: 600;
 }
-.guide-title button:hover, .shop-explorer .guide-mobile-apply:hover { background: #1f43c6; }
+.guide-title form button:hover, .shop-explorer .guide-mobile-apply:hover { background: #1f43c6; }
+
+.guide-view { display: flex; padding: 4px; background: #f2f4f8; border-radius: 28px; flex: none; }
+.guide-view button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  gap: 5px;
+  border-radius: 24px;
+  padding: 8px 15px;
+  color: #555f72;
+  font-weight: 550;
+}
+.guide-view button[aria-pressed="true"] {
+  color: var(--guide-accent);
+  background: #fff;
+  box-shadow: 0 1px 4px #1428421a;
+}
+.guide-view button:hover { color: var(--guide-accent); }
+.guide-view svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 
 /* 分类栏只在容器放不下时横向滚动，键盘聚焦也能将当前选项带入视野。 */
 .guide-index {
@@ -214,7 +243,10 @@
   overflow-wrap: anywhere;
 }
 
-/* 整张卡片是门店链接，营业时段和距离随照片呈现。 */
+/* 收藏与进店是独立的操作，点击收藏不触发门店浏览。 */
+.guide-entry { position: relative; min-width: 0; }
+.guide-entry .save-button { position: absolute; top: 10px; right: 10px; }
+.guide-shop { display: block; }
 .guide-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -331,11 +363,21 @@
   .guide-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .guide-types button { flex-basis: 12.5%; }
 }
+@container (max-width: 650px) {
+  .guide-title { flex-wrap: wrap; gap: 12px 6px; margin-bottom: 14px; }
+  .guide-title form { width: 100%; order: 1; }
+  .guide-heading { gap: 8px; }
+  .guide-view button { font-size: 13px; padding: 7px 10px; }
+}
+@container (max-width: 340px) {
+  .guide-title h1 { font-size: 23px; }
+  .guide-view button { padding-inline: 9px; }
+  .guide-view svg { display: none; }
+}
 @container (max-width: 580px) {
-  .guide-title { flex-direction: column; align-items: stretch; gap: 14px; margin-bottom: 14px; }
-  .guide-title form { width: 100%; }
+  .guide-entry .save-button { top: 6px; right: 6px; }
   .guide-title input, .guide-fields select { font-size: 16px; }
-  .guide-title button { padding-inline: 17px; }
+  .guide-title form button { padding-inline: 17px; }
   .guide-toolbar { margin: 9px 0 12px; }
   .guide-types button { padding-bottom: 11px; font-size: 13px; gap: 5px; flex-basis: calc(100% / 6); }
   .guide-types svg { width: 23px; height: 23px; }
@@ -371,6 +413,7 @@
 .guide-single .guide-photo { aspect-ratio: 1.5; }
 .guide-open { display: none; }
 @container (min-width: 701px) {
+  .guide-single .save-button { right: auto; left: 12px; }
   .guide-single .guide-shop {
     display: grid;
     grid-template-columns: min(49%, 560px) minmax(0, 1fr);

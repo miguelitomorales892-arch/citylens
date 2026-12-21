@@ -1,0 +1,257 @@
+/* 地图和候选门店使用同一组查询结果。把 Leaflet 的图层限制在页头和底部导航下方。 */
+.place-browser {
+  display: grid;
+  grid-template-columns: clamp(355px, 33%, 430px) minmax(0, 1fr);
+  gap: 20px;
+  height: clamp(430px, 62vh, 690px);
+  height: clamp(430px, 62dvh, 690px);
+}
+.place-stage {
+  position: relative;
+  isolation: isolate;
+  grid-area: 1 / 2;
+  border-radius: 18px;
+  background: #f1f4fa;
+  overflow: hidden;
+}
+.place-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  font-family: inherit;
+}
+.place-canvas.leaflet-container { background: #eef1f5; }
+.place-canvas .leaflet-control-attribution {
+  font-size: 10px;
+  max-width: 100%;
+  white-space: normal;
+}
+.place-canvas .leaflet-control-attribution img,
+.place-canvas .leaflet-control-attribution svg { display: inline; width: auto; vertical-align: baseline; }
+.place-controls, .shop-explorer .place-locate, .place-notice {
+  position: absolute;
+  background: white;
+  box-shadow: 0 3px 14px #14203821, 0 0 0 1px #0b17410a;
+  color: #25304a;
+}
+.place-controls {
+  display: grid;
+  right: 14px;
+  top: 14px;
+  border-radius: 12px;
+}
+.place-controls button, .place-heading button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  font-size: 18px;
+}
+.place-controls button + button { border-top: 1px solid var(--guide-line); }
+.place-controls svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: 2; }
+.place-controls i, .place-locate i { font-weight: 600; }
+.shop-explorer .place-locate {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  bottom: 27px;
+  left: 14px;
+  border-radius: 22px;
+  padding-inline: 14px;
+  height: 40px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.place-locate i { color: var(--guide-accent); font-size: 19px; }
+.place-controls button:hover:enabled, .shop-explorer .place-locate:hover,
+.shop-explorer .place-locate[aria-pressed=true] { color: var(--guide-accent); }
+.place-unavailable { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; background: var(--tint); }
+.place-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  inset: 14px auto auto 14px;
+  font-size: 13px;
+  border-radius: 12px;
+  padding: 7px 11px;
+  max-width: calc(100% - 84px);
+}
+.place-notice button { width: 26px; height: 26px; font-size: 21px; }
+.place-canvas .place-user-dot {
+  background: #0d90f0;
+  border: 3px solid white;
+  border-radius: 50%;
+  box-shadow: 0 0 0 9px #1683ff32, 0 2px 7px #0826473d;
+}
+.place-canvas .place-pin {
+  display: grid;
+  place-content: center;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 2px 8px #10204344, 0 0 0 1px #0c1a2b0d;
+  font-size: 14px;
+  color: #111c32;
+  font-weight: 750;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.place-canvas .place-pin::before {
+  position: absolute;
+  content: "";
+  top: 100%;
+  left: calc(50% - 5px);
+  border: 5px solid transparent;
+  border-top-color: white;
+  margin-top: -1px;
+}
+.place-canvas .place-pin.grouped { font-size: 12px; background: #18243c; color: white; }
+.place-canvas .place-pin.grouped::before { border-top-color: #18243c; }
+.place-canvas .place-pin:is(.active, :hover) {
+  color: white;
+  background: var(--guide-accent);
+  box-shadow: 0 2px 9px #142c7544, 0 0 0 2px white, 0 0 0 8px #2954ed22;
+}
+.place-canvas .place-pin:is(.active, :hover)::before { border-top-color: var(--guide-accent); }
+.place-canvas .place-caption {
+  border: none;
+  padding: 6px 10px;
+  color: var(--guide-ink);
+  font-weight: 650;
+  font-size: 13px;
+  box-shadow: 0 3px 14px #1c2d5526;
+  border-radius: 8px;
+  pointer-events: none;
+  max-width: 156px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.place-caption::before { display: none; }
+
+/* 桌面可滚动列表，手机为可滑动的门店卡片。 */
+.place-panel { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.place-heading, .place-heading > div, .place-meta, .place-meta b, .place-open {
+  display: flex;
+  align-items: center;
+}
+.place-heading {
+  gap: 8px;
+  min-height: 36px;
+  margin-bottom: 9px;
+  color: var(--guide-muted);
+  font-size: 13px;
+}
+.place-heading strong { color: var(--guide-ink); font-size: 16px; }
+.place-heading > div { margin-left: auto; gap: 7px; }
+.place-heading button {
+  height: 34px;
+  width: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--guide-line);
+  font-size: 15px;
+}
+.place-heading button:hover { background: var(--guide-tint); color: var(--guide-accent); }
+.place-cards {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #d5dbe8 transparent;
+  padding-right: 5px;
+}
+.place-card {
+  --photo: clamp(76px, 7.3cqw, 94px);
+  position: relative;
+  flex: none;
+  min-width: 0;
+  border: 1px solid var(--guide-line);
+  border-radius: 15px;
+  background: white;
+}
+.place-card.selected { background: #f5f8ff; border-color: var(--guide-accent); }
+.place-card .place-pick {
+  position: relative;
+  width: 100%;
+  display: flex;
+  gap: 13px;
+  align-items: center;
+  text-align: left;
+  padding: 11px 54px 11px 11px;
+  border-radius: inherit;
+}
+.shop-explorer .place-pick:focus-visible { outline-offset: -3px; }
+.place-pick:hover strong { color: var(--guide-accent); }
+.place-pick img {
+  width: var(--photo);
+  height: var(--photo);
+  flex: none;
+  border-radius: 10px;
+  object-fit: cover;
+}
+.place-number {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  background: white;
+  color: var(--guide-ink);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 22px;
+  text-align: center;
+  height: 22px;
+  min-width: 22px;
+  border-radius: 14px;
+  padding-inline: 4px;
+}
+.selected .place-number { color: white; background: var(--guide-accent); }
+.place-summary { display: grid; gap: 6px; min-width: 0; font-size: 13px; color: var(--guide-muted); }
+.place-summary strong { font-size: 16px; color: var(--guide-ink); }
+.place-summary > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.place-meta { gap: 9px; font-size: 12px; flex-wrap: wrap; row-gap: 1px; }
+.place-meta b { gap: 2px; color: var(--guide-ink); font-weight: 650; font-size: 14px; }
+.place-meta i { font-size: 17px; color: #f79b0a; }
+.place-card .save-button { position: absolute; top: 8px; right: 9px; }
+.place-open {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  color: var(--guide-accent);
+  font-weight: 650;
+  gap: 3px;
+  font-size: 13px;
+  min-height: 34px;
+}
+.place-open i { font-size: 12px; }
+.place-open:hover { text-decoration: underline; }
+@container (max-width: 820px) {
+  .place-browser {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    gap: 10px;
+    scroll-margin-bottom: calc(70px + env(safe-area-inset-bottom));
+  }
+  .place-stage { height: clamp(210px, 34vh, 425px); height: clamp(210px, 34dvh, 425px); }
+  .place-heading { margin-bottom: 7px; }
+  .place-cards {
+    flex-direction: row;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    padding: 0;
+    scrollbar-width: none;
+  }
+  .place-card { width: 100%; scroll-snap-align: start; }
+  .place-card .place-pick { height: 100%; gap: 10px; }
+}
+@container (max-width: 345px) {
+  .place-summary strong { font-size: 14px; }
+  .place-summary { font-size: 12px; gap: 2px; }
+  .place-card { --photo: 64px; }
+  .place-meta { gap: 0 6px; }
+  .place-card .place-pick { gap: 8px; }
+  .place-heading { font-size: 12px; gap: 5px; }
+}

@@ -1,0 +1,74 @@
+/* 收藏在照片上为书签图标，详情页同时显示文字。 */
+button.save-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 0;
+  background: #fffffff7;
+  color: #182334;
+  min-width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 99px;
+  box-shadow: 0 2px 9px #1018331f;
+  z-index: 2;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+button.save-button svg { width: 18px; height: 18px; }
+button.save-button.saved, button.save-button:hover { color: var(--brand); background: white; }
+button.save-button.saved svg { fill: currentColor; }
+button.save-button:disabled { cursor: wait; opacity: .8; }
+button.save-button.with-label {
+  font-weight: 600;
+  height: 42px;
+  border: 1px solid #d8deec;
+  padding-inline: 17px;
+  box-shadow: none;
+}
+button.save-button.with-label.saved, button.save-button.with-label:hover {
+  border-color: #dce4ff;
+  background: #eef3ff;
+}
+.blog-cover .save-button, .saved-entry .save-button {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+}
+.blog-cover .photo-count { right: auto; left: 12px; top: 12px; }
+.store-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 27px; }
+#app[data-page="shop"] .store-info .store-actions .button { margin-top: 0; }
+.note-actions { flex-wrap: wrap; }
+.saved-page { padding: 6px 0 38px; }
+.saved-back { color: var(--muted); display: inline-flex; align-items: center; gap: 7px; font-size: 14px; }
+.saved-back:hover, .saved-entry a:hover h2 { color: var(--brand); }
+.saved-page h1 { font-size: clamp(26px, 3vw, 36px); margin: 18px 0; }
+.saved-page .channels { border-bottom: 1px solid var(--line); margin-bottom: 26px; }
+.saved-count { margin-left: auto; font-size: 14px; color: var(--muted); }
+.saved-entry { position: relative; min-width: 0; }
+.saved-entry a { display: block; }
+.saved-entry img { width: 100%; aspect-ratio: 1.42; border-radius: var(--radius); background: var(--tint); }
+.saved-entry h2 { font-size: 17px; margin: 12px 0 7px; line-height: 1.45; overflow-wrap: anywhere; }
+.saved-entry p { font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+.saved-rating { color: #ad5600; font-weight: 650; margin-right: 6px; }
+.saved-pages { margin-top: 28px; display: flex; align-items: center; justify-content: center; gap: 18px; font-size: 14px; }
+.profile-navigation { flex-wrap: wrap; }
+.profile-navigation > a { flex: 1 1 205px; }
+@media (max-width: 760px) {
+  .store-actions { margin-top: 18px; }
+  button.save-button.with-label { font-size: 13px; height: 39px; padding-inline: 13px; }
+  .saved-entry h2 { font-size: 15px; margin: 10px 0 4px; }
+  .saved-entry p { font-size: 12px; }
+  .saved-entry img { aspect-ratio: 1; }
+  .profile-navigation > a, .profile-navigation > a:first-child,
+  .profile-navigation > a:last-of-type { flex-basis: 44%; }
+  .profile-navigation h3 { white-space: nowrap; }
+  .profile-navigation > a > i:first-child { font-size: 21px; }
+  .blog-cover .save-button, .saved-entry .save-button { top: 8px; right: 8px; }
+  .blog-cover .photo-count { top: 8px; left: 8px; }
+}
+@media (max-width: 360px) {
+  .profile-navigation > a { padding: 10px; }
+  .profile-navigation > a > i:last-child { display: none; }
+}

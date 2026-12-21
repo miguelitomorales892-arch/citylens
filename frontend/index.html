@@ -10,6 +10,7 @@
     />
     <title>觅城 CityLens · 杭州探店指南</title>
     <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/vendor/leaflet/leaflet.css" />
     <link rel="stylesheet" href="/assets/icons.css" />
     <link rel="stylesheet" href="/assets/style.css" />
     <link rel="stylesheet" href="/assets/pages.css" />
@@ -19,6 +20,8 @@
     <link rel="stylesheet" href="/assets/shop-explorer.css" />
     <link rel="stylesheet" href="/assets/profile.css" />
     <link rel="stylesheet" href="/assets/inner.css" />
+    <link rel="stylesheet" href="/assets/shop-map.css" />
+    <link rel="stylesheet" href="/assets/favorites.css" />
     <script defer src="/vendor/vue.js"></script>
     <script type="module" src="/scripts/app.js"></script>
   </head>
@@ -119,7 +122,7 @@
               </div>
             </div>
           </section>
-          <a v-if="homeOffer" class="spotlight-voucher" :href="'/shop-detail.html?id=' + homeOffer.shopId + '#coupons'">
+          <a v-if="homeOffer" class="spotlight-voucher" :href="'/shop-detail.html?id=' + homeOffer.shopId + '#voucher-' + homeOffer.id">
             <i class="el-icon-tickets" aria-hidden="true"></i>
             <strong>{{ homeOffer.title }}</strong><span>{{ homeOffer.subTitle }}</span>
             <b>查看优惠 <i class="el-icon-right" aria-hidden="true"></i></b>
@@ -127,11 +130,11 @@
         </template>
 
         <shop-explorer v-else-if="page === 'shops'" :api="requestApi" :types="types"
-          :types-error="typesError" @reload-types="loadTypes" @url-change="catalogUrl = $event"></shop-explorer>
+          :types-error="typesError" @reload-types="loadTypes" @url-change="browseUrl = $event"></shop-explorer>
 
         <template v-else-if="page === 'shop' && shop">
           <div class="breadcrumbs">
-            <a href="/shop-list.html">发现好店</a><i class="el-icon-arrow-right" aria-hidden="true"></i>
+            <a :href="catalogBack || '/shop-list.html'">{{ catalogBack.includes('view=map') ? '返回地图' : catalogBack ? '返回筛选结果' : '发现好店' }}</a><i class="el-icon-arrow-right" aria-hidden="true"></i>
             <a :href="'/shop-list.html?type=' + shop.typeId">{{ typeName(shop.typeId) }}</a>
             <i class="el-icon-arrow-right" aria-hidden="true"></i><span>{{ shop.name }}</span>
           </div>
@@ -156,7 +159,10 @@
               </div>
               <p><i class="el-icon-location-outline" aria-hidden="true"></i>{{ shop.address || '地址暂未登记' }}</p>
               <p><i class="el-icon-time" aria-hidden="true"></i>{{ shop.openHours || '营业时间暂未登记' }}</p>
-              <a class="button outline" :href="'/blog-edit.html?shop=' + shop.id">记录这家店 <i class="el-icon-edit-outline" aria-hidden="true"></i></a>
+              <div class="store-actions">
+                <a class="button outline" :href="'/blog-edit.html?shop=' + shop.id">记录这家店 <i class="el-icon-edit-outline" aria-hidden="true"></i></a>
+                <save-button id="save-focus" type="shop" :target-id="shop.id" label></save-button>
+              </div>
             </div>
           </section>
           <section id="coupons" class="store-block">
@@ -259,7 +265,8 @@
                   <i class="el-icon-star-off" aria-hidden="true"></i>{{
                   blog.isLike ? '已点赞' : '喜欢这篇笔记' }} · {{ blog.liked ||
                   0 }}</button
-                ><a class="text-button" href="/"
+                ><save-button id="save-focus" type="blog" :target-id="blog.id" label></save-button>
+                <a class="text-button" href="/"
                   >继续发现<i class="el-icon-right" aria-hidden="true"></i
                 ></a>
               </div>
@@ -292,7 +299,7 @@
           </div>
           <div class="channels" role="group" aria-label="优惠类型">
             <button v-for="(label,key) in {all:'全部优惠',free:'免费领取',paid:'付费券',flash:'限时抢购'}"
-              :key="key" @click="offerFilter=key" :aria-pressed="String(offerFilter === key)">{{ label }}</button>
+              :key="key" @click="changeOfferFilter(key)" :aria-pressed="String(offerFilter === key)">{{ label }}</button>
           </div>
           <div class="voucher-grid">
             <voucher-card :api="requestApi"
@@ -301,7 +308,7 @@
               :voucher="voucher"
               :shop-name="voucher.shopName"
               :busy="claimBusy === String(voucher.id)"
-              @claim="claim"
+              @claim="claim($event, voucher.catalogPage)"
             ></voucher-card>
           </div>
           <div v-if="offerLoading" class="inline-empty">
@@ -355,6 +362,8 @@
           @refresh-count="refreshUnread"
           @visit="visitMessage"
         ></inbox-page>
+        <favorites-page v-else-if="page === 'favorites' && user && !pageHidden"
+          :key="user.id" :api="requestApi"></favorites-page>
         <template v-else-if="page === 'profile' && profileUser">
           <section class="profile-banner">
             <div class="profile-identity">
@@ -377,6 +386,11 @@
               :api="requestApi" :author-id="profileUser.id" :key="'author-'+profileUser.id"></author-connections>
           </section>
           <div v-if="isOwnProfile" class="profile-navigation">
+            <a href="/info.html?tab=favorites" class="favorites-entry">
+              <i class="el-icon-collection" aria-hidden="true"></i>
+              <div><h3>我的收藏</h3><p>想去的店和喜欢的笔记</p></div>
+              <i class="el-icon-arrow-right" aria-hidden="true"></i>
+            </a>
             <a v-if="user && adminLink && !pageHidden" class="admin-entry" href="/admin.html">
               <i class="el-icon-monitor" aria-hidden="true"></i>
               <div><h3>管理后台</h3><p>门店、发券与运营</p></div>
@@ -767,7 +781,7 @@
         </div>
       </main>
 
-      <footer class="site-footer">
+      <footer ref="footer" class="site-footer">
         <a class="footer-brand" href="/"
           >觅城<span>CityLens · 杭州城市指南</span></a
         >

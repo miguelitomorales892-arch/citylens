@@ -2,11 +2,11 @@
 
 [项目首页](../README.md) · [后端接口定义](api.md) · [用户前台](../frontend/index.html) · [管理后台](../frontend/admin.html)
 
-按 HTTP 方法和路径去重，覆盖 100 条业务路由及 2 个运行状态入口。点击“页面直连”可打开对应的前端源文件。一个接口在多个页面复用时只列一次。
+按 HTTP 方法和路径去重，覆盖 104 条业务路由及 2 个运行状态入口。点击“页面直连”可打开对应的前端源文件。一个接口在多个页面复用时只列一次。
 
 | 页面直连 | 仅后端 | 替代路径 | 渠道回调 | 后台观察 | 运行状态 |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 89 | 1 | 4 | 1 | 5 | 2 |
+| 93 | 1 | 4 | 1 | 5 | 2 |
 
 页面直连包括登录、授权或开启支付渠道后才会发起的请求。替代路径表示同一需求由另一接口处理。门店维护、发券与运营操作在[独立管理后台](../README.md#管理后台)中完成，仅对平台管理员开放。后台观察接口默认关闭，网页不提供观察入口。
 
@@ -39,10 +39,10 @@
 | 方法 | 路径 | 接入方式 | 页面行为或用途 |
 | --- | --- | --- | --- |
 | GET | `/shop-type/list` | [页面直连](../frontend/scripts/app.js) | 店铺分类使用 `id` 与 `name`。 |
-| GET | `/shop/{id}` | [页面直连](../frontend/scripts/app.js) | 店铺详情及笔记关联店铺按编号查询。发布页若未列出预选店铺，会补查该店。 |
+| GET | `/shop/{id}` | [页面直连](../frontend/scripts/app.js) | 打开门店详情，记录进店访问。 |
 | GET | `/shop/search` | [页面直连](../frontend/scripts/shop-explorer.js) | 按 `typeId`、`keyword`、`area`、`maxPrice`、`minScore`、`hasVoucher` 和 `sort` 筛选，用 `page`、`size` 翻页。距离排序另传 `x` 和 `y`。 |
-| GET | `/shop/catalog` | [页面直连](../frontend/scripts/shop-explorer.js) | 全部分类按 `keyword`、`page`、`size` 和 `sort` 查店铺，读列表与 `total`。发布页也用此接口选店。 |
-| GET | `/shop/batch` | [页面直连](../frontend/scripts/admin-catalog.js) | [首页](../frontend/scripts/app.js)批量读取笔记对应的店名，后台读取待编辑门店或发券目标，均不产生访问记录。 |
+| GET | `/shop/catalog` | [页面直连](../frontend/scripts/shop-explorer.js) | 找店列表与[地图](../frontend/scripts/shop-map.js)共用筛选和分页，全部分类按 `keyword`、`page`、`size` 和 `sort` 查店铺，读列表与 `total`。发布页也用此接口选店。 |
+| GET | `/shop/batch` | [页面直连](../frontend/scripts/admin-catalog.js) | [首页、笔记及发布页](../frontend/scripts/app.js)读取关联门店，后台读取待编辑门店或发券目标，均不产生访问记录。 |
 | GET | `/shop/areas` | [页面直连](../frontend/scripts/shop-explorer.js) | 商圈筛选项来自字符串数组。 |
 | POST | `/shop` | [页面直连](../frontend/scripts/admin-catalog.js) | 管理员新增门店，销量、评价数和评分由服务端初始化。 |
 | PUT | `/shop` | [页面直连](../frontend/scripts/admin-catalog.js) | 管理员提交门店编号和修改过的字段。 |
@@ -75,6 +75,9 @@
 | DELETE | `/blog-comments/{id}` | [页面直连](../frontend/scripts/blog-comments.js) | 本人确认后删除，保留回复关系。 |
 | PUT | `/follow/{id}/{isFollow}` | [页面直连](../frontend/scripts/profile.js) | 目标用户和布尔关注状态都放入路径。 |
 | GET | `/follow/or/not/{id}` | [页面直连](../frontend/scripts/profile.js) | 按目标用户编号读取关注状态，返回布尔值。 |
+| GET | `/favorite/list` | [页面直连](../frontend/scripts/favorites.js) | 登录后查看本人的店铺或笔记收藏。传 `type=shop` 或 `type=blog`，默认每页 12 条，按最近收藏排序，返回 `data` 和 `total`。 |
+| GET | `/favorite/status` | [页面直连](../frontend/scripts/favorites.js) | 按类型合并卡片状态查询，`ids` 最多 100 个逗号分隔的编号，返回已收藏编号。 |
+| PUT | `/favorite/{type}/{id}` | [页面直连](../frontend/scripts/favorites.js) | `saved=true` 收藏，`saved=false` 取消。账号由当前令牌确定，重复请求不会改变排序。 |
 | GET | `/follow/common/{id}` | [页面直连](../frontend/scripts/profile.js) | 作者主页展开共同关注，按返回的用户编号跳转。 |
 | POST | `/upload/blog` | [页面直连](../frontend/scripts/app.js) | 以 `multipart/form-data` 提交 `file`，将返回路径加入草稿。最多 9 张，每张不超过 5 MB。 |
 | GET | `/upload/blog/delete` | 替代路径 | 删除草稿图片使用下方 DELETE 路由。 |
@@ -91,6 +94,7 @@
 | GET | `/voucher/manage/capabilities` | [页面直连](../frontend/scripts/admin-access.js) | 前台按 `can_create_voucher` 显示管理入口，限时券按 `server_time` 校时。 |
 | POST | `/voucher/seckill` | [页面直连](../frontend/scripts/admin-catalog.js) | 管理员确认活动时间、金额和库存后发放限时券。 |
 | POST | `/voucher` | [页面直连](../frontend/scripts/admin-catalog.js) | 管理员核对目标门店和金额后发放普通券。 |
+| GET | `/voucher/list/batch` | [页面直连](../frontend/scripts/app.js) | 领券中心传本页 1–20 个门店编号 `ids`，按门店顺序取在售券。首页接近页尾时只取前 3 家的券。 |
 | GET | `/voucher/list/{shopId}` | [页面直连](../frontend/scripts/app.js) | 根据 `type`、`orderable`、`stock`、`beginTime` 和 `endTime` 判断是否开放领取。 |
 | GET | `/voucher-order/{id}/history` | [页面直连](../frontend/scripts/order-history.js) | 本人订单流水读取 `from_status`、`to_status`、`occurred_at`、`reason` 和 `business_ref`。 |
 | GET | `/voucher-order/requests/{id}/events` | [页面直连](../frontend/scripts/reservation.js) | 通过 SSE 订阅 `reservation`，校验 `order_id` 和递增版本 `version`。 |

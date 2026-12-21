@@ -7,7 +7,7 @@
 /* 觅城 · 读者端 */
 :root {
   --ink: #16181e;
-  --muted: #707581;
+  --muted: #626a79;
   --page: #fff;
   --surface: #fff;
   --brand: #2954ed;
@@ -66,10 +66,10 @@ body { font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "Pin
 }
 .quick-search button { height: 100%; width: 44px; flex: none; font-size: 18px; color: #545a66; line-height: 1; }
 .quick-search input { background: transparent; flex: 1; height: 100%; min-width: 0; padding: 0 16px 0 0; border: 0; outline: none; color: var(--ink); }
-.quick-search input::placeholder { color: #858a94; }
+.quick-search input::placeholder { color: #606979; }
 .user-tools { flex: none; gap: 21px; }
 .writer.button { min-height: 41px; padding: 0 19px; gap: 7px; border-radius: 24px; font-size: 14px; }
-.enter { gap: 6px; font-size: 15px; font-weight: 600; }
+.enter { min-height: 40px; gap: 6px; font-size: 15px; font-weight: 600; }
 .enter svg { width: 21px; height: 21px; }
 .notice-link { position: relative; line-height: 1; font-size: 23px; }
 .notice-link b { position: absolute; top: -1px; right: -1px; width: 8px; height: 8px; border-radius: 100%; background: #ed4155; }
@@ -90,6 +90,7 @@ body { font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "Pin
   color: white;
   border-radius: 22px;
 }
+.city-cover picture { display: contents; }
 .cover-scene, .city-cover::before { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; }
 .cover-scene { opacity: 0; transition: opacity .45s ease; object-position: 56% 54%; }
 .cover-scene.shown { opacity: 1; }
@@ -276,7 +277,7 @@ body { font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "Pin
   .quick-search { height: 37px; }
   .quick-search button { width: 36px; font-size: 16px; }
   .quick-search input { font-size: 13px; padding-right: 9px; }
-  .enter { font-size: 14px; }
+  .enter { min-width: 36px; justify-content: center; font-size: 14px; }
   .enter svg { display: none; }
   .portrait img { width: 30px; height: 30px; }
   .city-cover { border-radius: 16px; min-height: 265px; padding: 30px 5.5%; }
@@ -298,7 +299,9 @@ body { font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "Pin
   .blog-cover { aspect-ratio: 1.22; border-radius: 13px; }
   .blog-card-body { padding: 10px 1px 0; }
   .blog-card-footer { margin-top: 6px; flex-wrap: nowrap; }
-  .blog-card-footer .author { flex: 1 1 auto; }
+  .blog-card-footer .author { flex: 1 1 auto; min-height: 36px; }
+  .blog-card-footer .like-button { min-height: 36px; min-width: 36px; justify-content: flex-end; }
+  .blog-card-footer { margin-block: 1px -4px; }
   .compact-feed .blog-card { grid-template-columns: 30% 1fr; gap: 14px; }
   .store-feed > :not(.ranking) { gap: 20px 15px; }
   .store-feed .mini-shop > div { display: flex; flex-wrap: wrap; gap: 5px; }
@@ -315,6 +318,7 @@ body { font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "Pin
   .topline { gap: 12px; }
   .user-tools { gap: 10px; }
   .city-cover { min-height: clamp(224px,60vw,286px); }
+  .welcome { background-image: linear-gradient(140deg,#091936a3,transparent 92%), url("photos/mobile/cruise.webp"); }
   .cover-scene.lakeside { object-position: 69% 50%; }
   .cover-scene.cruise { object-position: 82% center; }
   .cover-scene.supper { object-position: 83% center; }
