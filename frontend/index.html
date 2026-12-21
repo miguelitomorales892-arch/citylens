@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#ed4f24" />
+    <meta name="theme-color" content="#103f38" />
     <meta
       name="description"
       content="在觅城浏览杭州街区小店、分享探店笔记、领取到店优惠券。"
@@ -14,8 +14,10 @@
     <link rel="stylesheet" href="/assets/style.css" />
     <link rel="stylesheet" href="/assets/pages.css" />
     <link rel="stylesheet" href="/assets/feedback.css" />
-    <link rel="stylesheet" href="/assets/experience.css" />
     <link rel="stylesheet" href="/assets/responsive.css" />
+    <link rel="stylesheet" href="/assets/city.css" />
+    <link rel="stylesheet" href="/assets/shop-explorer.css" />
+    <link rel="stylesheet" href="/assets/profile.css" />
     <script defer src="/vendor/vue.js"></script>
     <script type="module" src="/scripts/app.js"></script>
   </head>
@@ -23,470 +25,173 @@
     <noscript>请启用 JavaScript，查看店铺和探店内容。</noscript>
     <div id="app" v-cloak :data-page="page">
       <a class="skip-link" href="#main">跳到主要内容</a>
-      <header class="site-header">
-        <div class="header-inner">
-          <a class="brand" href="/" aria-label="觅城首页">
-            <img src="/assets/favicon.svg" alt="" width="39" height="39" />觅城
+      <header class="masthead">
+        <a class="wordmark" href="/" aria-label="觅城首页">
+          <img src="/assets/favicon.svg" alt="" width="42" height="42" />
+          <span>觅城<small>CityLens</small></span>
+        </a>
+        <nav class="rail" aria-label="主导航">
+          <a v-for="link in navigation" :key="link.key" :href="link.url" :data-link="link.key"
+            :aria-current="activeNav === link.key ? 'page' : null">
+            <i :class="'el-icon-' + link.icon" aria-hidden="true"></i>
+            <span>{{ link.label }}</span>
+            <b v-if="link.key === 'inbox' && inboxUnread > 0">{{ inboxUnread > 99 ? '99+' : inboxUnread }}</b>
           </a>
-          <span class="city"><i class="el-icon-location" aria-hidden="true"></i>杭州</span>
-          <nav class="main-nav" aria-label="主导航">
-            <a href="/" :class="{ active: activeNav === 'home' }">发现</a>
-            <a href="/shop-list.html" :class="{ active: activeNav === 'shops' }">好店</a>
-            <a href="/vouchers.html" :class="{ active: page === 'vouchers' }">优惠券</a>
-            <a href="/orders.html" :class="{ active: page === 'orders' }">我的订单</a>
-            <a href="/experience.html" :class="{ active: page === 'experience' }">体验验证</a>
-          </nav>
-          <form v-if="page !== 'home'" class="header-search" role="search" @submit.prevent="search">
-            <i class="el-icon-search" aria-hidden="true"></i>
-            <input v-model="keyword" type="search" maxlength="50" aria-label="搜索商家" placeholder="搜索店铺名称" />
-            <button type="submit" aria-label="搜索"><i class="el-icon-right" aria-hidden="true"></i></button>
-          </form>
-          <a class="button primary publish-link" href="/blog-edit.html">
-            <i class="el-icon-edit-outline" aria-hidden="true"></i>写笔记
+        </nav>
+        <div class="rail-art" aria-hidden="true"></div>
+      </header>
+      <div class="topline">
+        <span class="city-name"><i class="el-icon-location-outline" aria-hidden="true"></i>杭州</span>
+        <form v-if="page !== 'shops'" class="quick-search" role="search" @submit.prevent="search">
+          <button aria-label="搜索店铺"><i class="el-icon-search" aria-hidden="true"></i></button>
+          <input type="search" v-model="keyword" placeholder="搜索店铺名称" aria-label="搜索店铺名称" maxlength="50" />
+        </form>
+        <div class="user-tools">
+          <a v-if="page !== 'publish'" class="button primary writer" href="/blog-edit.html">
+            <i class="el-icon-plus" aria-hidden="true"></i>写笔记
           </a>
-          <!-- 角标展示所有分类的未读总数。加载失败时保留入口，不显示误导性的零。 -->
-          <a v-if="user" class="inbox-link" href="/info.html?tab=inbox"
-            :aria-current="page === 'inbox' ? 'page' : null"
-            :aria-label="inboxUnread == null ? '消息中心' : '消息中心，' + inboxUnread + ' 条未读'">
-            <i class="el-icon-bell" aria-hidden="true"></i>消息
-            <span v-if="inboxUnread > 0">{{ inboxUnread > 99 ? '99+' : inboxUnread }}</span>
+          <a v-if="user" class="notice-link" href="/info.html?tab=inbox" :aria-label="'消息中心' + (inboxUnread ? '，' + inboxUnread + ' 条未读' : '')">
+            <i class="el-icon-bell" aria-hidden="true"></i><b v-if="inboxUnread"></b>
           </a>
-          <a
-            v-if="user"
-            class="account-link"
-            href="/info.html"
-            :aria-label="'个人主页：' + user.nickName"
-            ><app-image
-              :src="user.icon || '/assets/avatar.svg'"
-              alt=""
-            ></app-image
-          ></a>
-          <a v-else class="login-link" :href="loginLink">
-            <i class="el-icon-user" aria-hidden="true"></i>登录<span> / 注册</span>
+          <a v-if="user" class="portrait" href="/info.html" :aria-label="'个人主页：' + user.nickName">
+            <app-image :src="user.icon || '/assets/avatar.svg'" alt=""></app-image>
+          </a>
+          <a v-else-if="page !== 'login'" class="enter" :href="loginLink">
+            <i class="el-icon-user" aria-hidden="true"></i>登录
           </a>
         </div>
-      </header>
+      </div>
 
       <main id="main" class="page-shell">
-        <experience-page
-          v-if="page === 'experience'"
-          :api="requestApi"
-          :user="user"
-        ></experience-page>
-        <template v-else-if="page === 'home'">
-          <section class="hero" aria-labelledby="hero-title">
-            <img
-              class="hero-photo"
-              src="/assets/hangzhou-terrace.png"
-              alt="湖畔咖啡露台的城市生活氛围图"
-              fetchpriority="high"
-            />
-            <div class="hero-copy">
-              <span class="city-guide"><i class="el-icon-sunny" aria-hidden="true"></i> 杭州生活指南</span>
-              <h1 id="hero-title">发现杭州的<span>好去处</span></h1>
-              <form class="hero-search" role="search" @submit.prevent="search">
-                <i class="el-icon-search" aria-hidden="true"></i>
-                <input v-model="keyword" type="search" maxlength="50" aria-label="搜索商家" placeholder="搜店名，如咖啡、面包、火锅" />
-                <button type="submit" class="button primary">搜索</button>
-              </form>
-              <div class="search-ideas">
-                <span>试试搜</span>
-                <a v-for="word in ['咖啡', '面包', '火锅', '寿司', '书店']" :key="word"
-                  :href="'/shop-list.html?keyword=' + encodeURIComponent(word)">{{ word }}</a>
-              </div>
-            </div>
-            <span class="hero-place"><i class="el-icon-location-outline" aria-hidden="true"></i> 杭州 · 西湖</span>
-          </section>
-          <div v-if="typesError" class="error-state" role="alert">分类暂时无法加载
-            <button class="text-button" @click="loadTypes">重试</button>
-          </div>
-          <nav class="category-strip" aria-label="店铺分类">
-            <a
-              v-for="type in types"
-              :key="type.id"
-              :href="'/shop-list.html?type=' + type.id + '&name=' + encodeURIComponent(type.name)"
-            >
-              <span class="category-icon">
-                <img v-if="categoryImage(type)" :src="categoryImage(type)" alt=""
-                  @error="$set(type, 'iconFailed', true)" />
-                <i v-else :class="'el-icon-' + typeIcon(type.id)" aria-hidden="true"></i>
-              </span>
-              <span>{{ type.name }}</span>
+        <template v-if="page === 'home'">
+          <div class="features">
+            <section class="lake">
+              <span class="edition"><i class="el-icon-sunny" aria-hidden="true"></i> 杭州 · 周末指南</span>
+              <h1>去湖边，逛小店</h1>
+              <p>从一杯咖啡开始，慢慢逛遍杭州。</p>
+              <a href="/shop-list.html?type=5">找家咖啡馆 <i class="el-icon-right" aria-hidden="true"></i></a>
+            </section>
+            <a class="coupon-pick" :href="homeOffer ? '/shop-detail.html?id=' + homeOffer.shopId + '#coupons' : '/vouchers.html'">
+              <span class="edition">本期福利</span>
+              <h2>{{ homeOffer ? homeOffer.title : '发现到店优惠' }}</h2>
+              <p v-if="homeOffer">{{ homeOffer.subTitle || '到店消费时使用' }}</p>
+              <span class="pick-link">去领券 <i class="el-icon-right" aria-hidden="true"></i></span>
             </a>
-          </nav>
-          <div class="home-columns">
-            <section class="feed-section" aria-labelledby="feed-title">
-              <div class="section-heading">
-                <h2 id="feed-title">
-                  探店笔记
-                </h2>
-                <div class="tabs" aria-label="笔记来源">
-                  <button
-                    :class="{ active: feed === 'hot' }" :disabled="blogLoading" :aria-pressed="String(feed === 'hot')"
-                    @click="changeFeed('hot')"
-                  >
-                    热门推荐</button
-                  ><button
-                    :class="{ active: feed === 'follow' }" :disabled="blogLoading" :aria-pressed="String(feed === 'follow')"
-                    @click="changeFeed('follow')"
-                  >
-                    关注动态
-                  </button>
-                </div>
-                <a class="section-caption" href="/blog-edit.html"><i class="el-icon-edit-outline" aria-hidden="true"></i> 分享探店</a>
+          </div>
+
+          <section class="discovery" aria-label="城市发现">
+            <div class="view-switch">
+              <div class="channels" role="group" aria-label="发现频道">
+                <button v-for="(name,key) in {hot:'热门笔记',follow:'关注动态',picks:'为你推荐',score:'高分店铺',heat:'热度榜'}"
+                  :key="key" :aria-pressed="String(homeView === key)" :disabled="blogLoading"
+                  @click="changeFeed(key)">{{ name }}</button>
               </div>
-              <div v-if="pageError" class="error-state" role="alert">
-                <i class="el-icon-warning-outline" aria-hidden="true"></i>{{
-                pageError }}<button class="text-button" @click="reload">
-                  重新加载
+              <div v-if="['hot','follow'].includes(homeView)" class="density" role="group" aria-label="笔记布局">
+                <button :aria-pressed="String(!compactFeed)" aria-label="网格显示" @click="compactFeed=false"><i class="el-icon-menu" aria-hidden="true"></i></button>
+                <button :aria-pressed="String(compactFeed)" aria-label="列表显示" @click="compactFeed=true"><i class="el-icon-s-unfold" aria-hidden="true"></i></button>
+              </div>
+              <a v-else class="all-shops" href="/shop-list.html">全部好店 <i class="el-icon-right" aria-hidden="true"></i></a>
+            </div>
+            <template v-if="['hot','follow'].includes(homeView)">
+              <div class="blog-grid" :class="{'compact-feed':compactFeed}">
+                <blog-card v-for="blog in blogs" :key="blog.id" :blog="blog" @like="like"></blog-card>
+              </div>
+              <div v-if="pageError" class="inline-empty" role="alert">{{ pageError }}
+                <button class="text-button" @click="loadBlogs(!blogs.length)">重试</button>
+              </div>
+              <div v-else-if="!blogs.length" class="inline-empty" role="status">
+                {{ loading || blogLoading ? '正在加载笔记…' : feed === 'follow' ? '还没有新动态，关注喜欢的作者后再来看看吧。' : '暂时没有笔记。' }}
+              </div>
+              <div v-else-if="blogHasMore" class="load-more">
+                <button class="button soft" :disabled="blogLoading" @click="loadBlogs()">
+                  {{ blogLoading ? '正在加载…' : '更多笔记' }}<i class="el-icon-arrow-down" aria-hidden="true"></i>
                 </button>
               </div>
-              <div v-if="blogLoading && !blogs.length" class="blog-grid">
-                <div v-for="n in 6" :key="n" class="skeleton-card">
-                  <div></div>
-                  <span></span><span></span>
-                </div>
-              </div>
-              <div v-else class="blog-grid">
-                <blog-card
-                  v-for="blog in blogs"
-                  :key="blog.id"
-                  :blog="blog"
-                  @like="like"
-                ></blog-card>
-              </div>
-              <div
-                v-if="!loading && !blogLoading && !blogs.length && !pageError"
-                class="empty-state"
-              >
-                <i class="el-icon-camera" aria-hidden="true"></i>
-                <h3>
-                  {{ feed === 'follow' ? '关注的故事，还在路上' :
-                  '好故事，等你来记录' }}
-                </h3>
-                <p>
-                  {{ feed === 'follow' ?
-                  '去热门推荐里发现喜欢的作者，关注后在这里查看新笔记。' :
-                  '分享一次难忘的探店，让更多人发现这份美好。' }}
-                </p>
-                <a
-                  class="button outline"
-                  :href="feed === 'follow' ? '/?feed=hot' : '/blog-edit.html'"
-                  >{{ feed === 'follow' ? '发现作者' : '写下第一篇笔记' }}</a
-                >
-              </div>
-              <div v-if="blogs.length && blogHasMore" class="load-more">
-                <button
-                  v-if="blogHasMore"
-                  class="button soft"
-                  :disabled="blogLoading"
-                  @click="loadBlogs()"
-                >
-                  {{ blogLoading ? '正在加载…' : '再发现一些' }}<i
-                    class="el-icon-arrow-down"
-                    aria-hidden="true"
-                  ></i></button
-                ><span v-else>暂时就到这里，出去走走吧。</span>
-              </div>
-            </section>
-            <aside class="home-aside">
-              <section class="panel good-shops">
-                <div class="panel-heading">
-                  <h2><i class="el-icon-trophy" aria-hidden="true"></i>好店指南</h2>
-                  <a href="/shop-list.html">全部好店<i class="el-icon-arrow-right" aria-hidden="true"></i></a>
-                </div>
-                <div class="panel-heading">
-                  <div class="tabs" role="group" aria-label="店铺推荐">
-                    <button v-for="(label,key) in { picks: '为你推荐', score: '精选好店', heat: '热度榜' }"
-                      :key="key" :class="{ active: shopTab === key }" :aria-pressed="String(shopTab === key)"
-                      @click="shopTab = key">{{ label }}</button>
-                  </div>
-                </div>
-                <shop-ranking v-if="shopTab === 'heat'" :api="requestApi"></shop-ranking>
-                <!-- 返回浏览器缓存页或登录状态变化后重新读取，不沿用前一个账号的推荐和定位。 -->
-                <shop-recommendations
-                  v-if="shopTab === 'picks' && userReady && !pageHidden"
-                  :key="user ? user.id : 'guest'"
-                  :api="requestApi"
-                  :type-name="typeName"
-                ></shop-recommendations>
-                <template v-if="shopTab === 'score'">
-                  <p class="panel-subtitle">按店铺评分排列</p>
-                  <p v-if="!homeShops.length && !asideError" class="recommend-note" role="status">
-                    {{ loading ? '正在读取店铺…' : '暂时没有店铺上榜。' }}
-                  </p>
-                  <a
-                    v-for="shop in homeShops"
-                    :key="shop.id"
-                    class="mini-shop"
-                    :href="'/shop-detail.html?id=' + shop.id"
-                    ><app-image
-                      :src="images(shop.images)[0]"
-                      :alt="shop.name"
-                    ></app-image>
-                    <div>
-                      <h3>{{ shop.name }}</h3>
-                      <div class="mini-rating">
-                        <rating-stars :score="shop.score"></rating-stars>
-                        <strong
-                          >{{ shop.score == null ? '暂无评分' : (shop.score /
-                          10).toFixed(1) }}</strong
-                        >
-                      </div>
-                      <p>{{ typeName(shop.typeId) }} · {{ shop.area }}</p>
-                    </div></a
-                  >
-                  <p v-if="asideError" class="muted">{{ asideError }}</p>
-                </template>
-              </section>
-              <section class="deal-panel">
-                <div class="panel-heading">
-                  <h2>
-                    <i class="el-icon-tickets" aria-hidden="true"></i>超值优惠
-                  </h2>
-                  <a href="/vouchers.html"
-                    >更多<i class="el-icon-arrow-right" aria-hidden="true"></i
-                  ></a>
-                </div>
-                <template v-if="homeOffer"
-                  ><p class="deal-title">{{ homeOffer.title }}</p>
-                  <p class="muted">{{ homeOffer.subTitle }}</p>
-                  <div class="deal-bottom">
-                    <div class="deal-price">
-                      ¥<strong>{{ money(homeOffer.payValue) }}</strong
-                      ><span>¥{{ money(homeOffer.actualValue) }}</span>
+            </template>
+            <div v-else class="store-feed">
+              <shop-ranking v-if="homeView === 'heat'" :api="requestApi"></shop-ranking>
+              <shop-recommendations v-if="homeView === 'picks' && userReady && !pageHidden"
+                :key="user ? user.id : 'guest'" :api="requestApi" :type-name="typeName"></shop-recommendations>
+              <div v-if="homeView === 'score'">
+                <p v-if="!homeShops.length" role="status">{{ asideError || (loading ? '正在读取店铺…' : '暂时没有店铺上榜。') }}</p>
+                <a v-for="shop in homeShops" :key="shop.id" class="mini-shop" :href="'/shop-detail.html?id=' + shop.id">
+                  <app-image :src="images(shop.images)[0]" :alt="shop.name"></app-image>
+                  <div>
+                    <h3>{{ shop.name }}</h3>
+                    <div class="mini-rating">
+                      <rating-stars :score="shop.score"></rating-stars>
+                      <strong>{{ shop.score == null ? '暂无评分' : (shop.score / 10).toFixed(1) }}</strong>
                     </div>
-                    <a
-                      class="button primary small"
-                      :href="'/shop-detail.html?id=' + homeOffer.shopId"
-                      >去看看</a
-                    >
-                  </div></template
-                >
-                <template v-else
-                  ><p class="deal-title">给下一次出门，多一点期待</p>
-                  <p class="muted">查看店铺当前可领取的优惠券。</p>
-                  <a class="text-button" href="/vouchers.html"
-                    >发现优惠<i class="el-icon-right" aria-hidden="true"></i></a
-                ></template>
-              </section>
-            </aside>
-          </div>
-        </template>
-
-        <template v-else-if="page === 'shops'">
-          <div class="page-intro">
-            <div>
-              <span class="eyebrow">杭州 · 好店</span>
-              <h1>
-                {{ catalogKeyword ? '关于“' + catalogKeyword + '”的好店' : currentType ?
-                currentType.name : '发现好店' }}
-              </h1>
-              <p>按分类、评分或人均价格挑选店铺。</p>
-            </div>
-            <span v-if="!catalogLoading && !pageError" class="result-count"
-              >找到 <strong>{{ catalogTotal }}</strong> 家店铺</span
-            >
-          </div>
-          <section class="filter-panel">
-            <div class="filter-categories">
-              <span class="filter-label">分类</span
-              ><button
-                :aria-pressed="String(!catalogType)"
-                :class="{ active: !catalogType }"
-                @click="catalogType = ''; loadCatalog(true)"
-              >
-                全部</button
-              ><button
-                v-for="type in types"
-                :key="type.id"
-                :aria-pressed="String(String(type.id) === String(catalogType))"
-                :class="{ active: String(type.id) === String(catalogType) }"
-                @click="catalogType = String(type.id); loadCatalog(true)"
-              >
-                {{ type.name }}
-              </button>
-            </div>
-            <div class="filter-sort">
-              <span class="filter-label">排序</span
-              ><button
-                :aria-pressed="String(catalogSort === 'score')"
-                :class="{ active: catalogSort === 'score' }"
-                @click="catalogSort = 'score'; loadCatalog(true)"
-              >
-                评分优先</button
-              ><button
-                :aria-pressed="String(catalogSort === 'price')"
-                :class="{ active: catalogSort === 'price' }"
-                @click="catalogSort = 'price'; loadCatalog(true)"
-              >
-                价格从低到高</button
-              ><a v-if="catalogKeyword" class="text-button" href="/shop-list.html"
-                >清除搜索<i class="el-icon-close" aria-hidden="true"></i
-              ></a>
+                    <p>{{ typeName(shop.typeId) }} · {{ shop.area }}</p>
+                  </div>
+                </a>
+              </div>
             </div>
           </section>
-          <div v-if="pageError" class="error-state" role="alert">
-            {{ pageError }}<button
-              class="text-button"
-              @click="loadCatalog(true)"
-            >
-              重新加载
-            </button>
-          </div>
-          <div class="shop-grid">
-            <shop-card
-              v-for="shop in shops"
-              :key="shop.id"
-              :shop="shop"
-              :type-name="typeName(shop.typeId)"
-            ></shop-card
-            ><template v-if="catalogLoading"
-              ><div v-for="n in 3" :key="'skeleton-' + n" class="skeleton-card">
-                <div></div>
-                <span></span><span></span></div
-            ></template>
-          </div>
-          <div
-            v-if="!catalogLoading && !shops.length && !pageError"
-            class="empty-state"
-          >
-            <i class="el-icon-search" aria-hidden="true"></i>
-            <h3>暂时没有找到合适的店铺</h3>
-            <p>试试其他关键词，或换个分类再看看。</p>
-            <a href="/shop-list.html" class="button outline">查看全部好店</a>
-          </div>
-          <div v-if="shops.length" class="load-more">
-            <button
-              v-if="catalogHasMore"
-              class="button soft"
-              :disabled="catalogLoading"
-              @click="loadCatalog()"
-            >
-              {{ catalogLoading ? '正在加载…' : '加载更多好店' }}</button
-            ><span v-else>已经看完所有结果</span>
-          </div>
         </template>
+
+        <shop-explorer v-else-if="page === 'shops'" :api="requestApi" :types="types"
+          :types-error="typesError" @reload-types="loadTypes" @url-change="catalogUrl = $event"></shop-explorer>
 
         <template v-else-if="page === 'shop' && shop">
           <div class="breadcrumbs">
-            <a href="/">首页</a
-            ><i class="el-icon-arrow-right" aria-hidden="true"></i
-            ><a :href="'/shop-list.html?type=' + shop.typeId"
-              >{{ typeName(shop.typeId) }}</a
-            ><i class="el-icon-arrow-right" aria-hidden="true"></i
-            ><span>{{ shop.name }}</span>
+            <a href="/shop-list.html">发现好店</a><i class="el-icon-arrow-right" aria-hidden="true"></i>
+            <a :href="'/shop-list.html?type=' + shop.typeId">{{ typeName(shop.typeId) }}</a>
+            <i class="el-icon-arrow-right" aria-hidden="true"></i><span>{{ shop.name }}</span>
           </div>
-          <section class="shop-detail-heading">
-            <div>
-              <span class="eyebrow"
-                >{{ shop.area }} · {{ typeName(shop.typeId) }}</span
-              >
-              <h1>{{ shop.name }}</h1>
-              <div class="detail-rating">
-                <rating-stars :score="shop.score"></rating-stars
-                ><strong
-                  >{{ shop.score == null ? '暂无评分' : (shop.score /
-                  10).toFixed(1) }}</strong
-                ><span>{{ shop.comments || 0 }} 条评价</span
-                ><span class="rating-divider"></span
-                ><span
-                  >人均
-                  <b
-                    >¥{{ shop.avgPrice == null ? '—' : shop.avgPrice }}</b
-                  ></span
-                >
+          <section class="storefront">
+            <div class="store-picture">
+              <app-image :src="shopPictures[galleryIndex]" :alt="shop.name" eager="true"></app-image>
+              <div v-if="shopPictures.length > 1" class="store-photos">
+                <button v-for="(picture,i) in shopPictures" :key="i" @click="galleryIndex=i"
+                  :aria-pressed="String(galleryIndex===i)" :aria-label="'查看第 ' + (i+1) + ' 张店铺照片'">
+                  <app-image :src="picture" alt=""></app-image>
+                </button>
               </div>
             </div>
-            <a class="button outline" :href="'/blog-edit.html?shop=' + shop.id"
-              ><i class="el-icon-edit-outline" aria-hidden="true"></i
-              >写篇探店笔记</a
-            >
+            <div class="store-info">
+              <span class="eyebrow">{{ shop.area }} · {{ typeName(shop.typeId) }}</span>
+              <h1>{{ shop.name }}</h1>
+              <div class="detail-rating">
+                <rating-stars :score="shop.score"></rating-stars>
+                <strong>{{ shop.score == null ? '暂无评分' : (shop.score / 10).toFixed(1) }}</strong>
+                <span>{{ shop.comments || 0 }} 条评价</span>
+                <span>人均 <b>¥{{ shop.avgPrice == null ? '—' : shop.avgPrice }}</b></span>
+              </div>
+              <p><i class="el-icon-location-outline" aria-hidden="true"></i>{{ shop.address || '地址暂未登记' }}</p>
+              <p><i class="el-icon-time" aria-hidden="true"></i>{{ shop.openHours || '营业时间暂未登记' }}</p>
+              <a class="button outline" :href="'/blog-edit.html?shop=' + shop.id">记录这家店 <i class="el-icon-edit-outline" aria-hidden="true"></i></a>
+            </div>
           </section>
-          <div class="shop-gallery">
-            <app-image
-              :src="shopPictures[0]"
-              :alt="shop.name"
-              eager="true"
-            ></app-image>
-            <div v-if="shopPictures.length > 1" class="gallery-secondary">
-              <app-image
-                v-for="(picture, index) in shopPictures.slice(1, 3)"
-                :key="index"
-                :src="picture"
-                :alt="shop.name + '店铺照片'"
-              ></app-image>
+          <section id="coupons" class="store-block">
+            <h2>到店优惠</h2>
+            <div class="store-tickets">
+              <voucher-card v-for="voucher in vouchers" :key="voucher.id" :api="requestApi"
+                :voucher="voucher" :busy="claimBusy === String(voucher.id)" @claim="claim"></voucher-card>
             </div>
-          </div>
-          <div class="detail-columns">
-            <div class="detail-main">
-              <section class="panel shop-information">
-                <h2>店铺信息</h2>
-                <div>
-                  <i class="el-icon-location-outline" aria-hidden="true"></i
-                  ><span
-                    ><b>店铺地址</b>{{ shop.address || '地址暂未登记' }}</span
-                  >
-                </div>
-                <div>
-                  <i class="el-icon-time" aria-hidden="true"></i
-                  ><span
-                    ><b>营业时间</b>{{ shop.openHours || '营业时间暂未登记'
-                    }}</span
-                  >
-                </div>
-              </section>
-              <section class="detail-section">
-                <div class="section-heading">
-                  <h2>店铺优惠券</h2>
-                  <span class="section-caption">好价格，也要好体验</span>
-                </div>
-                <voucher-card :api="requestApi"
-                  v-for="voucher in vouchers"
-                  :key="voucher.id"
-                  :voucher="voucher"
-                  :busy="claimBusy === String(voucher.id)"
-                  @claim="claim"
-                ></voucher-card>
-                <div v-if="!vouchers.length" class="inline-empty">
-                  这家店铺暂时没有上架优惠券。
-                </div>
-              </section>
-              <section class="detail-section">
-                <div class="section-heading">
-                  <h2>大家的探店记录</h2>
-                  <a
-                    class="text-button"
-                    :href="'/blog-edit.html?shop=' + shop.id"
-                    >我也来记录<i class="el-icon-right" aria-hidden="true"></i
-                  ></a>
-                </div>
-                <div class="blog-grid">
-                  <blog-card
-                    v-for="blog in shopBlogs"
-                    :key="blog.id"
-                    :blog="blog"
-                    @like="like"
-                  ></blog-card>
-                </div>
-                <div v-if="!shopBlogs.length" class="inline-empty">
-                  暂时没有探店记录，你可以写下第一篇。
-                </div>
-              </section>
+            <p v-if="!loading && !vouchers.length" class="muted">店内暂无优惠券</p>
+          </section>
+          <section class="store-block">
+            <div class="store-notes">
+              <h2>探店笔记 <small v-if="!notesBusy">{{ notesTotal }}</small></h2>
+              <form class="quick-search" @submit.prevent="loadShopNotes(true)">
+                <button aria-label="搜索店内笔记" :disabled="notesBusy"><i class="el-icon-search" aria-hidden="true"></i></button>
+                <input type="search" aria-label="店内笔记关键词" maxlength="40" placeholder="搜索这家店的笔记" v-model="noteQuery" />
+              </form>
             </div>
-            <aside>
-              <section class="panel detail-tip">
-                <span class="eyebrow">出门前的小提醒</span>
-                <h3>好好吃饭，<br />也好好计划。</h3>
-                <p>
-                  营业时间由店铺登记。出发前建议确认营业安排，使用优惠券前查看使用规则。
-                </p>
-                <a href="/shop-list.html" class="text-button"
-                  >再看看其他好店<i class="el-icon-right" aria-hidden="true"></i
-                ></a>
-              </section>
-            </aside>
-          </div>
+            <button v-if="noteFilter" class="text-button" :disabled="notesBusy" @click="noteQuery='';loadShopNotes(true)">清除「{{ noteFilter }}」筛选 ×</button>
+            <div v-if="notesError" role="alert" class="inline-empty">{{ notesError }}
+              <button class="text-button" @click="loadShopNotes(true)">重试</button>
+            </div>
+            <div class="blog-grid">
+              <blog-card v-for="note in shopBlogs" :key="note.id" :blog="note" @like="like"></blog-card>
+            </div>
+            <p v-if="notesBusy" class="inline-empty" role="status">正在查找笔记…</p>
+            <p v-else-if="!shopBlogs.length && !notesError" class="inline-empty">{{ noteFilter ? '没有匹配的笔记，换个关键词试试。' : '还没有笔记，来写第一篇吧。' }}</p>
+            <div v-else-if="shopBlogs.length < notesTotal" class="load-more">
+              <button class="button soft" @click="loadShopNotes()">更多笔记</button>
+            </div>
+          </section>
         </template>
 
         <template v-else-if="page === 'blog' && blog">
@@ -562,6 +267,12 @@
                   >继续发现<i class="el-icon-right" aria-hidden="true"></i
                 ></a>
               </div>
+              <div v-if="likedBy.length" class="likers">
+                <span>喜欢这篇笔记的人</span>
+                <a v-for="person in likedBy" :key="person.id" :href="'/other-info.html?id=' + person.id" :title="person.nickName">
+                  <app-image :src="person.icon || '/assets/avatar.svg'" :alt="person.nickName"></app-image>
+                </a>
+              </div>
             </div>
           </article>
           <!-- 评论接口需要登录。笔记或账号变化时销毁旧组件，避免复用上一位用户的点赞与删除权限。 -->
@@ -575,17 +286,21 @@
         </template>
 
         <template v-else-if="page === 'vouchers'">
-          <div class="page-intro">
+          <div class="page-intro voucher-banner">
             <div>
-              <span class="eyebrow">杭州 · 店铺优惠</span>
+              <span class="eyebrow">杭州 · 到店优惠</span>
               <h1>领券中心</h1>
-              <p>下单前请核对使用规则，已领取的券可在「我的订单」查看。</p>
+              <p>领券后，到店出示核销凭证。</p>
             </div>
-            <a class="button outline" href="/orders.html"><i class="el-icon-tickets" aria-hidden="true"></i>我的订单</a>
+            <a class="button outline" href="/orders.html?tab=held">我的可用券 <i class="el-icon-right" aria-hidden="true"></i></a>
+          </div>
+          <div class="channels" role="group" aria-label="优惠类型">
+            <button v-for="(label,key) in {all:'全部优惠',free:'免费领取',paid:'付费券',flash:'限时抢购'}"
+              :key="key" @click="offerFilter=key" :aria-pressed="String(offerFilter === key)">{{ label }}</button>
           </div>
           <div class="voucher-grid">
             <voucher-card :api="requestApi"
-              v-for="voucher in offers"
+              v-for="voucher in filteredOffers"
               :key="voucher.id"
               :voucher="voucher"
               :shop-name="voucher.shopName"
@@ -596,10 +311,10 @@
           <div v-if="offerLoading" class="inline-empty">
             <span class="spinner"></span>正在发现店铺优惠…
           </div>
-          <div v-else-if="!offers.length && !pageError" class="empty-state">
+          <div v-else-if="!filteredOffers.length && !pageError" class="empty-state">
             <i class="el-icon-tickets" aria-hidden="true"></i>
-            <h3>好优惠，值得再等等</h3>
-            <p>暂时没有可领取的优惠券，先去发现喜欢的店铺吧。</p>
+            <h3>当前没有匹配的优惠券</h3>
+            <p>{{ offerHasMore ? "还可以加载更多店铺的优惠。" : "试试其他分类，或者去逛逛好店。" }}</p>
             <a class="button outline" href="/shop-list.html">发现好店</a>
           </div>
           <div v-if="offerHasMore && !loading" class="load-more">
@@ -615,16 +330,9 @@
 
         <template v-else-if="page === 'login'">
           <div class="login-layout">
-            <section class="login-visual">
-              <img
-                src="/assets/hangzhou-terrace.png"
-                alt="杭州湖畔生活氛围图"
-              />
-              <div>
-                <span class="eyebrow">每一天，都值得记录</span>
-                <h1>好生活，<br />从一次发现开始。</h1>
-                <p>关注喜欢的作者，分享探店笔记，<br />在个人中心管理订单和消息。</p>
-              </div>
+            <section class="welcome">
+              <span>CityLens · 杭州</span>
+              <h1>把喜欢的地方，<br />写进城市笔记。</h1>
             </section>
             <section class="login-panel">
               <span class="eyebrow">登录 / 注册</span>
@@ -661,23 +369,16 @@
               <div>
                 <span class="eyebrow">{{ isOwnProfile ? '个人中心' : '探店作者' }}</span>
                 <h1>{{ profileName }}</h1>
+                <profile-bio v-if="user && !pageHidden" :api="requestApi" :author-id="profileUser.id" :key="'bio-'+profileUser.id"></profile-bio>
                 <a v-if="isOwnProfile" class="profile-inbox" href="/info.html?tab=inbox">
                   <i class="el-icon-bell" aria-hidden="true"></i> 消息中心{{ inboxUnread ? ' · ' + inboxUnread + ' 条未读' : '' }}
                   <i class="el-icon-arrow-right" aria-hidden="true"></i>
                 </a>
               </div>
             </div>
-            <div v-if="isOwnProfile" class="profile-tools">
-              <p>连续签到 <strong>{{ signCount }}</strong> 天</p>
-              <button
-                class="button primary"
-                :disabled="signBusy || signed"
-                @click="sign"
-              >
-                {{ signed ? '今天已签到' : signBusy ? '正在签到…' : '今日签到'
-                }}
-              </button>
-            </div>
+            <daily-sign v-if="isOwnProfile && user && !pageHidden" :key="'sign-'+user.id" :api="requestApi"></daily-sign>
+            <author-connections v-else-if="!isOwnProfile && user && !pageHidden"
+              :api="requestApi" :author-id="profileUser.id" :key="'author-'+profileUser.id"></author-connections>
           </section>
           <div v-if="isOwnProfile" class="profile-navigation">
             <a href="/orders.html"
@@ -719,6 +420,8 @@
               ><span>退出登录</span>
             </button>
           </div>
+          <profile-interests v-if="isOwnProfile && user && !pageHidden"
+            :key="'pref-'+user.id" :api="requestApi" :types="types"></profile-interests>
           <!-- 只有本人可以绑定。收起时保留发送倒计时，成功后销毁表单。 -->
           <section
             v-if="isOwnProfile && user && emailBound === false"
@@ -748,7 +451,7 @@
             <h2>{{ isOwnProfile ? '我的探店记录' : 'TA 的探店记录' }}</h2>
             <span class="section-caption">把小日子，写成好故事</span>
           </div>
-          <div class="profile-blog-grid">
+          <div class="profile-blog-grid blog-grid">
             <blog-card
               v-for="blog in blogs"
               :key="blog.id"
@@ -797,7 +500,7 @@
           </div>
           <!-- 商家核销使用当前登录账号和顾客当面出示的凭证，无需读取顾客的订单列表。 -->
           <merchant-redeem
-            v-if="user && !pageHidden"
+            v-if="user && !pageHidden" :key="user.id"
             :api="requestApi"
           ></merchant-redeem>
           <div v-if="orderError" class="error-state" role="alert">
@@ -808,6 +511,10 @@
           <!-- 关联订单可能不在当前页，单独查本人的订单详情，仍保留原有列表操作。 -->
           <inbox-order v-if="user && inboxOrderId && !orderLoading && !pageHidden"
             :id="inboxOrderId" :api="requestApi"></inbox-order>
+          <div class="channels" role="group" aria-label="订单类型">
+            <button @click="switchOrders(false)" :disabled="orderLoading" :aria-pressed="String(!heldOnly)">全部订单</button>
+            <button @click="switchOrders(true)" :disabled="orderLoading" :aria-pressed="String(heldOnly)">可用券</button>
+          </div>
           <section class="order-list">
             <article
               v-for="order in orders"
@@ -849,8 +556,12 @@
                 </button>
               </div>
               <p v-if="order.status === 1" class="order-notice">
+                <span v-if="channelReady && !sandboxEnabled && !order.mock_enabled && !orderLoading">当前没有可用的付款渠道。</span>
                 待支付订单将在超时后自动关闭，付款结果以订单状态为准。
               </p>
+              <button class="button primary small mock-pay"
+                v-if="order.mock_enabled === true && order.pay_cents > 0 && order.status === 1 && !sandboxEnabled && !orderLoading && !orderError"
+                :disabled="paying" @click="dialog={kind:'mock',order}">模拟付款</button>
               <!-- 只有后端明确启用时才展示沙箱操作。生成链接、打开收银台都不会改变本地订单状态。 -->
               <sandbox-payment
                 v-if="sandboxEnabled && order.status === 1 && !orderLoading"
@@ -875,7 +586,7 @@
             class="empty-state"
           >
             <i class="el-icon-tickets" aria-hidden="true"></i>
-            <h3>还没有优惠券订单</h3>
+            <h3>{{ heldOnly ? '当前没有可用券' : '还没有优惠券订单' }}</h3>
             <p>去发现好店，给下一次出门多一点期待。</p>
             <a class="button primary" href="/vouchers.html">发现优惠券</a>
           </div>
@@ -1032,7 +743,7 @@
         </template>
 
         <div
-          v-if="loading && !['home', 'login', 'shops', 'vouchers', 'experience'].includes(page)"
+          v-if="loading && !['home', 'login', 'shops', 'vouchers'].includes(page)"
           class="empty-state"
           role="status"
         >
@@ -1064,7 +775,7 @@
           ><a href="/vouchers.html">超值优惠</a><span>·</span
           ><a href="/blog-edit.html">记录生活</a>
         </div>
-        <span>杭州 · 每一天都值得发现</span>
+        <span>杭州 · 探店与生活</span>
       </footer>
       <transition name="toast"
         ><div
@@ -1134,7 +845,16 @@
                 '创建订单' }}
               </button>
             </div></template
-          ><template v-else
+          ><template v-else-if="dialog.kind === 'mock'">
+            <h2 id="dialog-title">确认模拟付款？</h2>
+            <p>{{ dialog.order.title }}</p>
+            <div class="dialog-price">¥{{ money(dialog.order.pay_cents) }}</div>
+            <p class="muted">这会改变订单状态，不会扣取真实款项。</p>
+            <div class="dialog-actions">
+              <button class="button soft" @click="dialog = null">返回</button>
+              <button class="button primary" @click="confirmMock" :disabled="paying || orderLoading || !!orderError">确认模拟付款</button>
+            </div>
+          </template><template v-else
             ><h2 id="dialog-title">确认取消这笔订单？</h2>
             <p>{{ dialog.order.title }}</p>
             <p class="muted">仅取消当前未付款的普通券订单。</p>

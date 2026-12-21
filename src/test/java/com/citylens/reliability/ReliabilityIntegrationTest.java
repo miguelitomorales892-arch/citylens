@@ -850,15 +850,19 @@ class ReliabilityIntegrationTest {
     user(24001);
     Result created = orders.orderOrdinaryVoucher(SKU);
     assertTrue(created.getSuccess());
-    long id = ((Number) created.getData()).longValue();
+    long cancelled = ((Number) created.getData()).longValue();
     assertEquals(created.getData(), orders.orderOrdinaryVoucher(SKU).getData());
+    // 先取消未付款订单再重新下单。已入账时不能仅靠回写订单状态绕过渠道流水。
+    assertTrue(orders.cancelUnpaidOrdinaryOrder(cancelled).getSuccess());
+    Result reordered = orders.orderOrdinaryVoucher(SKU);
+    assertTrue(reordered.getSuccess());
+    assertNotEquals(created.getData(), reordered.getData());
+    long id = ((Number) reordered.getData()).longValue();
     jdbc.update("UPDATE tb_voucher SET pay_value=200,title='changed' WHERE id=?", SKU);
     assertFalse(orders.payMockOrder(id, 200L).getSuccess());
     assertTrue(orders.payMockOrder(id, 100L).getSuccess());
     assertEquals(100L, orders.getById(id).getPayValueSnapshot());
-    jdbc.update("UPDATE tb_voucher_order SET status=1 WHERE id=?", id);
-    assertTrue(orders.cancelUnpaidOrdinaryOrder(id).getSuccess());
-    assertNotEquals(created.getData(), orders.orderOrdinaryVoucher(SKU).getData());
+    assertFalse(orders.cancelUnpaidOrdinaryOrder(id).getSuccess());
   }
 
   @Test

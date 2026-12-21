@@ -311,6 +311,7 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
             .page(new Page<>(current, SystemConstants.MAX_PAGE_SIZE));
     // 获取当前页数据
     List<Blog> records = page.getRecords();
+    enrich(records);
     return Result.ok(records);
   }
 
@@ -321,7 +322,9 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
     }
     Page<Blog> page =
         query().eq("shop_id", shopId).orderByDesc("create_time").page(new Page<>(current, 5));
-    return Result.ok(page.getRecords(), page.getTotal());
+    List<Blog> records = page.getRecords();
+    enrich(records);
+    return Result.ok(records, page.getTotal());
   }
 
   @Override
@@ -345,7 +348,9 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
                 .and(w -> w.like("title", query).or().like("content", query))
                 .orderByDesc("create_time")
                 .orderByDesc("id"));
-    return Result.ok(page.getRecords(), page.getTotal());
+    List<Blog> records = page.getRecords();
+    enrich(records);
+    return Result.ok(records, page.getTotal());
   }
 
   @Override
@@ -355,6 +360,7 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
         query().eq("user_id", id).page(new Page<>(current, SystemConstants.MAX_PAGE_SIZE));
     // 获取当前页数据
     List<Blog> records = page.getRecords();
+    enrich(records);
     return Result.ok(records);
   }
 }

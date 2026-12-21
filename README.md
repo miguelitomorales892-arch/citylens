@@ -8,7 +8,7 @@
 
 ![Java 21、Spring Boot 4、MySQL、Redis、RocketMQ、Kafka、Vue](docs/readme/stack.svg)
 
-[**快速开始**](#快速开始)　·　[**界面演示**](#界面演示)　·　[**接口索引**](docs/api.md)　·　[**下载源码 ZIP**](https://github.com/miguelitomorales892-arch/citylens/archive/refs/heads/main.zip)
+[**快速开始**](#快速开始)　·　[**界面演示**](#界面演示)　·　[**前后端对照**](docs/frontend-coverage.md)　·　[**接口索引**](docs/api.md)　·　[**下载源码 ZIP**](https://github.com/miguelitomorales892-arch/citylens/archive/refs/heads/main.zip)
 
 [项目功能](#项目功能) · [抢券与履约](#抢券与履约) · [缓存与消息](#缓存与消息) · [构建与测试](#构建与测试)
 
@@ -16,21 +16,21 @@
 
 ## 界面演示
 
-首页可以按商圈、店名和分类找店，也可以从探店笔记进入店铺。下图来自本地运行的页面，示例商户、用户和笔记均为虚构。
+首页可以切换热门笔记、关注动态、个性化推荐、高分店铺和热度榜。进入「发现好店」选择分类后，可按商圈、预算、评分和优惠券筛选。下图来自本地运行的页面，示例商户、用户和笔记均为虚构。
 
 <picture>
   <source media="(max-width: 650px)" srcset="docs/readme/mobile.png">
-  <img src="docs/readme/home.png" width="100%" alt="杭州探店首页。左侧是咖啡、火锅和面包店笔记，右侧展示推荐门店。">
+  <img src="docs/readme/home.png" width="100%" alt="觅城首页，侧栏导航、杭州湖景插画与探店笔记。">
 </picture>
 
-[查看手机首页](docs/readme/mobile.png) · [查看领券中心](docs/readme/voucher.png)
+[查看手机首页](docs/readme/mobile.png) · [查看找店筛选](docs/readme/shops.png) · [查看店铺详情](docs/readme/store.png) · [查看领券中心](docs/readme/voucher.png)
 
 ## 项目功能
 
 | 场景 | 能做什么 | 实现入口 |
 | --- | --- | --- |
 | 找店 | 按距离、价格或评分排序，筛选商圈和有券门店，查看推荐与热榜 | [店铺查询](src/main/java/com/citylens/service/impl/ShopServiceImpl.java) |
-| 分享 | 发布图文笔记、关注作者、点赞和回复，接收站内消息 | [探店笔记](src/main/java/com/citylens/service/impl/BlogServiceImpl.java) · [消息订阅](src/main/java/com/citylens/service/impl/InboxStreamServiceImpl.java) |
+| 分享 | 发布图文笔记、搜索店内笔记、关注作者、查看共同关注、点赞和回复，接收站内消息 | [探店笔记](src/main/java/com/citylens/service/impl/BlogServiceImpl.java) · [消息订阅](src/main/java/com/citylens/service/impl/InboxStreamServiceImpl.java) |
 | 领券 | 领取普通券、参加限时抢券、跟踪进度，查看订单状态流水 | [订单](src/main/java/com/citylens/controller/VoucherOrderController.java) · [限时抢券](src/main/java/com/citylens/service/impl/SeckillServiceImpl.java) |
 | 到店 | 持券人出示短时凭证，店员按门店授权核销，商家查看经营数据 | [核销](src/main/java/com/citylens/controller/VoucherUseController.java) · [经营看板](src/main/java/com/citylens/controller/MerchantController.java) |
 | 运维 | 查看未完成任务和死信，核对库存，按订单复核异常预约 | [运营接口](src/main/java/com/citylens/reliability/OperationsController.java) |
@@ -61,7 +61,8 @@ docker compose --env-file .env -f dev/docker-compose.yml logs -f java
    docker compose --env-file .env -f dev/docker-compose.yml exec -T redis redis-cli GET login:code:TEST_PHONE
    ```
 
-3. 登录后领取小食券，到「我的订单」确认。打开[体验验证页](http://127.0.0.1:8080/experience.html)，可核对普通券重复提交后的订单号，或观察同一店铺的缓存读取路径和 Kafka 浏览事件回执。
+3. 登录后领取小食券，在「我的订单」切换至「可用券」，点击「出示核销凭证」。凭证仅向店员当面出示。
+4. 如需测试付费券，先开启下方的本地模拟付款，再创建双人抵用券订单。在订单页确认模拟付款后可以查看支付流水，未核销时可申请模拟退款。默认不开启模拟付款。
 
 ### 常用设置
 
@@ -70,7 +71,6 @@ docker compose --env-file .env -f dev/docker-compose.yml logs -f java
 | `CITYLENS_WEB_PORT` / `CITYLENS_API_PORT` | 8080 / 8081 | 网页和 API 端口 |
 | `CITYLENS_ADMIN_IDS` | 空 | 管理员 ID，多个用逗号隔开。通过登录后的 `GET /user/me` 获取本人 ID |
 | `CITYLENS_PAYMENT_MOCK_ENABLED` | false | 开启本地模拟付款 |
-| `CITYLENS_EXPERIENCE_ENABLED` | true | 开放缓存采样、浏览回执和本人订单观察功能 |
 
 修改后重新执行 `up -d`。邮箱验证码需自行配置 SMTP，支付宝沙箱需要单独的沙箱账号、密钥和回调地址。默认环境仅供本地演示，无真实收款或短信服务。
 
@@ -120,6 +120,8 @@ sequenceDiagram
 
 [99 个业务接口与 2 个运行状态入口](docs/api.md)按功能分组，可直接跳转到源码。访问网页代理时路径加 `/api`，直连 Java 服务时使用原路径。登录请求返回的令牌放在 `authorization` 请求头中。
 
+[前后端接口对照表](docs/frontend-coverage.md)列出网页直接使用的 66 个接口，并标出由其他路径实现的功能、仅后端提供的功能和运营接口。门店维护和发券目前需要调用授权接口，网页没有管理入口。
+
 ## 构建与测试
 
 使用 JDK 21、Maven 3.9 和 Node.js 18+。前端依赖在本地提供，无需先执行 `npm install`。
@@ -128,6 +130,7 @@ sequenceDiagram
 mvn clean package
 npm --prefix frontend run check
 npm --prefix frontend test
+node dev/check-frontend-api.mjs
 ```
 
 默认 Maven 构建执行 Checkstyle 和独立测试。集成测试会清理专用库中的测试数据，使用单独的 [Compose 测试环境](dev/docker-compose.test.yml) 运行。

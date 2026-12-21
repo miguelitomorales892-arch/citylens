@@ -4,7 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.citylens.dto.UserDTO;
+import com.citylens.mapper.ChannelPaymentMapper;
 import com.citylens.service.IPaymentSimulationService;
+import com.citylens.service.IVoucherOrderService;
+import com.citylens.utils.UserHolder;
+import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +31,8 @@ class PaymentSimulationIntegrationTest {
   private static final long OWNER = 34001;
   @Autowired private IPaymentSimulationService payments;
   @Autowired private JdbcTemplate jdbc;
+  @Autowired private IVoucherOrderService orders;
+  @Autowired private ChannelPaymentMapper channelPayments;
   private Long orderId;
 
   @BeforeEach
@@ -53,6 +60,25 @@ class PaymentSimulationIntegrationTest {
       jdbc.update("DELETE FROM tb_order_transition WHERE order_id=?", orderId);
       jdbc.update("DELETE FROM tb_channel_payment WHERE order_id=?", orderId);
       jdbc.update("DELETE FROM tb_voucher_order WHERE id=?", orderId);
+    }
+  }
+
+  @Test
+  void checkoutValidatesAmountAndRecordsOneRefundablePayment() {
+    UserDTO buyer = new UserDTO();
+    buyer.setId(OWNER);
+    UserHolder.saveUser(buyer);
+    try {
+      assertFalse(orders.payMockOrder(orderId, 1199L).getSuccess());
+      assertEquals(0, count("SELECT COUNT(*) FROM tb_channel_payment WHERE order_id=?"));
+      assertEquals(orderId.toString(), orders.payMockOrder(orderId, 1200L).getData());
+      assertTrue(orders.payMockOrder(orderId, 1200L).getSuccess());
+      assertCreditedOnce();
+      assertMockReceipt("PAID");
+      assertEquals(List.of(orderId), channelPayments.refundable(List.of(orderId), "MOCK"));
+      assertTrue(channelPayments.refundable(List.of(orderId), "ALIPAY").isEmpty());
+    } finally {
+      UserHolder.removeUser();
     }
   }
 

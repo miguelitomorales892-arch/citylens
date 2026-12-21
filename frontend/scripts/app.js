@@ -11,7 +11,8 @@ import { MerchantDashboard } from "./merchant-dashboard.js";
 import { ShopRanking, spreadCovers, toggleNoteLike } from "./discovery.js";
 import "./components.js";
 import "./verification-form.js";
-import "./experience.js";
+import { ShopExplorer } from "./shop-explorer.js";
+import { DailySign, AuthorConnections, ProfileBio, ProfileInterests } from "./profile.js";
 
 const query = new URLSearchParams(location.search);
 const routes = {
@@ -28,7 +29,6 @@ const routes = {
   "/other-info.html": "profile",
   "/orders.html": "orders",
   "/vouchers.html": "vouchers",
-  "/experience.html": "experience",
 };
 const page = routes[location.pathname] || "not-found";
 let app;
@@ -53,6 +53,7 @@ const api = createApi({
 app = new Vue({
   el: "#app",
   components: {
+    ShopExplorer, DailySign, AuthorConnections, ProfileBio, ProfileInterests,
     OrderHistory, SandboxPayment, MerchantRedeem, VoucherActions, BlogComments,
     InboxPage, InboxOrder, ShopRecommendations, ShopRanking, MerchantDashboard,
   },
@@ -66,8 +67,16 @@ app = new Vue({
     userReady: false,
     types: [],
     typesError: false,
-    // 搜索框里的草稿和已提交条件分开，输入途中不改动已有结果的标题。
-    catalogKeyword: query.get("keyword") || "",
+    catalogUrl: location.pathname + location.search,
+    navigation: [
+      { key: "home", label: "城市发现", url: "/", icon: "house" },
+      { key: "shops", label: "发现好店", url: "/shop-list.html", icon: "map-location" },
+      { key: "publish", label: "写笔记", url: "/blog-edit.html", icon: "plus" },
+      { key: "vouchers", label: "领券中心", url: "/vouchers.html", icon: "tickets" },
+      { key: "orders", label: "我的订单", url: "/orders.html", icon: "document" },
+      { key: "inbox", label: "消息中心", url: "/info.html?tab=inbox", icon: "bell" },
+      { key: "profile", label: "个人主页", url: "/info.html", icon: "user" },
+    ],
     canCopy: !!navigator.clipboard?.writeText,
     loading: true,
     pageError: "",
@@ -81,18 +90,21 @@ app = new Vue({
     feed: query.get("feed") === "follow" ? "follow" : "hot",
     feedLastId: Date.now(),
     feedOffset: 0,
-    // 推荐独立加载，已有的评分榜和优惠券候选仍使用原接口，互不阻塞。
-    shopTab: "picks",
+    homeView: query.get("feed") === "follow" ? "follow" : "hot",
+    compactFeed: false,
     homeShops: [],
     homeOffer: null,
     asideError: "",
-    shops: [],
-    catalogPage: 1,
-    catalogTotal: 0,
-    catalogLoading: false,
-    catalogSequence: 0,
-    catalogType: query.get("type") || "",
-    catalogSort: query.get("sort") === "price" ? "price" : "score",
+    noteQuery: "",
+    noteFilter: "",
+    notesBusy: false,
+    notesError: "",
+    notesTotal: 0,
+    notesPage: 0,
+    likedBy: [],
+    offerFilter: "all",
+    heldOnly: query.get("tab") === "held",
+    paying: false,
     shop: null,
     vouchers: [],
     shopBlogs: [],
@@ -109,9 +121,6 @@ app = new Vue({
     offerLoading: false,
     offerHasMore: true,
     profileUser: null,
-    signCount: 0,
-    signBusy: false,
-    signed: false,
     orders: [],
     orderPage: 1,
     orderTotal: 0,
@@ -120,6 +129,7 @@ app = new Vue({
     pageHidden: false,
     // 在订单列表统一查询后端开关，避免每张卡片分别请求。
     sandboxEnabled: false,
+    channelReady: false,
     pendingRequest: null,
     requestMessage: "",
     // 绑定状态只在登录用户自己的资料页查询，未知时不展示绑定表单。
@@ -141,14 +151,11 @@ app = new Vue({
     draftSaved: false,
   },
   computed: {
-    catalogUrl() {
-      const url = new URL(location.href);
-      if (this.catalogType) url.searchParams.set("type", this.catalogType);
-      else url.searchParams.delete("type");
-      url.searchParams.delete("name");
-      if (this.catalogSort === "price") url.searchParams.set("sort", "price");
-      else url.searchParams.delete("sort");
-      return url.pathname + url.search + url.hash;
+    filteredOffers() {
+      if (this.offerFilter === "free") return this.offers.filter((v) => v.payValue === 0);
+      if (this.offerFilter === "paid") return this.offers.filter((v) => v.payValue > 0);
+      if (this.offerFilter === "flash") return this.offers.filter((v) => v.type === 1);
+      return this.offers;
     },
     loginLink() {
       if (this.page === "login") return location.pathname + location.search;
@@ -157,7 +164,6 @@ app = new Vue({
     },
     activeNav() {
       if (this.page === "inbox") return "inbox";
-      if (this.page === "experience") return "experience";
       if (this.page === "vouchers") {
         return "vouchers";
       }
@@ -165,11 +171,6 @@ app = new Vue({
         return "shops";
       }
       return ["home", "blog"].includes(this.page) ? "home" : this.page;
-    },
-    currentType() {
-      return this.types.find(
-        (type) => String(type.id) === String(this.catalogType),
-      );
     },
     isOwnProfile() {
       return (
@@ -182,9 +183,6 @@ app = new Vue({
     },
     blogPictures() {
       return images(this.blog && this.blog.images);
-    },
-    catalogHasMore() {
-      return this.shops.length < this.catalogTotal;
     },
     profileName() {
       return this.profileUser ? this.profileUser.nickName : "探店记录员";
@@ -232,7 +230,6 @@ app = new Vue({
     },
   },
   methods: {
-    // 体验页与验证码表单共用请求封装，发送绑定请求时由它读取最新的会话令牌。
     requestApi(path, options) {
       return api(path, options);
     },
@@ -242,11 +239,6 @@ app = new Vue({
     typeName(id) {
       const type = this.types.find((item) => String(item.id) === String(id));
       return type ? type.name : "本地好店";
-    },
-    categoryImage(type) {
-      // 分类接口存的是相对图片目录，限制在本地分类文件下，缺图沿用字体图标。
-      return !type.iconFailed && /^\/types\/[\w.-]+\.png$/i.test(type.icon)
-        ? "/imgs" + type.icon : "";
     },
     async loadTypes() {
       try {
@@ -264,22 +256,6 @@ app = new Vue({
       } catch {
         this.notify("无法访问剪贴板，请选中订单号复制", "error");
       }
-    },
-    typeIcon(id) {
-      return (
-        {
-          1: "knife-fork",
-          2: "microphone",
-          3: "sunny",
-          10: "magic-stick",
-          5: "coffee-cup",
-          6: "cherry",
-          7: "user",
-          8: "goblet",
-          9: "reading",
-          4: "basketball",
-        }[id] || "discover"
-      );
     },
     date(value) {
       if (!value) {
@@ -322,14 +298,11 @@ app = new Vue({
         first.focus();
       }
     },
-    requireUser() {
+    requireUser(back = location.pathname + location.search + location.hash) {
       if (this.user) {
         return true;
       }
-      location.assign(
-        "/login.html?return=" +
-          encodeURIComponent(location.pathname + location.search + location.hash),
-      );
+      location.assign("/login.html?return=" + encodeURIComponent(back));
       return false;
     },
     async boot() {
@@ -359,11 +332,11 @@ app = new Vue({
         if (this.page === "home") {
           await this.loadHome();
         }
-        if (this.page === "shops") {
-          await this.loadCatalog(true);
-        }
         if (this.page === "shop") {
           await this.loadShop();
+          if (location.hash === "#coupons") {
+            this.$nextTick(() => document.getElementById("coupons")?.scrollIntoView());
+          }
         }
         if (this.page === "blog") {
           await this.loadBlog();
@@ -404,7 +377,6 @@ app = new Vue({
                 orders: "我的订单",
                 publish: "发布探店笔记",
                 login: "欢迎回来",
-                experience: "体验验证",
               }[this.page] || "发现身边的好去处") + " · 觅城 CityLens";
     },
     search() {
@@ -416,40 +388,28 @@ app = new Vue({
     async loadHome() {
       const results = await Promise.allSettled([
         this.loadBlogs(true),
-        api("/shop/catalog", { params: { page: 1, size: 3, sort: "score" } }),
+        api("/shop/catalog", { params: { page: 1, size: 6, sort: "score" } }),
       ]);
       if (results[1].status === "fulfilled") {
         this.homeShops = results[1].value.data || [];
       } else {
         this.asideError = results[1].reason.message;
       }
-      const ids = [
-        ...new Set(
-          this.blogs
-            .map((blog) => blog.shopId)
-            .concat(this.homeShops.map((shop) => shop.id)),
-        ),
-      ];
-      if (!ids.length) {
-        return;
-      }
+      // 只从评分靠前的三家取首页优惠，更多券在领券中心按需加载。
       const vouchers = await Promise.allSettled(
-        ids.map((id) => api("/voucher/list/" + id)),
+        this.homeShops.slice(0, 3).map((shop) => api("/voucher/list/" + shop.id)),
       );
       const offers = vouchers.flatMap((item) =>
         item.status === "fulfilled" ? item.value.data || [] : [],
-      );
-      this.homeOffer =
-        offers.find((offer) => offer.orderable !== false && !offer.type) ||
-        null;
+      ).filter((offer) => offer.orderable !== false && !offer.type);
+      this.homeOffer = offers.find((offer) => offer.payValue === 0) || offers[0] || null;
     },
     async changeFeed(feed) {
-      if (feed === this.feed) {
-        return;
-      }
-      if (feed === "follow" && !this.requireUser()) {
-        return;
-      }
+      if (feed === this.homeView || this.blogLoading) return;
+      if (feed === "follow" && !this.requireUser("/?feed=follow")) return;
+      this.homeView = feed;
+      if (feed !== "hot" && feed !== "follow") return;
+      if (feed === this.feed) return;
       this.feed = feed;
       const url = new URL(location.href);
       if (feed === "hot") url.searchParams.delete("feed");
@@ -463,6 +423,7 @@ app = new Vue({
         return;
       }
       this.blogLoading = true;
+      this.pageError = "";
       if (reset) {
         this.blogs = [];
         this.blogPage = 1;
@@ -516,49 +477,11 @@ app = new Vue({
         const fresh = await toggleNoteLike(api, blog);
         this.$set(blog, "liked", fresh.liked);
         this.$set(blog, "isLike", fresh.isLike);
+        if (this.page === "blog") await this.loadLikes();
       } catch (error) {
         this.showError(error);
       } finally {
         this.$set(blog, "busy", false);
-      }
-    },
-    async loadCatalog(reset = false) {
-      if (this.catalogLoading && !reset) {
-        return;
-      }
-      const sequence = ++this.catalogSequence;
-      if (reset) {
-        // 记住已生效的筛选项，打开详情再返回或刷新时仍是相同的分类和排序。
-        history.replaceState(null, "", this.catalogUrl);
-        this.catalogPage = 1;
-        this.shops = [];
-      }
-      this.catalogLoading = true;
-      this.pageError = "";
-      try {
-        const result = await api("/shop/catalog", {
-          params: {
-            keyword: this.catalogKeyword,
-            typeId: this.catalogType,
-            page: this.catalogPage,
-            size: 12,
-            sort: this.catalogSort,
-          },
-        });
-        if (sequence !== this.catalogSequence) {
-          return;
-        }
-        this.shops = this.shops.concat(result.data || []);
-        this.catalogTotal = Number(result.total || 0);
-        this.catalogPage += 1;
-      } catch (error) {
-        if (sequence === this.catalogSequence) {
-          this.pageError = error.message;
-        }
-      } finally {
-        if (sequence === this.catalogSequence) {
-          this.catalogLoading = false;
-        }
       }
     },
     async loadShop() {
@@ -570,17 +493,42 @@ app = new Vue({
       if (!this.shop) {
         throw new Error("没有找到这家店铺");
       }
-      const results = await Promise.allSettled([
-        api("/voucher/list/" + id),
-        api("/blog/of/shop", { params: { shopId: id, current: 1 } }),
+      await Promise.all([
+        api("/voucher/list/" + id)
+          .then(({ data }) => { this.vouchers = data || []; })
+          .catch(() => { this.notify("优惠券暂时加载失败，可刷新重试", "error"); }),
+        this.loadShopNotes(true),
       ]);
-      if (results[0].status === "fulfilled") {
-        this.vouchers = results[0].value.data || [];
-      } else {
-        this.notify("优惠券暂时加载失败，可刷新重试", "error");
+    },
+    async loadShopNotes(reset = false) {
+      if (this.notesBusy) return;
+      const keyword = reset ? this.noteQuery.trim() : this.noteFilter;
+      if (keyword && (keyword.length < 2 || keyword.length > 40)) {
+        this.notify("请输入 2 到 40 个字搜索笔记", "error");
+        return;
       }
-      if (results[1].status === "fulfilled") {
-        this.shopBlogs = results[1].value.data || [];
+      const current = reset ? 1 : this.notesPage + 1;
+      this.notesBusy = true;
+      this.notesError = "";
+      try {
+        const result = await api(keyword ? "/blog/search" : "/blog/of/shop", {
+          params: { shopId: this.shop.id, keyword, current },
+        });
+        this.shopBlogs = (reset ? [] : this.shopBlogs).concat(result.data || []);
+        this.noteFilter = keyword;
+        this.notesPage = current;
+        this.notesTotal = Number(result.total || 0);
+      } catch (error) {
+        this.notesError = error.message;
+      } finally {
+        this.notesBusy = false;
+      }
+    },
+    async loadLikes() {
+      try {
+        this.likedBy = (await api("/blog/likes/" + this.blog.id)).data || [];
+      } catch {
+        this.likedBy = [];
       }
     },
     async loadBlog() {
@@ -592,6 +540,7 @@ app = new Vue({
       if (!this.blog) {
         throw new Error("没有找到这篇笔记");
       }
+      this.loadLikes();
       try {
         this.blogShop = (await api("/shop/" + this.blog.shopId)).data;
       } catch {
@@ -641,7 +590,7 @@ app = new Vue({
               return vouchers
                 // 限时券也展示活动时段和不可领取的原因，按钮仍受服务端准入标记约束。
                 .filter((voucher) => voucher.orderable !== false || voucher.type === 1)
-                .map((voucher) => ({ ...voucher, shopName: shop.name }));
+                .map((voucher) => ({ ...voucher, shopName: shop.name, cover: images(shop.images)[0] }));
             }),
           );
           rows.forEach((row) => {
@@ -711,6 +660,9 @@ app = new Vue({
       }
     },
     async loadProfile() {
+      if (!this.isOwnProfile && !/^[1-9]\d*$/.test(query.get("id"))) {
+        throw new Error("作者地址无效，请从笔记重新进入");
+      }
       this.profileUser = this.isOwnProfile
         ? this.user
         : (await api("/user/" + query.get("id"))).data;
@@ -720,25 +672,8 @@ app = new Vue({
       if (this.isOwnProfile) {
         // 邮箱状态查询失败时保留签到和笔记列表，用户可以单独重试这一项。
         this.loadEmailBinding();
-        this.signCount = Number((await api("/user/sign/count")).data || 0);
       }
       await this.loadBlogs(true);
-    },
-    async sign() {
-      if (!this.requireUser() || this.signBusy) {
-        return;
-      }
-      this.signBusy = true;
-      try {
-        await api("/user/sign", { method: "POST" });
-        this.signCount = Number((await api("/user/sign/count")).data || 0);
-        this.signed = true;
-        this.notify("签到成功，今天也要好好生活");
-      } catch (error) {
-        this.showError(error);
-      } finally {
-        this.signBusy = false;
-      }
     },
     async logout() {
       try {
@@ -762,7 +697,7 @@ app = new Vue({
       // 查询开关与加载列表并行。沙箱不可用时仍然可以查看订单和状态流水。
       this.loadSandboxStatus();
       try {
-        const result = await api("/voucher-order/mine", {
+        const result = await api(this.heldOnly ? "/voucher-order/mine/vouchers" : "/voucher-order/mine", {
           params: { page: this.orderPage },
         });
         this.orders = result.data || [];
@@ -773,18 +708,51 @@ app = new Vue({
         this.orderLoading = false;
       }
     },
+    async switchOrders(held) {
+      if (this.orderLoading || this.heldOnly === held) return;
+      this.heldOnly = held;
+      this.orders = [];
+      this.orderTotal = 0;
+      const url = new URL(location.href);
+      if (held) url.searchParams.set("tab", "held");
+      else url.searchParams.delete("tab");
+      history.replaceState(null, "", url);
+      await this.orderPageTo(1);
+    },
+    async confirmMock() {
+      const order = this.dialog?.order;
+      if (order?.mock_enabled !== true || this.paying || this.orderLoading || this.orderError) return;
+      this.dialog = null;
+      this.paying = true;
+      try {
+        await api("/voucher-order/" + order.order_id + "/pay/mock", {
+          method: "POST",
+          params: { expectedPayCents: order.pay_cents },
+        });
+        this.notify("模拟付款成功，未发生真实扣款");
+      } catch (error) {
+        this.showError(error);
+      } finally {
+        await this.loadOrders();
+        this.paying = false;
+      }
+    },
     async loadSandboxStatus() {
       this.disableSandbox();
       const controller = new AbortController();
       this.sandboxController = controller;
       const enabled = await readSandboxEnabled(api, controller.signal);
-      if (!controller.signal.aborted) this.sandboxEnabled = enabled;
+      if (!controller.signal.aborted) {
+        this.sandboxEnabled = enabled;
+        this.channelReady = true;
+      }
     },
     disableSandbox() {
       // 离开订单页、退出登录或重新加载时，旧请求和付款链接一并失效。
       this.sandboxController?.abort();
       this.sandboxController = null;
       this.sandboxEnabled = false;
+      this.channelReady = false;
     },
     async orderPageTo(pageNumber) {
       this.orderPage = pageNumber;
@@ -886,7 +854,11 @@ app = new Vue({
     resumeReservation(event) {
       this.pageHidden = false;
       if (!event.persisted) return;
-      if (!["orders", "inbox"].includes(this.page)) {
+      if ((this.inboxSession || null) !== sessionStorage.getItem("token")) {
+        location.reload();
+        return;
+      }
+      if (!["orders", "inbox", "profile"].includes(this.page)) {
         this.updateInboxConnection();
         this.refreshUnread();
         return;
@@ -894,6 +866,10 @@ app = new Vue({
       // 同一标签页可能已经退出或登录了另一个账号。返回旧页面时先重走登录校验，
       // 由后端按当前令牌判断请求归属，不能沿用旧页面缓存的用户和履约结果。
       this.clearOrderSession();
+      this.profileUser = null;
+      this.blogs = [];
+      this.bindingOpen = false;
+      this.emailBound = null;
       this.user = null;
       this.boot();
     },
@@ -984,7 +960,21 @@ app = new Vue({
               },
             })
           ).data || [];
+        // 从门店进入时，目标可能不在评分排序的首屏。
+        const id = this.draft.shopId;
+        if (id && !this.publishShops.some((shop) => String(shop.id) === String(id))) {
+          if (!/^[1-9]\d*$/.test(id)) {
+            this.draft.shopId = "";
+            throw new Error("店铺地址无效，请重新选择店铺");
+          }
+          const { data } = await api("/shop/" + id);
+          if (data) this.publishShops.unshift(data);
+          else this.draft.shopId = "";
+        }
       } catch (error) {
+        if (!this.publishShops.some((shop) => String(shop.id) === String(this.draft.shopId))) {
+          this.draft.shopId = "";
+        }
         this.showError(error);
       } finally {
         this.publishShopLoading = false;

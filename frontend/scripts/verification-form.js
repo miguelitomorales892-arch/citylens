@@ -50,7 +50,8 @@ Vue.component("verification-form", {
         if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.email.trim())) return true;
         this.error = "请输入有效的邮箱地址";
       } else {
-        if (/^1[3-9]\d{9}$/.test(this.phone.trim())) return true;
+        // 发送与登录都使用服务端 RegexPatterns.PHONE_REGEX 认可的号段。
+        if (/^1([38][0-9]|4[579]|5[0-35-9]|66|7[0135678]|9[89])\d{8}$/.test(this.phone.trim())) return true;
         this.error = "请输入正确的 11 位手机号码";
       }
       return false;

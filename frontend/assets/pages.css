@@ -13,144 +13,6 @@
   color: var(--muted);
   font-size: 13px;
 }
-.result-count {
-  color: var(--muted);
-  font-size: 12px;
-  align-self: flex-end;
-}
-.result-count strong {
-  color: var(--ink);
-}
-.filter-panel {
-  border: 1px solid var(--line);
-  background: white;
-  border-radius: var(--radius);
-  padding: 20px 25px;
-  margin-bottom: 28px;
-}
-.filter-categories,
-.filter-sort {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.filter-categories {
-  padding-bottom: 16px;
-  border-bottom: 1px solid #f0f0eb;
-}
-.filter-sort {
-  padding-top: 16px;
-}
-.filter-label {
-  font-size: 12px;
-  color: var(--muted);
-  margin-right: 12px;
-}
-.filter-panel button {
-  font-size: 14px;
-  border: 0;
-  background: transparent;
-  padding: 6px 12px;
-  border-radius: 6px;
-  white-space: nowrap;
-}
-.filter-panel button:hover,
-.filter-panel button.active {
-  color: var(--orange-dark);
-  background: var(--peach);
-}
-.filter-sort > a {
-  margin-left: auto;
-}
-.shop-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px;
-}
-.shop-card {
-  border-radius: var(--radius);
-  overflow: hidden;
-  border: 1px solid #edede7;
-  background: white;
-  box-shadow: var(--shadow);
-  transition:
-    transform 0.2s,
-    box-shadow 0.2s;
-}
-.shop-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 9px 25px rgb(40 36 25 / 8%);
-}
-.shop-cover {
-  position: relative;
-  aspect-ratio: 1.84;
-  overflow: hidden;
-  background: #ece8df;
-}
-.shop-cover img {
-  height: 100%;
-  transition: transform 0.3s;
-}
-.shop-card:hover .shop-cover img {
-  transform: scale(1.04);
-}
-.image-tag {
-  position: absolute;
-  bottom: 13px;
-  left: 16px;
-  background: rgb(255 255 255 / 95%);
-  padding: 4px 10px;
-  font-size: 12px;
-  border-radius: 6px;
-  color: #5e5c51;
-}
-.shop-card-body {
-  padding: 20px;
-}
-.shop-card h3 {
-  font-size: 17px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.shop-score {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-  font-size: 12px;
-}
-.shop-score strong {
-  color: var(--orange-dark);
-}
-.shop-score .muted {
-  margin-left: auto;
-  font-size: 12px;
-}
-.shop-address {
-  margin: 11px 0 17px;
-  font-size: 12px;
-  display: flex;
-  gap: 6px;
-  align-items: center;
-}
-.shop-card-bottom {
-  padding-top: 15px;
-  border-top: 1px solid #efefe9;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 15px;
-  font-size: 12px;
-  color: var(--muted);
-}
-.shop-card-bottom strong {
-  color: var(--ink);
-  font-size: 17px;
-}
-.shop-card-bottom > .muted {
-  font-size: 12px;
-}
 .breadcrumbs {
   display: flex;
   align-items: center;
@@ -168,18 +30,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.shop-detail-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 32px;
-  margin-bottom: 26px;
-}
-.shop-detail-heading h1 {
-  font-size: 32px;
-  margin: 8px 0 13px;
-  letter-spacing: -0.035em;
-}
 .detail-rating {
   display: flex;
   align-items: center;
@@ -193,107 +43,6 @@
 }
 .detail-rating b {
   color: var(--ink);
-}
-.rating-divider {
-  height: 13px;
-  width: 1px;
-  background: #d8d9ce;
-  margin: 0 3px;
-}
-.shop-gallery {
-  display: flex;
-  height: 340px;
-  gap: 12px;
-  overflow: hidden;
-  border-radius: var(--radius);
-  background: #eeeae1;
-}
-.shop-gallery > img {
-  min-width: 0;
-  flex: 1;
-  height: 100%;
-  object-position: center;
-}
-.gallery-secondary {
-  height: 100%;
-  width: 34%;
-  flex: 0 0 34%;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.gallery-secondary img {
-  height: calc((100% - 12px) / 2);
-  flex: 1;
-  min-height: 0;
-}
-.detail-columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 302px;
-  gap: 26px;
-  margin-top: 28px;
-  align-items: start;
-}
-.shop-information h2 {
-  font-size: 19px;
-  margin-bottom: 22px;
-}
-.shop-information > div {
-  display: flex;
-  gap: 15px;
-  margin-top: 16px;
-  color: #6f7066;
-  font-size: 13px;
-}
-.shop-information i {
-  color: #9b9e91;
-  font-size: 20px;
-}
-.shop-information b {
-  display: inline-block;
-  font-weight: 500;
-  margin-right: 20px;
-  color: var(--ink);
-}
-.detail-section {
-  margin-top: 34px;
-}
-.detail-tip h3 {
-  font-size: 27px;
-  margin: 15px 0 20px;
-  line-height: 1.6;
-  font-weight: 500;
-}
-.detail-tip p {
-  font-size: 12px;
-  color: var(--muted);
-  line-height: 2;
-  margin-bottom: 20px;
-}
-.voucher-card {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  border: 1px solid #ffe0cb;
-  border-radius: 14px;
-  padding: 21px;
-  background: linear-gradient(100deg, #fff3e7, white 70%);
-  box-shadow: var(--shadow);
-  margin-bottom: 15px;
-}
-.ticket-mark {
-  width: 53px;
-  height: 64px;
-  flex: 0 0 53px;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--orange);
-  background: #ffecd9;
-}
-.ticket-mark i {
-  font-size: 29px;
 }
 .voucher-main {
   flex: 1;
@@ -334,21 +83,6 @@
   background: #ffe8d7;
   border-radius: 4px;
   color: #b07143;
-}
-.voucher-card .button {
-  border-radius: 24px;
-  padding: 10px 15px;
-  font-size: 12px;
-}
-.voucher-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px 24px;
-}
-.intro-icon {
-  font-size: 66px;
-  color: #ffc7a5;
-  margin-right: 25px;
 }
 .note-layout {
   display: grid;
@@ -591,49 +325,6 @@
   border: 1px solid var(--line);
   max-width: 1050px;
 }
-.login-visual {
-  position: relative;
-  overflow: hidden;
-  background: #f2ebda;
-}
-.login-visual img {
-  position: absolute;
-  inset: 0;
-  height: 100%;
-  object-position: 60% center;
-}
-.login-visual::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    0deg,
-    rgb(30 44 26 / 85%),
-    rgb(30 44 26 / 7%) 90%
-  );
-}
-.login-visual > div {
-  position: absolute;
-  left: 40px;
-  right: 40px;
-  bottom: 40px;
-  z-index: 1;
-  color: white;
-}
-.login-visual .eyebrow {
-  color: #e8ddc6;
-}
-.login-visual h1 {
-  font-size: 36px;
-  line-height: 1.6;
-  margin: 14px 0 20px;
-  letter-spacing: -0.03em;
-}
-.login-visual p {
-  color: #dddcc9;
-  font-size: 13px;
-  line-height: 1.9;
-}
 .login-panel {
   padding: 61px 50px;
 }
@@ -723,33 +414,6 @@
   margin-top: 14px;
 }
 /* 导航仅展示未读数量摘要，精确总数放在消息中心，角标不挤占搜索框空间。 */
-.inbox-link {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  position: relative;
-  white-space: nowrap;
-  font-size: 13px;
-}
-.inbox-link i {
-  font-size: 19px;
-}
-.inbox-link:hover,
-.inbox-link[aria-current] {
-  color: var(--orange-dark);
-}
-.inbox-link span {
-  position: absolute;
-  top: -13px;
-  right: -11px;
-  min-width: 17px;
-  text-align: center;
-  padding: 1px 4px;
-  color: white;
-  background: var(--orange-dark);
-  font-size: 12px;
-  border-radius: 10px;
-}
 .inbox-page {
   max-width: 960px;
   margin: 0 auto;
@@ -842,19 +506,6 @@
 .profile-identity p {
   color: #918d7e;
   font-size: 12px;
-}
-.profile-tools {
-  text-align: right;
-}
-.profile-tools p {
-  color: var(--muted);
-  margin-bottom: 12px;
-  font-size: 12px;
-}
-.profile-tools strong {
-  font-size: 23px;
-  color: #6c6b5b;
-  margin: 0 5px;
 }
 .profile-navigation {
   display: flex;
@@ -1191,7 +842,10 @@
 .merchant-redeem label:first-child {
   max-width: 200px;
 }
+.merchant-redeem select,
 .merchant-redeem input {
+  width: 100%;
+  background: white;
   min-width: 0;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -1398,13 +1052,8 @@
 }
 
 .page-intro h1, .note-body h1, .note-content, .profile-identity h1,
-.order-main, .voucher-card, .blog-comments, .shop-detail-heading { overflow-wrap: anywhere; }
-.filter-categories, .filter-sort, .sandbox-payment, .note-actions { flex-wrap: wrap; }
-.filter-panel button.active { font-weight: 600; }
-.filter-panel, .login-layout, .note-layout, .order-card, .profile-navigation > a { box-shadow: var(--shadow); }
-.shop-cover img, .mini-shop img, .shop-gallery img { background: #f2f3f5; }
-.shop-cover img[src$="image-placeholder.svg"], .mini-shop img[src$="image-placeholder.svg"],
-.shop-gallery img[src$="image-placeholder.svg"] { object-fit: contain; }
+.order-main, .voucher-card, .blog-comments { overflow-wrap: anywhere; }
+.sandbox-payment, .note-actions { flex-wrap: wrap; }
 .voucher-card { position: relative; }
 .voucher-price strong { font-weight: 700; font-size: 28px; }
 .voucher-main .voucher-window { color: #855219; }

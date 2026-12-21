@@ -147,12 +147,28 @@ export const VoucherActions = {
 export const MerchantRedeem = {
   props: { api: { type: Function, required: true } },
   data() {
-    return { open: false, shopId: "", token: "", busy: false, error: "", notice: "" };
+    return { shops: [], open: false, shopId: "", token: "", busy: false, error: "", notice: "" };
+  },
+  mounted() {
+    this.loadShops();
   },
   beforeDestroy() {
+    this.lookup?.abort();
     this.reset();
   },
   methods: {
+    async loadShops() {
+      this.lookup?.abort();
+      const request = new AbortController();
+      this.lookup = request;
+      try {
+        const { data } = await this.api("/merchant/shops", { signal: request.signal });
+        if (!request.signal.aborted) this.shops = (data || []).filter((shop) => validId(shop?.id));
+      } catch {
+        // 授权不明时不提供核销入口，仍可使用本人订单。
+        if (!request.signal.aborted) this.shops = [];
+      }
+    },
     reset() {
       this.activeRequest?.abort();
       this.activeRequest = null;
@@ -164,7 +180,8 @@ export const MerchantRedeem = {
     },
     toggle() {
       this.reset();
-      this.open = !this.open;
+      this.open = !this.open && this.shops.length > 0;
+      if (this.open && this.shops.length === 1) this.shopId = String(this.shops[0].id);
     },
     async redeem() {
       if (this.busy || !this.open) return;
@@ -172,7 +189,7 @@ export const MerchantRedeem = {
       this.notice = "";
       const shopId = this.shopId.trim();
       const token = this.token.trim();
-      if (!validId(shopId) || !CREDENTIAL.test(token)) {
+      if (!this.shops.some((shop) => String(shop.id) === shopId) || !CREDENTIAL.test(token)) {
         this.error = "请核对店铺编号和顾客出示的 43 位凭证。";
         return;
       }
@@ -203,7 +220,7 @@ export const MerchantRedeem = {
     },
   },
   template: `
-    <section class="merchant-redeem">
+    <section v-if="shops.length" class="merchant-redeem">
       <button type="button" class="text-button" @click="toggle" :disabled="busy"
         :aria-expanded="String(open)" aria-controls="merchant-redeem-form">
         <i class="el-icon-check" aria-hidden="true"></i>{{ open ? '收起商家核销' : '商家核销' }}
@@ -212,8 +229,12 @@ export const MerchantRedeem = {
         @input="notice = ''; error = ''">
         <p>仅限本店核销员使用。确认店铺与顾客凭证无误后再核销，核销后无法退款。</p>
         <div class="voucher-controls">
-          <label>店铺编号<input v-model="shopId" inputmode="numeric" maxlength="19"
-            :disabled="busy" autocomplete="off" required></label>
+          <label>授权店铺
+            <select v-model="shopId" :disabled="busy" required @change="token = ''">
+              <option disabled value="">请选择核销门店</option>
+              <option v-for="shop in shops" :key="shop.id" :value="String(shop.id)">{{ shop.name }}（{{ shop.id }}）</option>
+            </select>
+          </label>
           <label>核销凭证<input v-model="token" autocomplete="off" spellcheck="false" placeholder="请输入顾客出示的 43 位凭证"
             autocapitalize="off" :disabled="busy" required></label>
           <button class="button primary small" type="submit" :disabled="busy">

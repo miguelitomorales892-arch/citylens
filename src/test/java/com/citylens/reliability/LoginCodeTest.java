@@ -12,6 +12,19 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 class LoginCodeTest {
   @Test
+  void rejectsCommaInPhonePrefixBeforeSendingOrVerifying() {
+    UserServiceImpl service = new UserServiceImpl();
+    RateLimiter limiter = mock(RateLimiter.class);
+    ReflectionTestUtils.setField(service, "rateLimiter", limiter);
+    LoginFormDTO form = new LoginFormDTO();
+    form.setPhone("15," + "0".repeat(8));
+    form.setCode("001234");
+    assertFalse(service.sendCode(form.getPhone(), null).getSuccess());
+    assertFalse(service.login(form, null).getSuccess());
+    verifyNoInteractions(limiter);
+  }
+
+  @Test
   void sendAndLoginAreLimitedBeforeGeneratingOrConsumingCode() {
     UserServiceImpl service = new UserServiceImpl();
     RateLimiter limiter = mock(RateLimiter.class);

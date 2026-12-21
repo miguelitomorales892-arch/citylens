@@ -48,7 +48,7 @@ public class PaymentPostingServiceImpl implements IPaymentPostingService {
             id,
             OrderStatus.UNPAID,
             OrderStatus.PAID,
-            "MOCK".equals(channel) ? "本地异常测试支付确认" : "沙箱支付确认",
+            "MOCK".equals(channel) ? "模拟支付确认" : "沙箱支付确认",
             paymentNo)) {
       payments.update(id, "REVIEW", tradeNo);
       return Result.fail("支付结果待核对");

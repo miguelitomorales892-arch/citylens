@@ -1,0 +1,341 @@
+/* 固定侧栏与内容区共用一个页面容器，窄屏将同一组导航放到底部。 */
+:root { --pine: #103f38; --rail: clamp(198px, 16vw, 226px); }
+#app { padding-left: var(--rail); }
+.masthead {
+  position: fixed;
+  z-index: 30;
+  inset: 0 auto 0 0;
+  width: var(--rail);
+  display: flex;
+  flex-direction: column;
+  background: var(--pine);
+  color: #eff7ef;
+  overflow-y: auto;
+}
+.wordmark, .rail a, .topline, .user-tools, .enter, .city-name, .quick-search,
+.view-switch, .channels, .density, .likers, .store-notes, .edition {
+  display: flex;
+  align-items: center;
+}
+.wordmark { margin: 34px 0 48px 16%; gap: 12px; }
+.wordmark img { width: 44px; height: 44px; }
+.wordmark span { font-size: 24px; line-height: 1.15; font-weight: 700; letter-spacing: .1em; }
+.wordmark small { display: block; font-size: 13px; letter-spacing: .065em; margin-top: 4px; color: #c8ddcd; }
+.rail { display: grid; padding: 0 9%; gap: 9px; }
+.rail a {
+  gap: 14px;
+  min-height: 48px;
+  padding: 0 16px;
+  font-size: 15px;
+  color: #d5e6de;
+  border-radius: 9px;
+  white-space: nowrap;
+}
+.rail a:hover { background: #23574e; }
+.rail a[aria-current] { color: #103f38; background: #daedbc; font-weight: 600; }
+.rail a i, .notice-link { font-size: 21px; }
+.rail a b { background: var(--orange); color: white; margin-left: auto; padding: 1px 6px; border-radius: 16px; font-size: 11px; }
+.rail [data-link="publish"] { display: none; }
+.rail [data-link="orders"] { position: relative; margin-top: 35px; }
+.rail [data-link="orders"]::before { content: ""; position: absolute; top: -23px; left: 10px; right: 10px; border-top: 1px solid #ffffff24; }
+.rail-art {
+  margin-top: auto;
+  height: min(30vh, 280px);
+  flex-shrink: 1;
+  background: linear-gradient(var(--pine), transparent 60%), url("lakeside.svg") 91% 100% / cover;
+  mix-blend-mode: luminosity;
+  opacity: .35;
+}
+.topline, .page-shell { width: var(--frame); margin-inline: auto; }
+.page-shell { min-height: calc(100vh - 232px); }
+.topline { min-height: 92px; gap: 30px; }
+.city-name, .enter { gap: 6px; font-size: 15px; font-weight: 600; white-space: nowrap; }
+.city-name i, .enter i { font-size: 20px; }
+.quick-search {
+  width: min(42%, 465px);
+  height: 42px;
+  border: 1px solid #dce4dc;
+  border-radius: 24px;
+  background: white;
+  overflow: hidden;
+}
+.quick-search:focus-within { border-color: #39766b; box-shadow: 0 0 0 3px #38706117; }
+.quick-search button, .channels button, .density button, .store-photos button {
+  background: transparent;
+  padding: 0;
+  border: 0;
+}
+.quick-search button { height: 100%; width: 44px; font-size: 18px; color: #55716a; flex: none; }
+.quick-search input { border: 0; outline: 0; min-width: 0; flex: 1; padding: 0 14px 0 0; height: 100%; background: none; }
+.user-tools { margin-left: auto; gap: 25px; }
+.notice-link { position: relative; line-height: 1; }
+.notice-link b { position: absolute; top: -1px; right: -1px; width: 8px; height: 8px; border-radius: 100%; background: var(--orange); }
+.portrait img { width: 36px; height: 36px; border-radius: 50%; }
+.writer.button { border-radius: 24px; }
+.enter:hover, .notice-link:hover { color: var(--orange-dark); }
+
+/* 首页专题使用本地矢量插画，标题与链接是可选择的页面文字。 */
+.features { display: grid; grid-template-columns: minmax(0, 2.25fr) minmax(228px, 1fr); gap: 20px; }
+.lake, .coupon-pick {
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 17px;
+  isolation: isolate;
+  padding: clamp(24px, 3vw, 48px);
+  color: var(--pine);
+}
+.lake {
+  min-height: clamp(245px, 20vw, 335px);
+  background: #efeeda url("lakeside.svg") center right / cover;
+}
+.lake::before { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(95deg, #eeefd9 3%, #f0efd8c9 27%, transparent 56%); }
+.edition { gap: 6px; color: #426c5a; font-weight: 600; letter-spacing: .12em; font-size: 13px; }
+.edition i { font-size: 19px; }
+.lake h1 { font-size: clamp(30px, 3vw, 50px); line-height: 1.25; margin: 14px 0 9px; letter-spacing: .025em; }
+.lake p { color: #355f51; font-size: 15px; }
+.lake a, .pick-link {
+  display: inline-flex;
+  gap: 17px;
+  align-items: center;
+  background: var(--pine);
+  color: white;
+  font-weight: 600;
+  font-size: 13px;
+  border-radius: 23px;
+  padding: 11px 19px;
+  margin-top: 28px;
+}
+.lake a:hover { background: #206458; }
+.lake a i, .pick-link i { font-size: 17px; transition: transform .2s; }
+.lake a:hover i, .coupon-pick:hover i { transform: translateX(3px); }
+.coupon-pick { background: linear-gradient(125deg,#ffe9d4,#ffd2ab); color: #692f1f; justify-content: flex-start; padding: clamp(22px, 2.4vw, 38px); }
+.coupon-pick::before {
+  content: ""; position: absolute; z-index: -1; right: -4%; bottom: -3%; width: 64%; height: 60%;
+  background: url("tickets.svg") right bottom / contain no-repeat;
+  transition: transform .25s;
+}
+.coupon-pick:hover::before { transform: translateY(-5px) rotate(-4deg); }
+.coupon-pick .edition { color: #a44929; }
+.coupon-pick h2 { font-size: clamp(22px, 2vw, 30px); margin: 10px 0 6px; line-height: 1.35; }
+.coupon-pick h2, .coupon-pick p { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.coupon-pick p { font-size: 14px; color: #92482c; }
+.pick-link { background: transparent; color: #a5361b; gap: 8px; padding: 10px 0; margin-top: auto; font-size: 15px; }
+
+.view-switch { margin-top: 26px; gap: 18px; justify-content: space-between; border-bottom: 1px solid var(--line); margin-bottom: 22px; }
+.channels { gap: clamp(20px, 2.2vw, 36px); overflow-x: auto; scrollbar-width: none; }
+.channels button {
+  position: relative;
+  color: var(--muted);
+  padding: 13px 0 17px;
+  white-space: nowrap;
+  font-size: 16px;
+  font-weight: 500;
+}
+.channels button[aria-pressed="true"] { font-weight: 700; color: var(--pine); }
+.channels button:hover { color: var(--pine); }
+.channels button[aria-pressed="true"]::after { content: ""; position: absolute; bottom: 0; left: 18%; right: 18%; background: var(--orange); height: 3px; border-radius: 4px; }
+.density { border-radius: 8px; padding: 3px; gap: 2px; background: #e9eee6; }
+.density button { font-size: 17px; color: var(--muted); background: transparent; width: 32px; height: 28px; line-height: 1; }
+.density button[aria-pressed="true"] { background: white; color: var(--pine); border-radius: 6px; box-shadow: 0 1px 2px #003f381f; }
+.all-shops { white-space: nowrap; font-size: 13px; }
+.blog-grid { grid-template-columns: repeat(4, minmax(0,1fr)); gap: 25px 19px; }
+.blog-grid .blog-cover { aspect-ratio: 1.4; }
+.blog-card { background: transparent; box-shadow: none; border: none; border-radius: 0; }
+.blog-card:hover { box-shadow: none; transform: none; }
+.blog-cover { border-radius: 12px; }
+.blog-card-body { padding: 12px 3px 0; }
+.blog-card-title { font-size: 16px; min-height: 0; line-height: 1.45; }
+.blog-card-footer { margin-top: 10px; }
+.blog-card-footer .author { min-width: 0; }
+.compact-feed.blog-grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; }
+.compact-feed .blog-card { display: grid; grid-template-columns: 35% minmax(0,1fr); align-items: center; gap: 18px; border-bottom: 1px solid var(--line); padding: 0 0 16px; }
+.compact-feed .blog-card-body { padding: 0; }
+.store-feed > :not(.ranking) { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; }
+.store-feed :is(p.recommend-note, .recommend-actions) { grid-column: 1 / -1; }
+.store-feed .mini-shop { margin: 0; padding: 14px; background: white; border-radius: var(--radius); }
+.store-feed .mini-shop > img { width: 36%; height: 100px; }
+.store-feed .mini-shop h3 { font-size: 16px; }
+.ranking { max-width: 840px; margin-inline: auto; }
+.ranking > a { background: white; border-radius: 10px; padding: 16px 20px; margin-top: 10px; font-size: 16px; }
+
+/* 店铺详情和优惠 */
+.storefront { display: grid; grid-template-columns: minmax(0, 48%) minmax(0, 1fr); overflow: hidden; border-radius: 16px; background: white; border: 1px solid var(--line); }
+.store-picture { position: relative; min-height: 290px; }
+.store-picture > img { position: absolute; inset: 0; height: 100%; }
+.store-photos { position: absolute; display: flex; gap: 8px; bottom: 12px; inset-inline: 12px; overflow-x: auto; }
+.store-photos button { border-radius: 6px; overflow: hidden; border: 2px solid transparent; flex: 0 0 60px; }
+.store-photos button[aria-pressed="true"] { border-color: white; }
+.store-photos img { height: 46px; }
+.store-info { padding: clamp(22px, 3vw, 48px); overflow-wrap: anywhere; }
+.store-info h1 { margin: 12px 0; font-size: clamp(25px, 2.4vw, 36px); }
+.store-info p { display: flex; gap: 9px; margin-top: 10px; align-items: center; }
+.store-info p i { font-size: 17px; color: #427565; }
+.store-info .button { margin-top: 22px; }
+.detail-rating { flex-wrap: wrap; margin: 0 0 20px; padding-bottom: 17px; border-bottom: 1px solid var(--line); }
+.store-block { margin: 34px 0; }
+.store-block > h2, .store-notes { margin-bottom: 18px; }
+.store-notes { justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.store-notes small { font-size: 14px; color: var(--muted); }
+.store-notes .quick-search { max-width: 320px; }
+.store-block > .text-button { margin-bottom: 12px; }
+.likers { flex-wrap: wrap; margin-top: 18px; gap: 6px; font-size: 12px; color: var(--muted); }
+.likers img { width: 28px; height: 28px; border-radius: 50%; }
+.store-tickets, .voucher-grid { display: grid; gap: 20px; }
+.store-tickets { grid-template-columns: repeat(2, minmax(0,1fr)); }
+.voucher-card { display: flex; min-width: 0; background: white; border: 1px solid var(--line); border-radius: 13px; overflow: hidden; }
+.store-tickets .voucher-card { padding: 23px; gap: 14px; align-items: center; border-left: 6px solid #f5ad77; }
+.store-tickets .button { margin-left: auto; }
+.voucher-banner.page-intro {
+  border-radius: 16px;
+  background: #ffead8 url("tickets.svg") 66% 60% / auto 110% no-repeat;
+  padding: 26px 3%;
+  margin-bottom: 12px;
+}
+.voucher-banner h1 { margin: 5px 0; }
+.voucher-banner .eyebrow { color: #a84c25; }
+.voucher-grid { margin-top: 20px; grid-template-columns: repeat(3,minmax(0,1fr)); }
+.voucher-grid .voucher-card { flex-direction: column; position: relative; }
+.voucher-cover { position: relative; aspect-ratio: 2.25; overflow: hidden; }
+.voucher-cover img { height: 100%; transition: transform .25s; }
+.voucher-cover:hover img { transform: scale(1.04); }
+.voucher-cover span { position: absolute; top: 12px; left: 12px; background: #103f38ed; color: white; padding: 3px 10px; border-radius: 6px; font-size: 12px; }
+.voucher-grid .voucher-main { padding: 17px 20px 0; display: flex; flex-direction: column; }
+.voucher-grid .voucher-main a { color: #386151; align-self: flex-start; }
+.voucher-grid .voucher-main h3 { font-size: 19px; margin: 1px 0; }
+.voucher-grid .voucher-main p { margin-bottom: 17px; font-size: 13px; }
+.voucher-grid .voucher-price { margin-top: auto; min-height: 76px; padding: 23px 100px 18px 0; border-top: 1px dashed #ecd5c2; }
+.voucher-grid .voucher-price .tag { margin-left: 0; }
+.voucher-grid .button { position: absolute; right: 18px; bottom: 18px; padding: 9px 16px; min-height: 38px; border-radius: 20px; font-size: 13px; }
+.voucher-grid .voucher-price > span { margin-left: 4px; }
+.voucher-price { font-weight: 600; }
+.voucher-price span { font-weight: 400; }
+.profile-banner { border: none; background: #e1efdf; border-radius: var(--radius); }
+.page-shell > .channels { border-bottom: 1px solid var(--line); margin-bottom: 20px; }
+.order-card, .note-layout, .login-layout { border-radius: var(--radius); }
+.mock-pay { margin: 12px 0; }
+.login-layout { grid-template-columns: minmax(0, 1fr) minmax(410px, 1fr); min-height: 515px; }
+.welcome { padding: 54px 10%; background: linear-gradient(#e3eddc 22%, transparent 59%), url("lakeside.svg") right bottom / auto 79% no-repeat #e3eddc; }
+.welcome span { text-transform: uppercase; font-weight: 600; letter-spacing: .1em; color: #427565; }
+.welcome h1 { font-size: clamp(25px, 2.3vw, 38px); margin-top: 22px; line-height: 1.48; }
+.login-panel { align-self: center; padding: clamp(25px, 3.4vw, 52px); }
+@media (max-width: 1280px) {
+  .blog-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .compact-feed.blog-grid { grid-template-columns: 1fr; }
+  .store-feed > :not(.ranking) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .lake { padding: 26px; }
+  .lake h1 { font-size: 31px; }
+  .lake p { font-size: 14px; }
+  .voucher-grid .voucher-price { padding-right: 78px; }
+  .voucher-grid .button { right: 10px; padding-inline: 11px; }
+  .store-tickets .voucher-card { padding: 19px 14px; }
+}
+@media (max-width: 1050px) {
+  html { scroll-padding-top: 78px; }
+  #app { padding: 0 0 calc(68px + env(safe-area-inset-bottom)); }
+  .masthead { display: contents; }
+  .wordmark { position: fixed; left: 4%; top: 14px; z-index: 40; color: var(--pine); margin: 0; gap: 7px; height: 36px; }
+  .wordmark img { width: 33px; height: 33px; }
+  .wordmark span { font-size: 20px; }
+  .wordmark small, .rail-art, .writer.button, .city-name, .rail [data-link="orders"], .rail [data-link="inbox"] { display: none; }
+  .rail {
+    position: fixed;
+    bottom: 0;
+    inset-inline: 0;
+    z-index: 35;
+    grid-template-columns: repeat(5,minmax(0,1fr));
+    padding: 4px 1% calc(4px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    background: white;
+    gap: 0;
+  }
+  .rail a, .rail [data-link="publish"] { display: flex; flex-direction: column; justify-content: center; color: var(--muted); padding: 3px 0; font-size: 11px; gap: 3px; }
+  .rail a[aria-current], .rail a:hover { color: var(--pine); background: transparent; }
+  .rail a[aria-current] i { color: var(--orange); }
+  .rail [data-link="publish"] i { background: var(--orange); font-size: 22px; color: white; border-radius: 9px; width: 40px; height: 28px; text-align: center; line-height: 28px; }
+  .topline { min-height: 64px; padding: 0 4% 0 calc(4% + 110px); width: 100%; background: var(--page); position: sticky; z-index: 29; top: 0; margin-bottom: 10px; }
+  .topline .quick-search { flex: 1; max-width: 520px; height: 38px; }
+  .voucher-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .store-tickets { gap: 12px; }
+}
+@media (max-width: 830px) {
+  .lake { min-height: 212px; background-position: 79% center; padding: 18px; }
+  .lake h1 { font-size: 26px; }
+  .lake p { display: none; }
+  .features { gap: 13px; grid-template-columns: minmax(0, 2fr) minmax(195px, 1fr); }
+  .store-tickets { grid-template-columns: 1fr; }
+  .store-info { padding: 20px; }
+  .view-switch { gap: 8px; }
+  .channels { gap: 18px; }
+  .channels button { font-size: 15px; }
+  .login-layout { grid-template-columns: 1fr; max-width: 515px; min-height: auto; }
+  .welcome { background: linear-gradient(90deg,#f1efd9 1%, #f1efd9a3 37%,transparent 65%), url("lakeside.svg") center right / cover; padding: 23px; }
+  .welcome h1 { font-size: 21px; margin-top: 10px; }
+  .welcome span { font-size: 12px; }
+  .store-feed .mini-shop { padding: 9px; }
+}
+@media (max-width: 700px) {
+  :root { --radius: 10px; --frame: calc(100% - 30px); }
+  .topline { min-height: 60px; padding: 0 15px 0 108px; gap: 14px; margin-bottom: 5px; }
+  .wordmark { left: 15px; top: 12px; }
+  .wordmark span { font-size: 19px; }
+  .topline .quick-search { height: 34px; }
+  .quick-search button { width: 32px; font-size: 16px; }
+  .quick-search input { font-size: 13px; }
+  .user-tools { gap: 12px; }
+  .enter { font-size: 14px; }
+  .enter i { display: none; }
+  .portrait img { width: 29px; height: 29px; }
+  .features { grid-template-columns: minmax(0,1fr); gap: 10px; }
+  .lake, .coupon-pick { border-radius: 12px; }
+  .lake { min-height: 184px; padding: 21px 17px; background-position: 73% center; }
+  .lake::before { background: linear-gradient(95deg,#eeefd9 4%,#f0efd8cc 32%,transparent 66%); }
+  .lake h1 { font-size: clamp(22px, 6.2vw, 30px); margin: 10px 0 4px; }
+  .edition { font-size: 11px; }
+  .edition i { font-size: 16px; }
+  .lake a { margin-top: 15px; padding: 8px 12px; font-size: 12px; gap: 8px; }
+  .coupon-pick { height: 75px; padding: 0 12px 0 82px; align-items: flex-start; justify-content: center; }
+  .coupon-pick::before { width: 72px; height: 68px; left: 5px; top: 2px; }
+  .coupon-pick .edition, .all-shops { display: none; }
+  .coupon-pick h2 { font-size: 16px; margin: 0; max-width: calc(100% - 70px); }
+  .coupon-pick p { font-size: 12px; max-width: calc(100% - 70px); margin-top: 2px; }
+  .pick-link { position: absolute; right: 15px; font-size: 13px; gap: 4px; }
+  .view-switch { margin: 10px 0 15px; }
+  .channels { gap: 17px; }
+  .channels button { padding: 12px 0; font-size: 14px; }
+  .density { display: none; }
+  .blog-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px 12px; }
+  .blog-grid .blog-cover { aspect-ratio: 1.15; }
+  .blog-card-title { min-height: 40px; font-size: 14px; }
+  .blog-card-body { padding: 9px 1px 0; }
+  .blog-card-footer .author { flex: 1; min-width: 0; }
+  .blog-card-footer .like-button, .comment-count, .author { font-size: 11px; }
+  .blog-card-footer .author img { width: 18px; height: 18px; }
+  .blog-card-footer .author { gap: 4px; }
+  .comment-count { display: none; }
+  .store-feed > :not(.ranking) { grid-template-columns: minmax(0,1fr); gap: 10px; }
+  .storefront { grid-template-columns: minmax(0,1fr); }
+  .store-picture { min-height: 0; aspect-ratio: 1.7; }
+  .store-notes .quick-search { width: 100%; max-width: none; }
+  .store-block { margin: 24px 0; }
+  .voucher-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .voucher-grid .button { right: 18px; }
+  .voucher-banner.page-intro { padding: 18px 14px; background-position: 52% 80%; background-size: 28% auto; }
+  .voucher-banner .button, .store-tickets .button { padding-inline: 12px; font-size: 13px; }
+  .voucher-banner p { display: none; }
+  .store-tickets .voucher-card { padding: 15px 12px; gap: 8px; }
+  .voucher-price strong { font-size: 23px; }
+  .login-layout { margin-top: 8px; }
+  .login-panel { padding: 20px; }
+  .section-caption { display: none; }
+}
+@media (max-width: 380px) {
+  .wordmark span { display: none; }
+  .topline { padding-left: 60px; gap: 10px; }
+  .channels { gap: 14px; }
+  .channels button { font-size: 13px; }
+  .voucher-banner.page-intro { background-image: none; }
+}

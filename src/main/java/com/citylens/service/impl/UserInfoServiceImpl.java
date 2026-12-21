@@ -18,14 +18,15 @@ import org.springframework.stereotype.Service;
 public class UserInfoServiceImpl extends ServiceImpl<UserInfoMapper, UserInfo>
     implements IUserInfoService {
 
+  // 作者简介面向其他登录用户。通过独立返回类型限制字段，避免新增的账号资料被自动序列化。
+  private record AuthorProfile(Long userId, String city, String introduce) {}
+
   @Override
-  public Result queryUserInfo(Long userId) {
+  public Result<?> queryUserInfo(Long userId) {
     UserInfo info = getById(userId);
     if (info == null) {
       return Result.ok();
     }
-    info.setCreateTime(null);
-    info.setUpdateTime(null);
-    return Result.ok(info);
+    return Result.ok(new AuthorProfile(info.getUserId(), info.getCity(), info.getIntroduce()));
   }
 }

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 244 196">
+  <title>到店优惠券</title>
+  <defs>
+    <path id="ticket" d="M12 0h130q12 0 12 12v24a11 11 0 0 0 0 22v23q0 12-12 12H12Q0 93 0 81V58a11 11 0 0 0 0-22V12Q0 0 12 0Z"/>
+    <path id="spark" d="M0-14q2 12 12 14Q2 2 0 14-2 2-12 0-2-2 0-14"/>
+  </defs>
+  <ellipse cx="125" cy="164" rx="96" ry="10" fill="#eeaf86" opacity=".42"/>
+  <g transform="translate(76 9) rotate(19)">
+    <use href="#ticket" fill="#e9993b" y="6"/><use href="#ticket" fill="#ffc862"/>
+    <path d="M110 0v91" stroke="#ffebba" stroke-dasharray="5 5" stroke-width="3"/>
+  </g>
+  <g transform="translate(31 84) rotate(-17)">
+    <use href="#ticket" fill="#be482c" y="7"/><use href="#ticket" fill="#f96741"/>
+    <path d="M108 0v93" stroke="#ffb58d" stroke-dasharray="6 5" stroke-width="3"/>
+    <g fill="#ffedbe">
+      <circle cx="55" cy="46" r="33"/><rect x="125" y="14" width="9" height="38" rx="4"/>
+      <circle cx="129" cy="67" r="5"/>
+    </g>
+    <path d="M42 31 55 47 68 31M55 47v18M42 47h26M42 56h26" fill="none" stroke="#ed5937" stroke-width="6" stroke-linecap="round"/>
+  </g>
+  <use href="#spark" transform="translate(35 46)" fill="#f28141"/>
+  <use href="#spark" transform="translate(206 116) scale(1.3)" fill="#fffbce"/>
+  <use href="#spark" transform="translate(17 129) scale(.6)" fill="#fff8d3"/>
+  <path d="m206 24 8-13m1 24 15-6" stroke="#f89259" stroke-width="5" stroke-linecap="round"/>
+</svg>

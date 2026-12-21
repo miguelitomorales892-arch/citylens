@@ -85,28 +85,6 @@
   vertical-align: middle;
   margin-right: 9px;
 }
-.skeleton-card {
-  overflow: hidden;
-  border-radius: var(--radius);
-  background: white;
-  border: 1px solid var(--line);
-  padding-bottom: 20px;
-}
-.skeleton-card > div {
-  aspect-ratio: 1.2;
-  background: #ebece3;
-  animation: breathe 1.3s ease infinite alternate;
-}
-.skeleton-card > span {
-  display: block;
-  margin: 17px 16px 0;
-  height: 12px;
-  border-radius: 4px;
-  background: #f0f0e8;
-}
-.skeleton-card > span:last-child {
-  width: 50%;
-}
 .toast-message {
   position: fixed;
   z-index: 100;
@@ -223,11 +201,6 @@
 @keyframes spin {
   to {
     transform: rotate(360deg);
-  }
-}
-@keyframes breathe {
-  to {
-    opacity: 0.5;
   }
 }
 @media (prefers-reduced-motion: reduce) {

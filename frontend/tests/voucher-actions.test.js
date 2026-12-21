@@ -133,6 +133,7 @@ test("退款失败先通知列表重新查询，不泄露渠道原始响应，�
 test("商家核销仅在 JSON 里传门店号和凭证，失败后清空且可重试，成功只提示核销结果", async (t) => {
   let success = false;
   const { view, requests } = fixture(t, () => ({ success, data: token, errorMsg: token }), true);
+  view.shops = [{ id: orderId }];
   view.toggle();
   view.shopId = "0";
   view.token = token;
@@ -168,8 +169,9 @@ test("商家核销仅在 JSON 里传门店号和凭证，失败后清空且可�
 test("退出商家核销时取消挂起请求，迟到的成功不能影响下一次核销", async (t) => {
   let release;
   const { view, requests } = fixture(t, () => new Promise((resolve) => { release = resolve; }), true);
+  view.shops = [{ id: 12 }];
   view.toggle();
-  view.shopId = "12";
+  assert.equal(view.shopId, "12");
   view.token = token;
   const pending = view.redeem();
   assert.equal(view.token, "");
@@ -179,4 +181,22 @@ test("退出商家核销时取消挂起请求，迟到的成功不能影响下�
   await pending;
   assert.equal(view.notice, "");
   assert.equal(view.shopId, "");
+});
+
+test("普通顾客没有核销入口，店员只能选择授权店铺", async (t) => {
+  let data = [];
+  const { view, requests } = fixture(t, () => ({ success: true, data }), true);
+  await view.loadShops();
+  view.toggle();
+  assert.equal(view.open, false);
+  data = [{ id: "0" }, { id: 12 }, { id: orderId }];
+  await view.loadShops();
+  view.toggle();
+  assert.equal(view.shops.length, 2);
+  assert.equal(view.shopId, "");
+  view.shopId = "99";
+  view.token = token;
+  await view.redeem();
+  assert.ok(view.error);
+  assert.deepEqual(requests.map((r) => r.url), ["/api/merchant/shops", "/api/merchant/shops"]);
 });

@@ -37,6 +37,23 @@ function fixture(t, binding = false, reply = () => ({ success: true })) {
   return { form, requests, events };
 }
 
+test("手机号按服务端号段校验，错误输入不请求验证码也不提交登录", async (t) => {
+  const { form, requests } = fixture(t);
+  const suffix = "0".repeat(8);
+  for (const prefix of ["139", "145", "147", "149", "153", "155", "166", "171", "178", "189", "198"]) {
+    form.phone = prefix + suffix;
+    assert.equal(form.validAccount(), true, prefix);
+  }
+  for (const prefix of ["12", "144", "146", "154", "15,", "167", "172", "174", "179", "197", "1980"]) {
+    form.phone = prefix + suffix;
+    form.code = "001234";
+    await form.sendCode();
+    await form.submit();
+    assert.match(form.error, /手机号码/);
+    assert.equal(requests.length, 0, prefix);
+  }
+});
+
 test("手机原有接口保持不变，切换邮箱时清空旧码并分别倒计时", async (t) => {
   const { form, requests, events } = fixture(t, false, () => ({
     success: true,

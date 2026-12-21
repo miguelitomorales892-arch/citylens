@@ -13,6 +13,7 @@ import com.citylens.mapper.ChannelPaymentMapper;
 import com.citylens.mapper.VoucherOrderMapper;
 import com.citylens.service.IOrderLifecycleService;
 import com.citylens.service.IOrderTransitionService;
+import com.citylens.service.IPaymentSimulationService;
 import com.citylens.service.ISeckillService;
 import com.citylens.service.ISeckillVoucherService;
 import com.citylens.service.IVoucherOrderService;
@@ -87,6 +88,9 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
 
   @Resource
   private ChannelPaymentMapper channelPayments;
+
+  @Resource
+  private IPaymentSimulationService simulations;
 
   private static final DefaultRedisScript<Long> SECKILL_SCRIPT;
 
@@ -386,6 +390,13 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
       Map<String, Object> item = new HashMap<>();
       item.put("order_id", order.getId().toString());
       item.put("refundable", refundable.contains(order.getId()));
+      item.put(
+          "mock_enabled",
+          mockPaymentEnabled
+              && !sandboxEnabled
+              && OrderStatus.UNPAID.matches(order.getStatus())
+              && order.getPayValueSnapshot() != null
+              && order.getPayValueSnapshot() > 0);
       item.put("voucher_id", order.getVoucherId());
       item.put("status", order.getStatus());
       item.put("created_at", order.getCreateTime());
@@ -435,11 +446,32 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
           if (order == null || !userId.equals(order.getUserId())) {
             return Result.fail("订单不存在");
           }
+          // 新订单走统一的模拟渠道。锁内核对页面所示金额、归属和截止时间，
+          // 避免只改订单状态却没有可供退款查询的原支付流水。
+          if (order.getPayValueSnapshot() != null) {
+            Map<String, Object> locked = channelPayments.lockOrder(orderId);
+            if (locked == null || ((Number) locked.get("user_id")).longValue() != userId) {
+              return Result.fail("订单不存在");
+            }
+            if (expectedPayCents == null
+                || expectedPayCents <= 0
+                || !expectedPayCents.equals(locked.get("pay_value_snapshot"))) {
+              return Result.fail("支付金额不匹配，请重新查询");
+            }
+            int status = ((Number) locked.get("status")).intValue();
+            if (OrderStatus.PAID.matches(status)) {
+              return Result.ok(orderId.toString());
+            }
+            if (!OrderStatus.UNPAID.matches(status)
+                || ((Number) locked.get("due")).intValue() != 0) {
+              return Result.fail("订单已过期或不在待支付状态");
+            }
+            Result<?> result = simulations.run(orderId, userId, "SUCCESS");
+            return result.getSuccess() ? Result.ok(orderId.toString()) : result;
+          }
+          // 兼容历史无金额快照的直接调用，不为它伪造渠道凭据。
           Voucher voucher = voucherService.getById(order.getVoucherId());
-          Long payable =
-              order.getPayValueSnapshot() == null
-                  ? (voucher == null ? null : voucher.getPayValue())
-                  : order.getPayValueSnapshot();
+          Long payable = voucher == null ? null : voucher.getPayValue();
           if (payable == null || payable <= 0 || !payable.equals(expectedPayCents)) {
             return Result.fail("支付金额不匹配，请重新查询");
           }

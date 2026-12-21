@@ -65,20 +65,6 @@ Vue.component("rating-stars", {
     '<span class="rating-stars" aria-hidden="true">★★★★★<span :style="{ width: fill }">★★★★★</span></span>',
 });
 
-Vue.component("shop-card", {
-  props: ["shop", "typeName"],
-  methods: { images },
-  template: `
-    <a class="shop-card" :href="'/shop-detail.html?id=' + shop.id">
-      <div class="shop-cover"><app-image :src="images(shop.images)[0]" :alt="shop.name"></app-image><span v-if="typeName" class="image-tag">{{ typeName }}</span></div>
-      <div class="shop-card-body"><h3>{{ shop.name }}</h3>
-        <div class="shop-score"><rating-stars :score="shop.score"></rating-stars><strong>{{ shop.score == null ? '暂无评分' : (shop.score / 10).toFixed(1) }}</strong><span class="muted">{{ shop.comments || 0 }} 条评价</span></div>
-        <p class="muted shop-address"><i class="el-icon-location-outline" aria-hidden="true"></i>{{ shop.area || shop.address }}</p>
-        <div class="shop-card-bottom"><span><strong>¥{{ shop.avgPrice == null ? '—' : shop.avgPrice }}</strong> / 人</span><span class="muted">查看店铺 <i class="el-icon-right" aria-hidden="true"></i></span></div>
-      </div>
-    </a>`,
-});
-
 Vue.component("voucher-card", {
   props: ["voucher", "shopName", "busy", "api"],
   data() {
@@ -189,7 +175,10 @@ Vue.component("voucher-card", {
   },
   template: `
     <article class="voucher-card">
-      <div class="ticket-mark"><i class="el-icon-tickets" aria-hidden="true"></i></div>
+      <a v-if="voucher.cover" class="voucher-cover" :href="'/shop-detail.html?id=' + item.shopId" :aria-label="shopName">
+        <app-image :src="voucher.cover" alt=""></app-image>
+        <span>{{ item.type === 1 ? '限时抢购' : item.payValue === 0 ? '免费领取' : '到店抵扣' }}</span>
+      </a>
       <div class="voucher-main">
         <a v-if="shopName" :href="'/shop-detail.html?id=' + item.shopId" class="eyebrow">{{ shopName }}</a>
         <h3>{{ item.title }}</h3>

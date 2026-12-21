@@ -248,7 +248,7 @@ export const InboxOrder = {
         const { data } = await this.api("/voucher-order/" + this.id, { signal: controller.signal });
         if (controller.signal.aborted) return;
         if (String(data?.id) !== this.id) throw new Error("订单编号不一致");
-        this.detail = { order_id: this.id, status: data.status, title: data.voucherTitle, pay_cents: data.payValue };
+        this.detail = { order_id: this.id, status: data.status, title: data.titleSnapshot ?? data.voucherTitle, pay_cents: data.payValueSnapshot ?? data.payValue };
       } catch {
         if (!controller.signal.aborted) this.error = true;
       }
