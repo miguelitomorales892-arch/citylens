@@ -118,8 +118,19 @@ final class SeckillTraffic {
         Locale.ROOT,
         "LOAD sku=%d clients=%d users=%d requests=%d stock=%d unique=%d replay=%d"
             + " soldOut=%d limited=%d seconds=%.3f rps=%.1f p50=%.1f p95=%.1f p99=%.1f%n",
-        sku, workers, buyers.size(), requests, stock, accepted.size(), duplicates,
-        empty, limited, seconds, requests / seconds, millis(times, 50), millis(times, 95),
+        sku,
+        workers,
+        buyers.size(),
+        requests,
+        stock,
+        accepted.size(),
+        duplicates,
+        empty,
+        limited,
+        seconds,
+        requests / seconds,
+        millis(times, 50),
+        millis(times, 95),
         millis(times, 99));
     assertEquals(accepted.size(), new HashSet<>(accepted.values()).size(), "不同用户共用了订单号");
     assertEquals(Math.min(stock, buyers.size()), accepted.size(), "受理用户数不符");

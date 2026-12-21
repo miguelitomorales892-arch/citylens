@@ -155,10 +155,7 @@ public class VoucherServiceImpl extends ServiceImpl<VoucherMapper, Voucher>
   // 单店页与领券中心共用同一套判断。数据库仍有库存时，Redis 可能已预占完毕或正在恢复。
   private void markOrderable(List<Voucher> vouchers) {
     List<Long> timedIds =
-        vouchers.stream()
-            .filter(v -> Objects.equals(v.getType(), 1))
-            .map(Voucher::getId)
-            .toList();
+        vouchers.stream().filter(v -> Objects.equals(v.getType(), 1)).map(Voucher::getId).toList();
     Set<Long> admissions = activeAdmissions(timedIds);
     LocalDateTime now = LocalDateTime.now();
     for (Voucher voucher : vouchers) {

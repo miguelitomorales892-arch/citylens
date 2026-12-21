@@ -96,7 +96,12 @@ class VoucherBatchIntegrationTest {
   }
 
   private JsonNode get(String path) {
-    return http.get().uri(path).exchange().expectStatus().isOk().returnResult(JsonNode.class)
+    return http.get()
+        .uri(path)
+        .exchange()
+        .expectStatus()
+        .isOk()
+        .returnResult(JsonNode.class)
         .getResponseBody();
   }
 }

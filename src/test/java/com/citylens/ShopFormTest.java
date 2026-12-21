@@ -12,8 +12,8 @@ class ShopFormTest {
   private static final String COVER = "/assets/places/coffee.svg";
 
   private ShopForm form(Long id, String covers, Double y, String price) {
-    return new ShopForm(id, "  湖畔咖啡  ", 5L, covers, "", "湖心街 1 号", 120.0, y,
-        new BigDecimal(price), "08:00–18:00");
+    return new ShopForm(
+        id, "  湖畔咖啡  ", 5L, covers, "", "湖心街 1 号", 120.0, y, new BigDecimal(price), "08:00–18:00");
   }
 
   @Test
@@ -36,8 +36,14 @@ class ShopFormTest {
 
   @Test
   void invalidCoversCoordinatesAndFractionalPricesAreRejected() {
-    for (String path : new String[] {"", COVER + ",", "https://example.org/photo",
-        "/assets/places/../coffee.svg", (COVER + ",").repeat(9) + COVER}) {
+    for (String path :
+        new String[] {
+          "",
+          COVER + ",",
+          "https://example.org/photo",
+          "/assets/places/../coffee.svg",
+          (COVER + ",").repeat(9) + COVER
+        }) {
       assertNotNull(form(null, path, 31.0, "20").validate(true));
     }
     assertNotNull(form(null, COVER, 91.0, "20").validate(true));

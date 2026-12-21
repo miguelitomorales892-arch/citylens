@@ -121,7 +121,7 @@ public class CacheClient {
     return local.stats();
   }
 
-  /**  GEO 键代表整个分类。缺少完整数据时只删除该分类，让查询回退到数据库。 单独补写一家店会把残缺索引误当成全量索引，导致同类的其他店铺从结果中消失。 */
+  /** GEO 键代表整个分类。缺少完整数据时只删除该分类，让查询回退到数据库。 单独补写一家店会把残缺索引误当成全量索引，导致同类的其他店铺从结果中消失。 */
   public void invalidateShopGeo(long typeId) {
     redis.delete(RedisConstants.SHOP_GEO_KEY + typeId);
   }

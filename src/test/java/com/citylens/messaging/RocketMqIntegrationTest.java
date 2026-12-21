@@ -261,8 +261,10 @@ class RocketMqIntegrationTest {
         });
 
     String delivered =
-        "SELECT e.action" + business
-            + " JOIN tb_behavior_event e ON e.event_id=a.event_id" + scope
+        "SELECT e.action"
+            + business
+            + " JOIN tb_behavior_event e ON e.event_id=a.event_id"
+            + scope
             + " AND a.state='SENT' AND a.sent_at IS NOT NULL"
             + " AND e.object_id=b.aggregate_id AND e.user_id=? AND e.shop_id=1"
             + " AND e.source='ORDINARY' AND e.schema_version=2"
@@ -272,8 +274,7 @@ class RocketMqIntegrationTest {
           journal.relayAnalyticsOutboxBatch();
           return jdbc.queryForList(delivered, String.class, order, USER).size() == 2;
         });
-    assertEquals(
-        List.of("ORDER", "PAID"), jdbc.queryForList(delivered, String.class, order, USER));
+    assertEquals(List.of("ORDER", "PAID"), jdbc.queryForList(delivered, String.class, order, USER));
   }
 
   @Test

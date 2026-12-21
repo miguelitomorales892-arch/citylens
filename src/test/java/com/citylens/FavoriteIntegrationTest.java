@@ -104,8 +104,7 @@ class FavoriteIntegrationTest {
 
   @Test
   void requiresLoginAndRejectsInvalidTargetsAndUnboundedQueries() throws Exception {
-    for (String path :
-        List.of("list?type=shop", "status?type=blog&ids=4", "shop/4?saved=true")) {
+    for (String path : List.of("list?type=shop", "status?type=blog&ids=4", "shop/4?saved=true")) {
       assertFalse(call(null, path).getBool("success"));
     }
     Account reader = session();
@@ -194,7 +193,6 @@ class FavoriteIntegrationTest {
       jdbc.update("DELETE FROM tb_blog WHERE id=?", note.getId());
     }
     assertEquals(0, ok(reader, "list?type=blog").getInt("total"));
-    assertTrue(
-        ok(reader, "status?type=blog&ids=" + note.getId()).getJSONArray("data").isEmpty());
+    assertTrue(ok(reader, "status?type=blog&ids=" + note.getId()).getJSONArray("data").isEmpty());
   }
 }

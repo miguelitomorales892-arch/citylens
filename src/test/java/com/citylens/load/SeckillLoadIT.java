@@ -137,10 +137,10 @@ class SeckillLoadIT {
     jdbc.update(
         "INSERT INTO tb_seckill_voucher(voucher_id,stock,begin_time,end_time)"
             + " VALUES(?,?,TIMESTAMPADD(DAY,-1,NOW()),TIMESTAMPADD(DAY,1,NOW()))",
-        sku, round.stock());
+        sku,
+        round.stock());
     jdbc.update(
-        "INSERT INTO tb_seckill_activity(voucher_id,total_stock) VALUES(?,?)",
-        sku, round.stock());
+        "INSERT INTO tb_seckill_activity(voucher_id,total_stock) VALUES(?,?)", sku, round.stock());
     assertTrue(service.publishActivity(sku).getSuccess());
     // 上一轮的全局和个人限流窗口必须已结束。
     Thread.sleep(1100);
@@ -156,8 +156,12 @@ class SeckillLoadIT {
     ledger.verify(sku, round.stock(), accepted);
     System.out.printf(
         "VERIFIED sku=%d unique=%d remaining=%d mq=%d kafka=%d mqReplay=%d%n",
-        sku, accepted.size(), round.stock() - accepted.size(),
-        2 * accepted.size(), 2 * accepted.size(), replayed);
+        sku,
+        accepted.size(),
+        round.stock() - accepted.size(),
+        2 * accepted.size(),
+        2 * accepted.size(),
+        replayed);
   }
 
   private void awaitSettlement(long sku, int stock, int accepted) throws InterruptedException {
@@ -170,7 +174,8 @@ class SeckillLoadIT {
           jdbc.queryForMap(
               """
               SELECT s.stock,
-                (SELECT COUNT(*) FROM tb_voucher_order o WHERE o.voucher_id=s.voucher_id) AS orders,
+                (SELECT COUNT(*) FROM tb_voucher_order o
+                  WHERE o.voucher_id=s.voucher_id) AS orders,
                 (SELECT COUNT(*) FROM tb_behavior_event e
                   JOIN tb_behavior_outbox b ON b.event_id=e.event_id AND b.state='SENT'
                   JOIN tb_voucher_order o ON o.id=e.object_id AND o.voucher_id=s.voucher_id
@@ -188,12 +193,10 @@ class SeckillLoadIT {
         orderMillis = millis;
       }
       if (sample++ % 40 == 0) {
-        System.out.printf(
-            "DRAIN sku=%d ms=%d orders=%d events=%d%n", sku, millis, orders, events);
+        System.out.printf("DRAIN sku=%d ms=%d orders=%d events=%d%n", sku, millis, orders, events);
       }
       if (orders == accepted && events >= accepted * 2) {
-        System.out.printf(
-            "SETTLED sku=%d orderMs=%d kafkaMs=%d%n", sku, orderMillis, millis);
+        System.out.printf("SETTLED sku=%d orderMs=%d kafkaMs=%d%n", sku, orderMillis, millis);
         return;
       }
       Thread.sleep(250);
@@ -234,7 +237,8 @@ class SeckillLoadIT {
         jdbc.queryForList(
             "SELECT f.id FROM tb_business_outbox f JOIN tb_voucher_order o ON o.id=f.aggregate_id"
                 + " WHERE o.voucher_id=? AND f.kind='SECKILL_FULFILL' ORDER BY f.id LIMIT 16",
-            Long.class, sku);
+            Long.class,
+            sku);
     var duplicate =
         meters.counter("citylens.mq.consumptions", "group", "fulfillment", "result", "duplicate");
     double before = duplicate.count();

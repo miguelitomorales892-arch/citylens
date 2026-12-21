@@ -33,7 +33,8 @@ import tools.jackson.databind.ObjectMapper;
 /** 商户、订单、渠道流水、事件和授权都写入隔离测试库，由测试事务统一回滚。 */
 @SpringBootTest(
     properties = {
-      "citylens.reliability.scheduling-enabled=false", "citylens.analytics.enabled=true"
+      "citylens.reliability.scheduling-enabled=false",
+      "citylens.analytics.enabled=true"
     })
 @Transactional
 class MerchantIntegrationTest {

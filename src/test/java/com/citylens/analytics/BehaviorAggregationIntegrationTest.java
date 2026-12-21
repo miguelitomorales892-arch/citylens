@@ -20,7 +20,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 @SpringBootTest(
     properties = {
-      "citylens.reliability.scheduling-enabled=false", "citylens.analytics.enabled=false"
+      "citylens.reliability.scheduling-enabled=false",
+      "citylens.analytics.enabled=false"
     })
 class BehaviorAggregationIntegrationTest {
   @Autowired JdbcTemplate jdbc;

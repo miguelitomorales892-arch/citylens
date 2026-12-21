@@ -49,7 +49,7 @@ class CacheCdcIntegrationTest {
   void externalSqlWarmsCurrentValueAndMakesOldMemcacheNamespaceUnreachable() throws Exception {
     await(() -> metrics.get("citylens.cdc.connected").gauge().value() == 1);
     long id = 900201;
-    String old = "cdc-old";
+    String old = "cdc-old-" + System.nanoTime();
     String fresh = "cdc-new-" + System.nanoTime();
 
     jdbc.update(
@@ -59,17 +59,16 @@ class CacheCdcIntegrationTest {
             + "1,1,1,1,1,50) ON DUPLICATE KEY UPDATE name=VALUES(name)",
         id,
         old);
-    await(() -> old.equals(read(id).getName()));
+    // read 会在未命中时自行回源。先等 Canal 预热两层缓存，避免插入和更新的失效操作交错。
+    await(() -> warmed(id, old));
+    assertEquals(old, read(id).getName());
     String before = version(id);
     jdbc.update(
         "UPDATE tb_shop SET name=? WHERE id=?",
         fresh,
         id); // Direct SQL bypasses service and Outbox.
-    await(
-        () ->
-            !before.equals(version(id))
-                && fresh.equals(read(id).getName())
-                && shared.get("cache:shop:" + id, version(id)) != null);
+    await(() -> !before.equals(version(id)) && warmed(id, fresh));
+    assertEquals(fresh, read(id).getName());
     // Warming happens before the batch audit commits; wait for the independent durable
     // checkpoint.
     await(
