@@ -1,0 +1,142 @@
+<div align="center">
+
+![觅城 CityLens · 街区探店、社区分享与限量抢券](docs/readme/cover.svg)
+
+# 觅城 · CityLens
+
+**从一篇探店笔记找到街角小店，领一张券，约朋友一起去。**
+
+![Java 21、Spring Boot 4、MySQL、Redis、RocketMQ、Kafka、Vue](docs/readme/stack.svg)
+
+[**快速开始**](#快速开始)　·　[**界面演示**](#界面演示)　·　[**接口索引**](docs/api.md)　·　[**下载源码 ZIP**](https://github.com/miguelitomorales892-arch/citylens/archive/refs/heads/main.zip)
+
+[项目功能](#项目功能) · [抢券与履约](#抢券与履约) · [缓存与消息](#缓存与消息) · [构建与测试](#构建与测试)
+
+</div>
+
+## 界面演示
+
+首页可以按商圈、店名和分类找店，也可以从探店笔记进入店铺。下图来自本地运行的页面，示例商户、用户和笔记均为虚构。
+
+<picture>
+  <source media="(max-width: 650px)" srcset="docs/readme/mobile.png">
+  <img src="docs/readme/home.png" width="100%" alt="杭州探店首页。左侧是咖啡、火锅和面包店笔记，右侧展示推荐门店。">
+</picture>
+
+[查看手机首页](docs/readme/mobile.png) · [查看领券中心](docs/readme/voucher.png)
+
+## 项目功能
+
+| 场景 | 能做什么 | 实现入口 |
+| --- | --- | --- |
+| 找店 | 按距离、价格或评分排序，筛选商圈和有券门店，查看推荐与热榜 | [店铺查询](src/main/java/com/citylens/service/impl/ShopServiceImpl.java) |
+| 分享 | 发布图文笔记、关注作者、点赞和回复，接收站内消息 | [探店笔记](src/main/java/com/citylens/service/impl/BlogServiceImpl.java) · [消息订阅](src/main/java/com/citylens/service/impl/InboxStreamServiceImpl.java) |
+| 领券 | 领取普通券、参加限时抢券、跟踪进度，查看订单状态流水 | [订单](src/main/java/com/citylens/controller/VoucherOrderController.java) · [限时抢券](src/main/java/com/citylens/service/impl/SeckillServiceImpl.java) |
+| 到店 | 持券人出示短时凭证，店员按门店授权核销，商家查看经营数据 | [核销](src/main/java/com/citylens/controller/VoucherUseController.java) · [经营看板](src/main/java/com/citylens/controller/MerchantController.java) |
+| 运维 | 查看未完成任务和死信，核对库存，按订单复核异常预约 | [运营接口](src/main/java/com/citylens/reliability/OperationsController.java) |
+
+## 快速开始
+
+准备 Docker Compose v2 和 Node.js 18 或更高版本。在仓库根目录执行以下命令。首次启动会下载镜像和 Maven 依赖，部分中间件镜像使用 Linux AMD64。
+
+```bash
+git clone https://github.com/miguelitomorales892-arch/citylens.git
+cd citylens
+node dev/init-env.mjs
+docker compose --env-file .env -f dev/docker-compose.yml up -d
+docker compose --env-file .env -f dev/docker-compose.yml logs -f java
+```
+
+看到 `Started CityLensApplication` 后，用 Ctrl+C 退出日志查看。打开 [觅城首页](http://127.0.0.1:8080/)，或访问 [健康检查](http://127.0.0.1:8081/actuator/health)。首次启动由 MySQL 导入[建表脚本与示例数据](src/main/resources/db/citylens.sql)，应用再执行 [Flyway 迁移](src/main/resources/db/migration)。
+
+> [!NOTE]
+> [初始化脚本](dev/init-env.mjs)在本机生成四个独立的随机值，写入已忽略的 `.env`。已有文件会保留。请妥善保存它，已有 MySQL 数据卷的口令不会随文件自动更新。开发环境仅向本机映射网页和 API 端口。
+
+### 试一次从探店到领券
+
+1. 在首页搜「火锅」，打开「雾屿山椒火锅」。店内有双人抵用券和免费小食券。也可以在[领券中心](http://127.0.0.1:8080/vouchers.html)按店铺查看。
+2. 在[登录页](http://127.0.0.1:8080/login.html)使用符合手机号格式的测试号码，点「获取验证码」。默认环境不发送真实短信。将下方的 `TEST_PHONE` 替换为刚才的测试号码，在本机读取两分钟内有效的验证码。
+
+   ```bash
+   docker compose --env-file .env -f dev/docker-compose.yml exec -T redis redis-cli GET login:code:TEST_PHONE
+   ```
+
+3. 登录后领取小食券，到「我的订单」确认。打开[体验验证页](http://127.0.0.1:8080/experience.html)，可核对普通券重复提交后的订单号，或观察同一店铺的缓存读取路径和 Kafka 浏览事件回执。
+
+### 常用设置
+
+| `.env` 变量 | 默认值 | 用途 |
+| --- | --- | --- |
+| `CITYLENS_WEB_PORT` / `CITYLENS_API_PORT` | 8080 / 8081 | 网页和 API 端口 |
+| `CITYLENS_ADMIN_IDS` | 空 | 管理员 ID，多个用逗号隔开。通过登录后的 `GET /user/me` 获取本人 ID |
+| `CITYLENS_PAYMENT_MOCK_ENABLED` | false | 开启本地模拟付款 |
+| `CITYLENS_EXPERIENCE_ENABLED` | true | 开放缓存采样、浏览回执和本人订单观察功能 |
+
+修改后重新执行 `up -d`。邮箱验证码需自行配置 SMTP，支付宝沙箱需要单独的沙箱账号、密钥和回调地址。默认环境仅供本地演示，无真实收款或短信服务。
+
+```bash
+# 启用本地 Prometheus 与 Alertmanager
+docker compose --env-file .env -f dev/docker-compose.yml --profile monitoring up -d
+
+# 停止服务并保留数据卷
+docker compose --env-file .env -f dev/docker-compose.yml --profile monitoring down
+```
+
+## 抢券与履约
+
+普通券先核对同一用户已有的有效订单，再写入金额与使用规则快照。限时券有独立的受理和履约步骤，客户端拿到订单号后，可订阅进度或主动查询。
+
+```mermaid
+sequenceDiagram
+    participant C as 用户
+    participant A as CityLens API
+    participant R as Redis
+    participant W as 订单服务
+    participant D as MySQL
+    participant Q as RocketMQ
+    C->>A: 提交限时领券请求
+    A->>R: Lua 检查时间、资格和库存
+    R->>R: 预占库存并写入 Stream
+    A-->>C: 受理成功，返回订单号
+    W->>R: 读取 Stream 任务
+    W->>D: 保存预约与 Outbox 任务
+    W->>Q: 投递履约消息
+    Q-->>W: 消费并核对预约
+    W->>D: 条件扣库存、创建订单、更新预约
+    C->>A: 按订单号查询或订阅进度
+    A-->>C: 返回本人预约状态
+```
+
+上图展示完整 Compose 环境中的成功路径。[Lua 脚本](src/main/resources/seckill.lua)在一次执行内完成资格校验、库存预占和入队。客户端可用 `GET /voucher-order/requests/{id}` 查询处理结果，或在同一路径后加 `/events` 订阅 SSE。预约状态 `SUCCESS` 表示订单已落库，支付结果需另查订单。
+
+## 缓存与消息
+
+| 问题 | 处理方式 | 代码 |
+| --- | --- | --- |
+| 同一请求多次查店 | 依次查询请求内缓存、Caffeine、Memcached、Redis 和 MySQL，用版本校验阻止过期数据回填 | [CacheClient](src/main/java/com/citylens/utils/CacheClient.java) |
+| 数据库直接更新后缓存过期 | Canal 消费行变更，触发相关缓存失效 | [CanalCacheConsumer](src/main/java/com/citylens/cache/CanalCacheConsumer.java) |
+| 事务提交后消息投递失败 | 在业务事务中记录 Outbox，后台重投，消费端按事件去重 | [OutboxRelayServiceImpl](src/main/java/com/citylens/service/impl/OutboxRelayServiceImpl.java) |
+| 浏览事件重放 | Kafka 消费端先按事件编号去重、聚合入库，再确认消费进度 | [KafkaBehaviorTransport](src/main/java/com/citylens/analytics/KafkaBehaviorTransport.java) |
+
+[99 个业务接口与 2 个运行状态入口](docs/api.md)按功能分组，可直接跳转到源码。访问网页代理时路径加 `/api`，直连 Java 服务时使用原路径。登录请求返回的令牌放在 `authorization` 请求头中。
+
+## 构建与测试
+
+使用 JDK 21、Maven 3.9 和 Node.js 18+。前端依赖在本地提供，无需先执行 `npm install`。
+
+```bash
+mvn clean package
+npm --prefix frontend run check
+npm --prefix frontend test
+```
+
+默认 Maven 构建执行 Checkstyle 和独立测试。集成测试会清理专用库中的测试数据，使用单独的 [Compose 测试环境](dev/docker-compose.test.yml) 运行。
+
+```bash
+docker compose --env-file .env -f dev/docker-compose.test.yml run --rm test
+docker compose --env-file .env -f dev/docker-compose.test.yml down
+```
+
+可从[端到端交易测试](src/test/java/com/citylens/JourneyIntegrationTest.java)、[库存与重复提交测试](src/test/java/com/citylens/reliability/ReliabilityIntegrationTest.java)和[消息消费测试](src/test/java/com/citylens/messaging/MessagingIntegrationTest.java)查看具体断言。
+
+前端第三方组件的许可见 [Vue](frontend/vendor/vue.LICENSE.txt) 和 [Element UI 图标](frontend/vendor/element-ui.LICENSE.txt)。

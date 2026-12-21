@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.citylens.mapper.BlogCommentsMapper">
+    <!-- 只锁定目标行。删除、点赞和继续回复都要依据加锁后的状态决定能否执行。 -->
+    <select id="lock" resultType="map">
+        SELECT blog_id,user_id,id,parent_id,status+0 AS status
+        FROM tb_blog_comments WHERE id=#{id} FOR UPDATE
+    </select>
+    <update id="increment">
+        <!-- 原表使用可空的无符号整型，先转有符号数相加，避免历史零值减一时下溢。 -->
+        UPDATE tb_blog SET comments=GREATEST(0,CAST(COALESCE(comments,0) AS SIGNED)+#{delta})
+        WHERE id=#{blogId}
+    </update>
+    <update id="hide">
+        <!-- 删除时再次限制作者和状态。保留编号及回复关系，使后续回复仍能定位原楼层。 -->
+        UPDATE tb_blog_comments SET status=3,content=''
+        WHERE id=#{id} AND user_id=#{user} AND status=0
+    </update>
+
+    <!-- 依靠联合主键去重。相同请求重试时插入或删除影响零行，调用方不会再次改变点赞数。 -->
+    <insert id="addLike">
+        INSERT IGNORE INTO tb_comment_like(comment_id,user_id) VALUES(#{id},#{user})
+    </insert>
+    <delete id="removeLike">
+        DELETE FROM tb_comment_like WHERE comment_id=#{id} AND user_id=#{user}
+    </delete>
+    <update id="setCount">
+        UPDATE tb_blog_comments SET liked=GREATEST(0,CAST(liked AS SIGNED)+#{delta})
+        WHERE id=#{id} AND status=0
+    </update>
+
+    <!-- 同一秒发布的多条评论按唯一主键排序。保留非正常评论的位置，但不把其正文送出数据库。
+         根评论展示整组可见回复数，楼内评论只统计直接回复数，删除中间楼层不会丢掉后续回复。 -->
+    <select id="page" resultType="map">
+        SELECT c.id,c.user_id,c.parent_id,c.answer_id,c.reply_user_id,
+               IF(c.status=0,c.content,'') AS content,c.liked,c.status+0 AS status,
+               IF(c.user_id=#{user},1,0) AS mine,IF(l.user_id IS NULL,0,1) AS is_liked,
+               CASE WHEN c.parent_id=0 THEN
+                    (SELECT COUNT(*) FROM tb_blog_comments r
+                     WHERE r.blog_id=c.blog_id AND r.parent_id=c.id AND r.status=0)
+               ELSE
+                    (SELECT COUNT(*) FROM tb_blog_comments r
+                     WHERE r.blog_id=c.blog_id AND r.answer_id=c.id AND r.status=0)
+               END AS reply_count,
+               COALESCE(u.nick_name,'') AS nick_name,c.create_time
+        FROM tb_blog_comments c
+        LEFT JOIN tb_user u ON u.id=c.user_id
+        LEFT JOIN tb_comment_like l ON l.comment_id=c.id AND l.user_id=#{user}
+        WHERE c.blog_id=#{blogId} AND c.parent_id=#{rootId} AND c.id &lt; #{before}
+        ORDER BY c.id DESC LIMIT #{limit}
+    </select>
+    <!-- 每个可见楼层的回复只参与一次，不能按层数重复累计。先选前十个编号，再关联昵称和个人点赞。 -->
+    <select id="hot" resultType="map">
+        WITH replies AS (
+            SELECT parent_id,COUNT(*) AS amount FROM tb_blog_comments
+            WHERE blog_id=#{blogId} AND parent_id>0 AND status=0 GROUP BY parent_id
+        ), scores AS (
+            SELECT c.id,COALESCE(r.amount,0) AS reply_count,
+                   3*c.liked+COALESCE(r.amount,0) AS heat
+            FROM tb_blog_comments c LEFT JOIN replies r ON r.parent_id=c.id
+            WHERE c.blog_id=#{blogId} AND c.parent_id=0 AND c.status=0
+        ), winners AS (
+            SELECT id,heat,reply_count FROM scores
+            <if test="before != 0">
+                WHERE heat &lt; #{heat} OR (heat=#{heat} AND id &lt; #{before})
+            </if>
+            ORDER BY heat DESC,id DESC LIMIT 10
+        )
+        SELECT c.id,c.user_id,c.parent_id,c.answer_id,c.reply_user_id,c.content,c.liked,
+               c.status+0 AS status,IF(c.user_id=#{user},1,0) AS mine,
+               IF(l.user_id IS NULL,0,1) AS is_liked,w.reply_count,w.heat,
+               COALESCE(u.nick_name,'') AS nick_name,c.create_time
+        FROM winners w JOIN tb_blog_comments c ON w.id=c.id
+        LEFT JOIN tb_user u ON u.id=c.user_id
+        LEFT JOIN tb_comment_like l ON l.comment_id=c.id AND l.user_id=#{user}
+        ORDER BY w.heat DESC,c.id DESC
+    </select>
+</mapper>

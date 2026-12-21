@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.citylens.mapper.VoucherRedemptionMapper">
+    <!-- 读取订单创建时的店铺快照。即使后来券归属发生变化，已售券也不能改由其他店铺核销。 -->
+    <select id="lockOrder" resultType="com.citylens.entity.VoucherOrder">
+        SELECT user_id AS userId, shop_id_snapshot AS shopIdSnapshot, status+0 AS status
+        FROM tb_voucher_order WHERE id=#{id} FOR UPDATE
+    </select>
+
+    <!-- 先锁订单再区分首次签发与重新签发，避免用通用的唯一键冲突更新误改另一笔订单。 -->
+    <select id="issued" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM tb_voucher_redemption WHERE order_id=#{id})
+    </select>
+    <!-- 签发和核销都使用数据库时钟，120 秒只约束本次出示的凭证。 -->
+    <sql id="deadline">TIMESTAMPADD(SECOND,120,NOW(3))</sql>
+    <insert id="issue">
+        INSERT INTO tb_voucher_redemption(order_id,shop_id,token_hash,issued_at,expires_at)
+        VALUES(#{id},#{shop},#{hash},NOW(3),<include refid="deadline"/>)
+    </insert>
+    <update id="renew">
+        UPDATE tb_voucher_redemption
+        SET token_hash=#{hash}, issued_at=NOW(3), expires_at=<include refid="deadline"/>
+        WHERE order_id=#{id} AND shop_id=#{shop} AND redeemed_at IS NULL AND token_hash!=#{hash}
+    </update>
+
+    <!-- 不在这一步锁凭证，避免与先锁订单的重新签发形成反向加锁。 -->
+    <select id="locate" resultType="long">
+        SELECT order_id FROM tb_voucher_redemption WHERE token_hash=#{hash}
+    </select>
+    <!-- 店员可以并行处理不同订单。撤权需要等当前核销事务完成，避免校验与使用之间权限变化。 -->
+    <select id="lockOperator" resultType="long">
+        SELECT user_id FROM tb_shop_operator WHERE shop_id=#{shop} AND user_id=#{operator} FOR SHARE
+    </select>
+    <!-- UPDATE 读取最新行。锁等待期间可能已经换码或过期，必须以本条语句执行时的值为准。 -->
+    <update id="consume">
+        UPDATE tb_voucher_redemption SET operator_id=#{operator}, redeemed_at=NOW(3)
+        WHERE order_id=#{id} AND shop_id=#{shop} AND token_hash=#{hash}
+          AND redeemed_at IS NULL AND expires_at &gt; NOW(3)
+    </update>
+</mapper>

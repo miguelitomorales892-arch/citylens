@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.citylens.mapper.InboxMapper">
+    <!-- 首次为收件人建锁行，以后通过主键冲突更新获取排他锁。不能把影响行数当作是否拿到锁。
+         同一收件人的并发发送会在这里等待，其他收件人可以继续接收消息。 -->
+    <insert id="serialize">
+        INSERT INTO tb_inbox_lock(recipient_id) VALUES(#{recipient})
+        ON DUPLICATE KEY UPDATE recipient_id=#{recipient}
+    </insert>
+    <insert id="send">
+        INSERT IGNORE INTO tb_inbox(kind,event_key,recipient_id,actor_id,target_id,source_id)
+        VALUES(#{kind},#{event},#{recipient},#{actor},#{target},#{source})
+    </insert>
+
+    <select id="latest" resultType="long">
+        SELECT COALESCE(MAX(id),0) FROM tb_inbox WHERE recipient_id=#{recipient}
+    </select>
+
+    <!-- 未读数直接统计未读记录。重复标记已读不需要维护计数器，也不会多扣一次。 -->
+    <select id="unread" resultType="long">
+        SELECT COUNT(*) FROM tb_inbox WHERE recipient_id=#{recipient} AND read_at IS NULL
+    </select>
+    <update id="read">
+        UPDATE tb_inbox SET read_at=NOW(3)
+        WHERE recipient_id=#{recipient} AND id=#{id} AND read_at IS NULL
+    </update>
+    <select id="owned" resultType="int">
+        SELECT COUNT(*) FROM tb_inbox WHERE recipient_id=#{recipient} AND id=#{id}
+    </select>
+
+    <!-- 目标是否可打开与消息是否已读是两件事。用 EXISTS 检查当前业务记录，保留失效通知。
+         评论额外校验笔记归属和可见性。订单与预约属于私人信息，必须检查归属，不能只看编号。 -->
+    <select id="page" resultType="map">
+        SELECT m.id,m.kind,m.actor_id,m.target_id,m.source_id,
+               IF(m.read_at IS NULL,1,0) AS unread,
+               CASE
+                 WHEN m.kind='LIKE' THEN EXISTS(
+                     SELECT 1 FROM tb_blog b WHERE b.id=m.target_id)
+                 WHEN m.kind='FOLLOW' THEN EXISTS(
+                     SELECT 1 FROM tb_user u WHERE u.id=m.target_id)
+                 WHEN m.kind IN ('COMMENT','REPLY') THEN EXISTS(
+                     SELECT 1 FROM tb_blog_comments c JOIN tb_blog b ON b.id=c.blog_id
+                     WHERE c.id=m.source_id AND c.blog_id=m.target_id AND c.status=0)
+                 WHEN m.kind IN ('SECKILL','REFUND') THEN EXISTS(
+                     SELECT 1 FROM tb_voucher_order o
+                     WHERE o.id=m.target_id AND o.user_id=m.recipient_id)
+                 WHEN m.kind='FAILED' THEN EXISTS(
+                     SELECT 1 FROM tb_seckill_reservation r
+                     WHERE r.order_id=m.target_id AND r.user_id=m.recipient_id)
+                 ELSE 0
+               END AS available,m.created_at
+        FROM tb_inbox m
+        WHERE m.recipient_id=#{recipient}
+        <if test="kind != null and kind != ''">
+            AND m.kind=#{kind}
+        </if>
+        <!-- 两个方向都排除游标本身。按升序补读时先返回最早缺失的 20 条，防止漏掉中间的消息。 -->
+        <choose>
+            <when test="before > 0">
+                AND m.id &lt; #{before} ORDER BY m.id DESC
+            </when>
+            <otherwise>
+                AND m.id &gt; #{after} ORDER BY m.id ASC
+            </otherwise>
+        </choose>
+        LIMIT 20
+    </select>
+</mapper>

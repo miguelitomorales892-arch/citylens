@@ -1,0 +1,11 @@
+-- 仅支持整单原路退款。订单主键将多次点击归并到同一个申请，渠道超时不能换单号重退。
+CREATE TABLE tb_order_refund (
+ order_id BIGINT UNSIGNED PRIMARY KEY,
+ refund_no VARCHAR(64) NOT NULL UNIQUE,
+ payment_no VARCHAR(64) NOT NULL,
+ amount_cents BIGINT NOT NULL,
+ state VARCHAR(16) NOT NULL COMMENT 'PROCESSING 处理中，UNKNOWN 结果未知，SUCCESS 成功，FAILED 明确拒绝',
+ attempts INT NOT NULL DEFAULT 1 COMMENT '重试次数也用作写回版本，慢响应不能覆盖新结果',
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

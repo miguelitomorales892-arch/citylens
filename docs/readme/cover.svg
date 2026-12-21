@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-labelledby="title desc">
+  <title id="title">觅城 · CityLens</title>
+  <desc id="desc">街区探店、社区分享与限量抢券。沿着地图上的爱心坐标，找到街角的面包咖啡店。</desc>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2=".16">
+      <stop stop-color="#fffaec"/>
+      <stop offset=".47" stop-color="#fff4d7"/>
+      <stop offset="1" stop-color="#ffe6b5"/>
+    </linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#ffce65"/>
+      <stop offset="1" stop-color="#ffa77c"/>
+    </linearGradient>
+    <clipPath id="card"><rect width="1200" height="320" rx="26"/></clipPath>
+  </defs>
+  <g clip-path="url(#card)" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M0 0h1200v320H0z" fill="url(#sky)"/>
+    <circle cx="912" cy="194" r="174" fill="url(#sun)"/>
+    <g fill="#fffcef">
+      <path d="M667 73q0-14 18-14a27 27 0 0 1 52-6q24-1 26 20zm321-25a14 14 0 0 1 14-11 20 20 0 0 1 38 2q14-2 17 9z"/>
+      <path d="M520 93q1-12 16-12 15-39 43-5 20-2 22 17z"/>
+    </g>
+    <path fill="#f7dba1" d="M537 269v-54h35v-33h28v-25h41v38h25v-59h32v-15h27v15h26v42h38v92zm492-130h36v-20h33V95h44v54h24v-27h16v-17h46v165h-199z"/>
+    <path fill="#ffefc9" d="M592 167h9v12h-9zm16 0h9v12h-9zm58-18h8v12h-8zm15 0h8v12h-8zm15 0h8v12h-8zm389-39h9v12h-9zm17 0h9v12h-9zm-17 20h9v12h-9zm17 0h9v12h-9zm63-7h9v12h-9zm15 0h9v12h-9z"/>
+    <path d="M612 263v-62h64v-25h32v-29h35v58h25v57zm428-87h23v-20h37v36h27v-23h36v92h-123z" fill="#efb081"/>
+    <path d="M568 266q-4-27 25-27c-1-18 16-28 32-21 3-12 15-21 29-16 6-25 28-35 52-27 16-15 35-11 49-1l50 102zm495-67q2-38 50-40 9-27 41-19 18-12 53-6v140h-140z" fill="#9fbe83"/>
+    <path d="M659 274c-14-30 13-48 28-42-3-28 20-42 43-35 15-14 27-16 52-8v86zm387-53c1-23 35-31 45-22 2-31 31-42 52-25 22-25 53-13 62 0v103h-159z" fill="#599b70"/>
+    <path d="M368 320q108-75 420-60l420-6v66z" fill="#f9d197"/>
+    <path d="M612 320q108-35 325-28l272-12v40z" fill="#f0b27c"/>
+    <path d="M1060 273h143m-665 15h61m55 19h27m164 3h178m74-12h53m-76 0h9" fill="none" stroke="#fff4cf" stroke-width="4"/>
+    <path d="M639 192c-28 9-75 24-78 45s84 15 94 41c6 15-13 28-55 44" fill="none" stroke="#c36c4d" stroke-width="4" stroke-dasharray="7 11"/>
+    <ellipse cx="907" cy="279" rx="219" ry="13" fill="#bd7048" opacity=".37"/>
+    <g stroke="#163e43" stroke-width="4">
+      <path fill="#337d79" d="M1024 83h32v193h-32z"/>
+      <path fill="#74c6af" d="M762 82h273v194H762z"/>
+      <path fill="#408d7f" d="M762 151h274v22H762z" stroke="none"/>
+      <rect x="755" y="75" width="307" height="16" rx="6" fill="#34877e"/>
+      <path d="M779 102h33m171 0h37" stroke="#408d7f"/>
+      <rect x="751" y="271" width="310" height="10" rx="4" fill="#fff2c9"/>
+      <path d="M774 174h147v74H774z" fill="#fff3ce"/>
+      <path d="M782 181h131v60H782z" fill="#305c60" stroke-width="3"/>
+      <path d="m894 183-56 56h14l55-56zm14 7-49 49h5l44-44zm-89-7-35 35v10l45-45z" fill="#608486" stroke="none"/>
+      <path d="M808 183v11m74-11v11" stroke-width="3"/>
+      <path d="M798 203a10 10 0 0 1 20 0zm74 0a10 10 0 0 1 20 0z" fill="#ffd76b" stroke-width="3"/>
+      <path d="M802 206h12m62 0h12" stroke="#fff2c9" stroke-width="3"/>
+      <g stroke-width="2.8">
+        <path d="M790 239v-4q0-14 23-14 24 0 24 14v4z" fill="#f2ac4e"/>
+        <path d="m803 223 5 6m4-7 5 6m4-5 5 6" stroke="#a25a36"/>
+        <path d="M858 239q-5-17 5-23 8-4 11 4 7-14 15-9 5 3 1 11 22-10 15 9l-8 8z" fill="#ffcb71"/>
+        <path d="m874 220-3 7m19-5-6 7" stroke="#ba713d"/>
+      </g>
+      <path d="M847 182v58"/>
+      <rect x="769" y="244" width="157" height="9" rx="3" fill="#f6a86a"/>
+      <path d="M938 174h79v97h-79z" fill="#ffc46e"/>
+      <path d="M946 182h63v59h-63z" fill="#356463" stroke-width="3"/>
+      <path d="m962 239 45-45v11l-34 34z" fill="#618883" stroke="none"/>
+      <path d="M947 251h61v12h-61z" fill="#f4a665" stroke-width="2.5"/>
+      <path d="m958 205 17-17 18 17" fill="none" stroke="#fff2c9" stroke-width="2.6"/>
+      <g transform="rotate(-8 975 212)">
+        <rect x="952" y="203" width="46" height="20" rx="4" fill="#fff6db" stroke-width="2.8"/>
+        <text x="975" y="217" fill="#163e43" stroke="none" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="12">OPEN</text>
+      </g>
+      <circle cx="1000" cy="232" r="4.8" fill="#ffda72" stroke-width="2.6"/>
+      <path d="M766 108h265l19 36H747z" fill="#fff6da"/>
+      <path d="M766 108h29l-15 36h-33zm59 0h29l-5 36h-34zm59 0h29l2 36h-33zm59 0h29l11 36h-34zm59 0h29l19 36h-33z" fill="#fa6747" stroke="none"/>
+      <path d="M766 108h265l19 36H747z" fill="none"/>
+      <path d="M747 144h303v5a16.83 15 0 0 1-33.67 0 16.83 15 0 0 1-33.66 0 16.83 15 0 0 1-33.67 0 16.83 15 0 0 1-33.67 0 16.83 15 0 0 1-33.66 0 16.83 15 0 0 1-33.67 0 16.83 15 0 0 1-33.67 0 16.83 15 0 0 1-33.66 0 16.83 15 0 0 1-33.67 0z" fill="#fff0c8"/>
+      <path d="M747 144h33.67v5a16.84 15 0 0 1-33.67 0zm67.33 0H848v5a16.84 15 0 0 1-33.67 0zm67.34 0h33.66v5a16.84 15 0 0 1-33.66 0zm67.33 0h33.67v5a16.84 15 0 0 1-33.67 0zm67.33 0H1050v5a16.84 15 0 0 1-33.67 0z" fill="#ee5136"/>
+      <path d="M822 105V80q0-17 17-17h14c15-37 73-37 89 0h15q17 0 17 17v25z" fill="#fffae5"/>
+      <path d="M833 91h13m-13-9h18m100 9h12m-16-9h16" stroke="#efad58" stroke-width="3.4"/>
+      <path d="M917 69h4c15 0 13 16-6 14" fill="none"/>
+      <path d="M878 68h39v6a19.5 16 0 0 1-39 0z" fill="#ff7655"/>
+      <path d="M878 92h39m-25-32c-6-5 4-6 1-11m10 11c-6-5 4-6 1-11" fill="none"/>
+    </g>
+    <g stroke="#163e43" stroke-width="4">
+      <path d="M732 245c-31-8-52-38-42-46 10-8 26 8 31 17-15-53 28-58 20-5 18-39 41-19 15 10 25-12 28 11-5 24z" fill="#6cba78"/>
+      <path d="m704 214 26 33-1-40m6 37 19-32m-13 34 18-14" fill="none" stroke-width="3"/>
+      <path d="M711 241h47l-6 36q-.4 5-5 5h-25q-5 0-5-5z" fill="#f47a53"/>
+      <path d="M715 246h40l-2 12h-36z" fill="#bd5943" stroke="none"/>
+      <rect x="707" y="237" width="55" height="13" rx="4" fill="#ffb26d"/>
+      <path d="M1067 274q4-21 29-22c-23-38 6-53 23-12 0-43 32-49 29-4 21-40 58-17 20 11 22-2 27 14 15 27z" fill="#76b77b"/>
+      <path d="m1104 249 15 24m10-1 6-37m5 38 22-25" stroke-width="3"/>
+      <path d="M1073 284h23l-17-62h-24z" fill="#e88a4f"/>
+      <path d="M1020 287h51l10-64h-52z" fill="#ffc477"/>
+      <path d="M1030 277h34l6-45h-33z" fill="#285654" stroke-width="3"/>
+      <path d="M1041 262h15m-17 7h13" fill="none" stroke="#fff3ca" stroke-width="3"/>
+      <path d="M1042 248c-3-5 2-12 9-6 6-6 13-1 9 5l-10 9z" fill="#ff8e69" stroke="none"/>
+      <ellipse cx="644" cy="192" rx="24" ry="6" fill="#bc7148" opacity=".5" stroke="none"/>
+      <path d="M644 186c-5-7-43-45-43-72a43 43 0 0 1 86 0c0 27-38 65-43 72z" fill="#ff6844" stroke-width="5"/>
+      <path d="M612 109a32 32 0 0 1 17-23" fill="none" stroke="#ffa982"/>
+      <circle cx="644" cy="114" r="25" fill="#fff9e5"/>
+      <path d="M644 128c-12-10-18-13-15-22 3-7 11-6 15 0 5-6 13-7 16 0 3 9-4 13-16 22" fill="#f75139" stroke="none"/>
+      <g transform="translate(1112 77) rotate(15)">
+        <path d="M-49-24q0-7 7-7h84q7 0 7 7v14a10 10 0 0 0 0 20v14q0 7-7 7h-84q-7 0-7-7V10a10 10 0 0 0 0-20z" fill="#ffca4f"/>
+        <path d="M22-24v48" fill="none" stroke-width="3" stroke-dasharray="5 7"/>
+        <path d="m-21 14 22-28" fill="none" stroke-width="5"/>
+        <circle cx="-21" cy="-10" r="5.5" fill="#fffce6"/>
+        <circle cx="1" cy="10" r="5.5" fill="#fffce6"/>
+      </g>
+      <path d="m1060 42-12-12m27 3-4-16m91 100 12 10m-407-97-4-12m12 31 13-9" stroke-width="4"/>
+    </g>
+    <path d="M521 40q3 17 16 19-13 3-16 19-2-16-16-19 14-2 16-19M725 88q3 16 14 18-11 3-14 18-3-15-14-18 11-2 14-18M1044 12q2 9 9 11-7 2-9 11-2-9-9-11 7-2 9-11" fill="#f79640"/>
+    <g fill="#163e43">
+      <rect x="65" y="46" width="231" height="37" rx="18.5"/>
+      <circle cx="86" cy="64.5" r="8" fill="none" stroke="#ffcf69" stroke-width="3"/>
+      <path d="m92 70 5 5" stroke="#ffcf69" stroke-width="3"/>
+      <text x="110" y="70.5" font-size="16" letter-spacing="1.7" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="#fff7dc">LOCAL DISCOVERY</text>
+      <g fill="none" stroke="#163e43" stroke-width="9.3" transform="translate(62 102) scale(1.02)">
+        <path d="M12 11Q54 10 79 4M14 23l5 9m21-12 5 11m31-14L66 31M17 70V44h60v26M46 57c-1 17-14 29-39 34m46-19v11q0 7 7 7h18q8 0 8-11"/>
+        <path d="M104 34h23m-11-24v59m-13 7 24-10m-2 25q13-16 13-42V26h52m-51 19h16l-1 22q-1 7-8 6m19-68q-1 68 21 84 4 2 5-12m-9-35q-6 27-31 47m29-81 5 6"/>
+      </g>
+      <g transform="translate(283 126) scale(.81 .92)">
+        <path d="M54 10 45 21C35 10 15 13 15 34c0 19 19 23 31 11l9 11C35 76 0 65 0 34 0 3 32-10 54 10zM60 18h14v46H60z"/>
+        <circle cx="67" cy="6" r="8" fill="#f76341"/>
+        <path d="M85 6h14v12h12v12H99v16q0 9 11 5l3 11c-14 6-28 2-28-13V30h-7V18h7zM113 18h16l10 29 9-29h15l-19 49c-4 10-12 16-26 12l3-11q9 3 11-5z"/>
+        <path d="M168 2h15v49h27v13h-42z"/>
+        <path fill-rule="evenodd" d="M255 45h-31c2 9 13 12 23 4l7 9c-14 14-44 8-44-17 0-32 49-34 45 4zm-31-9h18c-1-11-17-12-18 0z"/>
+        <path d="M261 18h14v5c9-12 30-8 30 10v31h-14V38c0-13-16-12-16 0v26h-14zM310 58l6-10q10 7 17 5c6-2 1-5-8-7-22-5-18-30 4-30q11 0 19 6l-6 10q-7-5-14-4c-5 1-4 5 6 7 24 5 19 30-3 30q-13 0-21-7z"/>
+      </g>
+    </g>
+    <g font-family="'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="29" letter-spacing="1.8" font-weight="600" fill="#365d59">
+      <text x="65" y="255">街区探店</text>
+      <text x="232" y="255">社区分享</text>
+      <text x="399" y="255">限量抢券</text>
+      <circle cx="210" cy="244" r="4.5" fill="#ee7046"/>
+      <circle cx="377" cy="244" r="4.5" fill="#ee7046"/>
+    </g>
+  </g>
+</svg>

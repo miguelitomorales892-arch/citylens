@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.citylens.mapper.RecommendationMapper">
+    <select id="candidates" resultType="map">
+        <bind name="located" value="x != null and y != null"/>
+        <bind name="interested" value="types != null and !types.isEmpty()"/>
+        WITH shop_heat AS (
+            <!-- 按实际发生时间汇总近七天的浏览、下单和支付。重复投递已由原事件主键去重。 -->
+            SELECT shop_id,SUM(CASE action
+                WHEN 'VISIT' THEN 1 WHEN 'ORDER' THEN 3 WHEN 'PAID' THEN 5 ELSE 0 END) AS heat
+            FROM tb_behavior_event
+            WHERE occurred_at_ms &gt;= #{start} AND occurred_at_ms &lt; #{end}
+              AND action IN ('VISIT','ORDER','PAID')
+            GROUP BY shop_id
+        ), eligible AS (
+            <!-- 三种候选共用上架及有效性条件。提前过滤，避免无效店铺先占据有限的候选名额。
+                 左连接保留尚无事件的新店，让它仍有机会通过附近或兴趣分类被选中。 -->
+            SELECT s.id,s.type_id,s.sold,COALESCE(h.heat,0) AS heat,
+            <choose>
+                <when test="located">
+                    <!-- 与附近搜索使用同一球面距离公式。x 是经度，y 是纬度，结果为米。
+                         将浮点运算结果限制在 [0,1]，避免接近对跖点时舍入误差令反正弦无效。 -->
+                    6371000.0 * 2 * ASIN(SQRT(GREATEST(0.0,LEAST(1.0,
+                        POW(SIN(RADIANS(s.y - #{y}) / 2),2)
+                        + COS(RADIANS(#{y})) * COS(RADIANS(s.y))
+                        * POW(SIN(RADIANS(s.x - #{x}) / 2),2)
+                    )))) AS distance_m
+                </when>
+                <otherwise>NULL AS distance_m</otherwise>
+            </choose>
+            FROM tb_shop s
+            JOIN tb_shop_type t ON t.id=s.type_id
+            LEFT JOIN shop_heat h ON h.shop_id=s.id
+            WHERE s.recommendable=1 AND s.name REGEXP '[^[:space:]]' AND s.type_id &gt; 0
+              AND s.x BETWEEN -180 AND 180 AND s.y BETWEEN -90 AND 90
+        ), popular AS (
+            SELECT id FROM eligible ORDER BY heat DESC,sold DESC,id ASC LIMIT 50
+        )
+        <if test="located">
+            , nearest AS (
+                SELECT id FROM eligible ORDER BY distance_m ASC,id ASC LIMIT 50
+            )
+        </if>
+        <if test="interested">
+            , by_type AS (
+                <!-- 分类内独立排序，避免最热门的一个品类挤占其他偏好的名额。 -->
+                SELECT id,ROW_NUMBER() OVER (
+                    PARTITION BY type_id ORDER BY heat DESC,sold DESC,id ASC
+                ) AS type_rank
+                FROM eligible WHERE type_id IN
+                <foreach collection="types" item="type" open="(" separator="," close=")">
+                    #{type}
+                </foreach>
+            )
+        </if>
+        , selected_ids AS (
+            <!-- 只对主键做并集。同一家店同时出现在多种候选中，最终也只返回一行。 -->
+            SELECT id FROM popular
+            <if test="located">UNION SELECT id FROM nearest</if>
+            <if test="interested">UNION SELECT id FROM by_type WHERE type_rank &lt;= 20</if>
+        )
+        SELECT s.id,s.name,s.type_id,s.images,s.area,s.address,s.score,s.sold,e.distance_m,e.heat
+        FROM selected_ids c JOIN eligible e ON e.id=c.id JOIN tb_shop s ON s.id=c.id
+        ORDER BY e.heat DESC,e.sold DESC,e.id ASC
+    </select>
+</mapper>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.citylens.mapper.OrderRefundMapper">
+    <select id="lock" resultType="map">
+        SELECT * FROM tb_order_refund WHERE order_id=#{id} FOR UPDATE
+    </select>
+    <insert id="create">
+        INSERT INTO tb_order_refund(order_id,refund_no,payment_no,amount_cents,state)
+        VALUES(#{id},#{refund},#{payment},#{cents},'PROCESSING')
+    </insert>
+    <!-- 明确超时可以立即查原单；若调用方在写回前宕机，保留一分钟再允许接管。 -->
+    <update id="retry">
+        UPDATE tb_order_refund SET attempts=attempts+1,state='PROCESSING'
+        WHERE order_id=#{id} AND (state='UNKNOWN' OR
+          (state='PROCESSING' AND updated_at &lt;= NOW(3)-INTERVAL 1 MINUTE))
+    </update>
+    <update id="finish">
+        UPDATE tb_order_refund SET state=#{state}
+        WHERE order_id=#{id} AND state='PROCESSING' AND attempts=#{attempt}
+    </update>
+</mapper>

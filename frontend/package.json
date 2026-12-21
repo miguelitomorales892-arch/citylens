@@ -1,0 +1,9 @@
+{
+  "name": "citylens-desktop",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node --check scripts/api.js && node --check scripts/components.js && node --check scripts/app.js && node --check scripts/discovery.js && node --check scripts/experience.js && node --check scripts/experience-helpers.js && node --check scripts/verification-form.js && node --check scripts/reservation.js && node --check scripts/order-history.js && node --check scripts/sandbox-payment.js && node --check scripts/voucher-actions.js && node --check scripts/blog-comments.js && node --check scripts/inbox.js && node --check scripts/server-events.js && node --check scripts/inbox-stream.js && node --check scripts/shop-recommendations.js && node --check scripts/merchant-dashboard.js",
+    "test": "node --test tests/*.test.js"
+  }
+}

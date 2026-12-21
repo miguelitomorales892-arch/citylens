@@ -1,0 +1,44 @@
+# Credentials and local overrides
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+*.jks
+*.keystore
+**/application-local.*
+**/application-private.*
+**/application-prod.*
+**/secrets/
+**/credentials/
+**/settings.xml
+# Build products and runtime state
+target/
+dist/
+build/
+out/
+node_modules/
+uploads/
+logs/
+*.log
+*.rdb
+*.aof
+*.sql.gz
+*.dump
+*.bak
+*.zip
+*.jar
+*.class
+*.pid
+# Editor files
+.idea/
+.vscode/
+*.iml
+.project
+.classpath
+.settings/
+.DS_Store
+Thumbs.db
+docs/cache-benchmark.json

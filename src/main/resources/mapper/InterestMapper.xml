@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.citylens.mapper.InterestMapper">
+    <!-- 首次采集和补录共用同一条归属规则。大于零的条件也会排除 NULL，
+         不能把匿名访客、无店铺归属的关注或缺失分类的行为记给某个用户或品类。 -->
+    <sql id="rawEvents">
+        SELECT e.event_id,e.user_id,e.shop_id,s.type_id,e.action,e.object_id,e.occurred_at_ms
+        FROM tb_behavior_event e JOIN tb_shop s ON s.id=e.shop_id
+        WHERE e.user_id &gt; 0 AND s.type_id &gt; 0
+    </sql>
+    <sql id="captureEvents">
+        INSERT IGNORE INTO tb_interest_signal(
+            event_id,user_id,shop_id,type_id,action,object_id,occurred_at_ms
+        )
+        <include refid="rawEvents"/>
+    </sql>
+    <insert id="capture">
+        <include refid="captureEvents"/> AND e.event_id=#{eventId}
+    </insert>
+    <insert id="rebuild">
+        <!-- 只补缺口。重复执行时，已有记录保留采集时的分类和事件时间。 -->
+        <include refid="captureEvents"/> AND e.user_id=#{user}
+    </insert>
+
+    <select id="signals" resultType="map">
+        WITH source_events AS (
+            <choose>
+                <when test="raw">
+                    <!-- 以原始事件为起点。已有采集快照时保留当时的分类，避免门店改类后历史分数漂移。
+                         尚未采集的旧事件才按当前门店分类补齐，无法确定分类则不计分。 -->
+                    SELECT e.event_id,e.user_id,e.shop_id,COALESCE(i.type_id,s.type_id) AS type_id,
+                           e.action,e.object_id,e.occurred_at_ms
+                    FROM tb_behavior_event e
+                    LEFT JOIN tb_interest_signal i
+                      ON i.event_id=e.event_id AND i.user_id=e.user_id AND i.shop_id=e.shop_id
+                    LEFT JOIN tb_shop s ON s.id=e.shop_id
+                    WHERE e.user_id &gt; 0 AND COALESCE(i.type_id,s.type_id) &gt; 0
+                </when>
+                <otherwise>
+                    <!-- 增量表保留采集快照，但不单独证明原始事件仍存在。原事件撤除后孤立快照不计分。 -->
+                    SELECT e.event_id,e.user_id,e.shop_id,e.type_id,e.action,e.object_id,e.occurred_at_ms
+                    FROM tb_interest_signal e
+                    JOIN tb_behavior_event b
+                      ON b.event_id=e.event_id AND b.user_id=e.user_id AND b.shop_id=e.shop_id
+                    WHERE e.user_id &gt; 0 AND e.type_id &gt; 0
+                </otherwise>
+            </choose>
+            AND e.user_id=#{user} AND e.occurred_at_ms &lt; #{end}
+            <!-- 计分行为限于本期。退款要查询截止前的全部历史，不能只查本期收到的退款。 -->
+            AND (e.occurred_at_ms &gt;= #{start} OR e.action='REFUND')
+        ), ranked_signals AS (
+            SELECT e.event_id,e.type_id,e.shop_id,e.action,e.occurred_at_ms,e.object_id,
+                   ROW_NUMBER() OVER (
+                       PARTITION BY e.action,e.object_id
+                       ORDER BY e.occurred_at_ms DESC,e.event_id DESC
+                   ) AS position_in_object
+            FROM source_events e
+            WHERE e.action!='REFUND'
+              <!-- 只抵消同一用户、店铺和订单的交易行为。笔记与订单可能恰好同号，浏览和互动不受影响。 -->
+              AND (e.action NOT IN ('CLAIM','ORDER','PAID','USE') OR NOT EXISTS (
+                  SELECT 1 FROM source_events r
+                  WHERE r.action='REFUND' AND r.user_id=e.user_id
+                    AND r.shop_id=e.shop_id AND r.object_id=e.object_id
+              ))
+              <!-- 点赞表记录的是当前有效关系。已经取消的赞不计分，不能根据旧事件恢复被撤销的赞。 -->
+              AND (e.action!='LIKE' OR EXISTS (
+                  SELECT 1 FROM tb_blog_like l WHERE l.user_id=e.user_id AND l.blog_id=e.object_id
+              ))
+        )
+        SELECT event_id,type_id,shop_id,action,occurred_at_ms,object_id
+        FROM ranked_signals
+        <!-- 同一用户对同一笔记取消后再次点赞只取最近一次。其他行为各自保留，避免误去重多次访问。 -->
+        WHERE action!='LIKE' OR position_in_object=1
+        ORDER BY occurred_at_ms,event_id
+    </select>
+</mapper>

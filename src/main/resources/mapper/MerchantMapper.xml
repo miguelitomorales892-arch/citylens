@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.citylens.mapper.MerchantMapper">
+    <!-- 看板按已有店员授权列出门店。只返回选择店铺需要的编号与名称，不暴露其他店员资料。 -->
+    <select id="shops" resultType="map">
+        SELECT s.id,s.name
+        FROM tb_shop_operator a JOIN tb_shop s ON s.id=a.shop_id
+        WHERE a.user_id=#{user}
+        ORDER BY s.id
+    </select>
+
+    <!-- 原模拟支付入口直接登记支付事件，没有渠道支付单。先确认订单、买家和店铺一致，
+         才能把缺少支付单的 PAID 计入模拟，避免把无法关联订单的旧事件误归到本店支付。
+         免费券领取后状态也为已支付，只在建单时统计一次免费领取，不产生付款金额。 -->
+    <select id="extra" resultType="map">
+        SELECT MAX(e.occurred_at_ms) AS latest_event_ms,
+               COUNT(CASE WHEN e.action='PAID' AND o.id IS NOT NULL
+                           AND (p.order_id IS NULL OR p.channel='MOCK') THEN 1 END) AS mock_payments,
+               COUNT(CASE WHEN e.action='PAID' AND p.channel='ALIPAY' THEN 1 END) AS sandbox_payments,
+               COUNT(CASE WHEN e.action='ORDER' AND o.pay_value_snapshot=0 THEN 1 END) AS free_claims
+        FROM tb_behavior_event e
+        LEFT JOIN tb_voucher_order o
+          ON e.action IN ('ORDER','PAID') AND o.id=e.object_id
+         AND o.shop_id_snapshot=e.shop_id AND o.user_id=e.user_id
+         AND (e.action='ORDER' OR o.pay_value_snapshot IS NULL OR o.pay_value_snapshot &gt; 0)
+        LEFT JOIN tb_channel_payment p ON p.order_id=o.id AND e.action='PAID'
+        WHERE e.shop_id=#{shop} AND e.occurred_at_ms &gt;= #{start} AND e.occurred_at_ms &lt; #{end}
+    </select>
+
+    <!-- SENT 只说明投递完成，消费端提交记录后才算进入看板。按事件编号和门店核对，
+         不能用 Outbox 创建时间代替实际发生时间，否则跨日延迟会被算到错误的日期。
+         payload 是文本，先检查 JSON 格式。无法确定发生时间的记录不归入任意日期。 -->
+    <select id="pending" resultType="long">
+        SELECT COUNT(*) FROM (
+            SELECT JSON_VALUE(IF(JSON_VALID(o.payload),o.payload,NULL),
+                              '$.occurredAt' RETURNING SIGNED) AS occurred_at_ms
+            FROM tb_behavior_outbox o
+            WHERE o.shop_id=#{shop} AND NOT EXISTS (
+                SELECT 1 FROM tb_behavior_event e
+                WHERE e.event_id=o.event_id AND e.shop_id=o.shop_id
+            )
+        ) missing
+        WHERE missing.occurred_at_ms &gt;= #{start} AND missing.occurred_at_ms &lt; #{end}
+    </select>
+</mapper>

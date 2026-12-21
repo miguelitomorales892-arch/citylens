@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.citylens.mapper.ActivityMapper">
+    <!-- 行为次数和订单转化使用同一次查询的数据库快照，避免新增事件只进入分子或分母。
+         按业务发生时间划分窗口，迟到消息落库后再次查询，仍会归入实际发生的时间段。 -->
+    <select id="metrics" resultType="map">
+        WITH period_events AS (
+            SELECT shop_id,user_id,visitor_id,action,occurred_at_ms,schema_version,object_id
+            FROM tb_behavior_event
+            WHERE occurred_at_ms &gt;= #{start} AND occurred_at_ms &lt; #{end}
+            <!-- 关注行为没有门店，保存为 shop_id=0，只参与全站统计。 -->
+            <if test="shop != 0">
+                AND shop_id=#{shop}
+            </if>
+        ), event_counts AS (
+            <!-- 每条访问都计入 PV。匿名和登录身份分别去重，不能把两者相加当成真实人数。
+                 活跃用户允许只发生互动、交易而没有访问事件。COUNT 在空窗口同样返回零。 -->
+            SELECT COUNT(CASE WHEN action='VISIT' THEN 1 END) AS pv,
+                   COUNT(DISTINCT CASE WHEN action='VISIT' AND user_id IS NULL THEN visitor_id END) AS anonymous_uv,
+                   COUNT(DISTINCT CASE WHEN action='VISIT' THEN user_id END) AS logged_uv,
+                   COUNT(DISTINCT user_id) AS active_users,
+                   COUNT(CASE WHEN action='LIKE' THEN 1 END) AS likes,
+                   COUNT(CASE WHEN action='COMMENT' THEN 1 END) AS comments,
+                   COUNT(CASE WHEN action='FOLLOW' THEN 1 END) AS follows,
+                   COUNT(CASE WHEN action='CLAIM' THEN 1 END) AS claims,
+                   COUNT(CASE WHEN action='ORDER' THEN 1 END) AS orders,
+                   COUNT(CASE WHEN action='PAID' THEN 1 END) AS payments,
+                   COUNT(CASE WHEN action='USE' THEN 1 END) AS uses,
+                   COUNT(CASE WHEN action='REFUND' THEN 1 END) AS refunds
+            FROM period_events
+        ), first_visits AS (
+            <!-- 跨店统计时也要保留门店维度。甲店的访问不能与乙店的下单拼成一次转化。 -->
+            SELECT shop_id,user_id,MIN(occurred_at_ms) AS visited_ms
+            FROM period_events
+            WHERE action='VISIT' AND user_id IS NOT NULL
+            GROUP BY shop_id,user_id
+        ), visit_conversion AS (
+            <!-- 访问到下单按人去重。历史订单即使缺少订单号，只要能确认用户、门店和时间也可匹配。 -->
+            SELECT COUNT(DISTINCT v.user_id) AS converted_users
+            FROM first_visits v
+            JOIN period_events o ON o.shop_id=v.shop_id AND o.user_id=v.user_id
+             AND o.action='ORDER' AND o.occurred_at_ms &gt;= v.visited_ms
+        ), created_orders AS (
+            <!-- 旧版事件可计入动作次数，但没有可靠的订单编号，不能猜测其对应的付款或核销。
+                 同一订单多次上报创建时，从最早的实际建单时间开始追踪。 -->
+            SELECT shop_id,user_id,object_id,MIN(occurred_at_ms) AS created_ms
+            FROM period_events
+            WHERE action='ORDER' AND schema_version=2 AND object_id IS NOT NULL
+            GROUP BY shop_id,user_id,object_id
+        ), claim_conversion AS (
+            <!-- 同一用户可能抢购多张券，必须用受理时的订单号精确关联。重复受理不能增加转化单数。 -->
+            SELECT COUNT(DISTINCT c.object_id) AS claim_orders
+            FROM created_orders c
+            JOIN period_events e
+              ON e.shop_id=c.shop_id AND e.user_id=c.user_id AND e.object_id=c.object_id
+             AND e.action='CLAIM' AND e.occurred_at_ms &lt;= c.created_ms
+        ), order_stages AS (
+            <!-- 先按门店、买家和订单匹配，再比较发生时间。上期订单在本期付款只增加本期付款次数。
+                 左连接保留尚未付款的订单，否则会把未转化订单从分母中删掉。 -->
+            SELECT c.object_id,c.shop_id,c.user_id,
+                   MIN(CASE WHEN e.action='PAID' THEN e.occurred_at_ms END) AS paid_ms,
+                   MAX(CASE WHEN e.action='USE' THEN e.occurred_at_ms END) AS used_ms,
+                   MAX(CASE WHEN e.action='REFUND' THEN e.occurred_at_ms END) AS refunded_ms
+            FROM created_orders c
+            LEFT JOIN period_events e
+              ON e.shop_id=c.shop_id AND e.user_id=c.user_id AND e.object_id=c.object_id
+             AND e.schema_version=2 AND e.action IN ('PAID','USE','REFUND')
+             AND e.occurred_at_ms &gt;= c.created_ms
+            GROUP BY c.shop_id,c.user_id,c.object_id
+        ), conversion_counts AS (
+            <!-- 每个环节按订单号去重。免费券虽可直接核销，却没有付款事件，只增加核销次数。
+                 日期范围内的退款单独列示，不冲销此前已经发生的付款。 -->
+            SELECT COUNT(DISTINCT object_id) AS tracked_orders,
+                   COUNT(DISTINCT CASE WHEN paid_ms IS NOT NULL THEN object_id END) AS paid_orders,
+                   COUNT(DISTINCT CASE WHEN used_ms &gt;= paid_ms THEN object_id END) AS used_orders,
+                   COUNT(DISTINCT CASE WHEN refunded_ms IS NOT NULL THEN object_id END) AS refunded_orders
+            FROM order_stages
+        )
+        SELECT e.*,v.converted_users,a.claim_orders,c.*
+        FROM event_counts e
+        CROSS JOIN visit_conversion v
+        CROSS JOIN claim_conversion a
+        CROSS JOIN conversion_counts c
+    </select>
+
+    <select id="voucherShop" resultType="long">
+        SELECT shop_id FROM tb_voucher WHERE id=#{voucher}
+    </select>
+</mapper>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.citylens.mapper.VisitorStatsMapper">
+    <!-- 早期匿名访问没有标识，只统计 PV。COUNT DISTINCT 会自动跳过 NULL。
+         同一设备跨天只去重一次，不能把每日去重人数相加后称为周 UV。 -->
+    <select id="summary" resultType="map">
+        SELECT COUNT(*) AS pv,COUNT(DISTINCT visitor_id) AS anonymous_uv,
+               COUNT(DISTINCT user_id) AS logged_uv
+        FROM tb_behavior_event
+        WHERE shop_id=#{shop} AND occurred_at_ms >= #{start} AND occurred_at_ms &lt; #{end}
+          AND action='VISIT'
+    </select>
+</mapper>

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.citylens.mapper.SocialRevisionMapper">
+    <!-- 版本在数据库内原子递增，不把应用层先查出的旧值写回。
+         首次有效操作也可能是取消历史关系，需从 1 开始保留取消记录。 -->
+    <insert id="advance">
+        INSERT INTO tb_social_revision(kind,user_id,target_id,revision,active)
+        VALUES(#{kind},#{user},#{target},1,#{active})
+        ON DUPLICATE KEY UPDATE revision=revision+1,active=#{active}
+    </insert>
+
+    <!-- 从一行常量出发，即使历史关系没有版本，或关系已取消，也能返回一行完整快照。
+         active 只记录最近一次有效操作。是否仍存在要查真实关系表，不能只看版本表。
+         点赞时间使用数据库保存的毫秒值，以免重放消息时改变原来的点赞顺序。 -->
+    <select id="snapshot" resultType="map">
+        SELECT COALESCE(v.revision,0) AS revision,
+               IF(l.user_id IS NOT NULL OR f.user_id IS NOT NULL,1,0) AS present,
+               CAST(COALESCE(UNIX_TIMESTAMP(l.created_at)*1000,0) AS SIGNED) AS score
+        FROM (SELECT 1 AS anchor) seed
+        LEFT JOIN tb_social_revision v
+          ON v.kind=#{kind} AND v.user_id=#{user} AND v.target_id=#{target}
+        LEFT JOIN tb_blog_like l
+          ON #{kind}='LIKE' AND l.user_id=#{user} AND l.blog_id=#{target}
+        LEFT JOIN tb_follow_edge f
+          ON #{kind}='FOLLOW' AND f.user_id=#{user} AND f.follow_user_id=#{target}
+    </select>
+</mapper>

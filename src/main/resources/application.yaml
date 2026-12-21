@@ -1,0 +1,99 @@
+server:
+  port: 8081
+  address: ${SERVER_ADDRESS:127.0.0.1}
+spring:
+  # 只有在运行环境显式配置 SMTP 主机时才启用发信。限制连接和读写时间，
+  # 防止邮件网关不可用时长时间占住登录请求线程。这里不存放邮箱授权码。
+  mail:
+    properties:
+      "[mail.smtp.connectiontimeout]": 5000
+      "[mail.smtp.timeout]": 5000
+      "[mail.smtp.writetimeout]": 5000
+  application:
+    name: citylens
+  datasource:
+    url: ${MYSQL_URL:jdbc:mysql://127.0.0.1:3306/citylens?serverTimezone=Asia/Shanghai}
+    username: ${MYSQL_USER:citylens}
+    password: ${MYSQL_PASSWORD}
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DATABASE:0}
+      lettuce:
+        pool:
+          max-active: 10
+          max-idle: 10
+          min-idle: 1
+          time-between-eviction-runs: 10s
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+  flyway:
+    baseline-on-migrate: true
+    baseline-version: 0
+  jackson:
+    # Jackson 3 同样忽略值为 null 的响应字段，保证成功请求仍省略 errorMsg 并保留 false 和 0。
+    default-property-inclusion: non_null
+mybatis-plus:
+  type-aliases-package: com.citylens.entity # 别名扫描包
+logging:
+  level:
+    com.citylens: info
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        citylens.seckill.consume: true
+        citylens.cdc.event.delay: true
+        citylens.mq.consume: true
+        citylens.mq.send: true
+        citylens.kafka.event.delay: true
+  endpoint:
+    health:
+      show-details: never
+citylens:
+  reliability:
+    scheduling-enabled: true
+    max-deliveries: 5
+    claim-idle-ms: 30000
+    order-timeout-minutes: 30
+  experience:
+    enabled: ${CITYLENS_EXPERIENCE_ENABLED:false}
+  analytics:
+    enabled: ${CITYLENS_ANALYTICS_ENABLED:false}
+    bootstrap-servers: ${CITYLENS_KAFKA_SERVERS:127.0.0.1:9092}
+    topic: CityLensShopBehavior
+    group: ${CITYLENS_KAFKA_GROUP:citylens-heat-v1}
+  mq:
+    enabled: ${CITYLENS_MQ_ENABLED:false}
+    seckill-enabled: ${CITYLENS_MQ_SECKILL_ENABLED:false}
+    nameserver: ${CITYLENS_MQ_NAMESERVER:127.0.0.1:9876}
+    group-prefix: ${CITYLENS_MQ_GROUP_PREFIX:citylens}
+    business-topic: CityLensBusiness
+    deadline-topic: CityLensOrderDeadline
+    consumer-enabled: true
+    lease-seconds: 60
+    relay-batch-size: 20
+    send-timeout-ms: 3000
+  monitor-token: ${CITYLENS_MONITOR_TOKEN:}
+  cache:
+    enabled: true
+  memcache:
+    enabled: ${CITYLENS_MEMCACHE_ENABLED:false}
+    host: ${CITYLENS_MEMCACHE_HOST:127.0.0.1}
+    port: ${CITYLENS_MEMCACHE_PORT:11211}
+    timeout-ms: 100
+  cdc:
+    enabled: ${CITYLENS_CDC_ENABLED:false}
+    host: ${CITYLENS_CDC_HOST:127.0.0.1}
+    port: ${CITYLENS_CDC_PORT:11111}
+    schema: ${CITYLENS_CDC_SCHEMA:citylens}
+    destination: ${CITYLENS_CDC_DESTINATION:example}

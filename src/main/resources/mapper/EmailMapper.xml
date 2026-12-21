@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.citylens.mapper.EmailMapper">
+    <!-- 是否绑定只返回布尔值，登录时使用验证过的邮箱反查现有账号。 -->
+    <select id="owner" resultType="long">SELECT user_id FROM tb_user_email WHERE email=#{email}</select>
+    <select id="bound" resultType="boolean">SELECT EXISTS(SELECT 1 FROM tb_user_email WHERE user_id=#{userId})</select>
+    <!-- 不用覆盖式写入，以免并发请求把已有账号转给另一个持码人。 -->
+    <insert id="bind">INSERT INTO tb_user_email(user_id,email) VALUES(#{userId},#{email})</insert>
+</mapper>

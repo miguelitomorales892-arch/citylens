@@ -1,0 +1,193 @@
+/* 窄屏直接收拢到单栏，导航、筛选和操作仍使用桌面端的同一组按钮。 */
+@media (max-width: 1170px) {
+  .header-inner { gap: 16px; }
+  .main-nav { gap: 18px; margin-left: 0; }
+  .main-nav a { font-size: 14px; }
+  .header-search { max-width: 240px; }
+  .blog-grid, .profile-blog-grid, .shop-grid { gap: 15px; }
+  .good-shops { padding: 18px; }
+  .blog-card-body { padding: 12px; }
+  .home-columns, .detail-columns { grid-template-columns: minmax(0,1fr) 296px; gap: 18px; }
+  .voucher-grid { column-gap: 16px; }
+  .voucher-card { padding: 16px; gap: 12px; }
+  .profile-navigation { gap: 12px; flex-wrap: wrap; }
+  .profile-navigation > a { padding: 17px; }
+  .merchant-filters label { min-width: 0; }
+  .merchant-filters select { max-width: 100%; }
+}
+@media (max-width: 1030px) {
+  .blog-grid, .shop-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .profile-blog-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .voucher-grid, .detail-columns, .publish-layout { grid-template-columns: minmax(0, 1fr); }
+  .main-nav, .header-search, .header-inner { gap: 12px; }
+  .login-link span, .city, .section-caption { display: none; }
+  .login-panel { padding: 40px 28px; }
+  .login-layout { grid-template-columns: 48% 52%; }
+  .login-visual > div { left: 30px; }
+  .category-strip a { font-size: 13px; }
+  .merchant-metrics { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  .merchant-metrics.rates { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .profile-navigation > a { flex: 1 1 32%; }
+  .note-gallery { padding: 12px; }
+  .note-gallery > img { height: 440px; }
+  .note-body { padding: 22px; }
+  .note-actions { gap: 14px; }
+}
+@media (max-width: 925px) {
+  html { scroll-padding-top: 124px; }
+  .site-header { height: auto; }
+  .header-inner { flex-wrap: wrap; padding-top: 12px; row-gap: 4px; }
+  .brand { margin-right: auto; }
+  .main-nav { order: 1; width: 100%; height: 45px; justify-content: space-around; }
+  .main-nav a.active::after { bottom: 2px; }
+  .home-columns { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+  .home-aside { display: grid; grid-template-columns: 1.2fr 1fr; gap: 18px; align-items: start; }
+  .deal-panel { margin: 0; }
+  .blog-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .category-strip { grid-template-columns: repeat(5, minmax(0,1fr)); row-gap: 12px; }
+  .email-binding { padding: 22px; gap: 15px; }
+  .experience-picker, .experience-order-picker, .experience-layer-guide, .experience-heat,
+  .experience-card-head, .experience-badges, .experience-order-result, .experience-actions,
+  .experience-receipts li, .experience-confirm > div, .experience-duplicate { flex-wrap: wrap; }
+  .experience-picker select, .experience-order-picker select { min-width: 0; max-width: 100%; }
+  .experience-layer-guide { gap: 8px; }
+  .experience-card, .experience-hero { padding: 20px; }
+  .experience-card-head > div { flex: 1 1 55%; }
+  .profile-navigation > a:last-of-type { flex-basis: 45%; }
+  .profile-navigation > a:first-child { flex-basis: 45%; }
+  .merchant-filters > *, .note-layout > *, .publish-form, .shop-grid > * { min-width: 0; }
+  .site-footer > span { display: none; }
+}
+@media (max-width: 700px) {
+  :root { --radius: 14px; --frame: 93%; }
+  .brand { font-size: 19px; gap: 6px; }
+  .brand img { width: 33px; height: 33px; }
+  .header-inner { column-gap: 14px; }
+  .publish-link { font-size: 13px; min-height: 34px; padding: 6px 12px; }
+  .account-link img { width: 32px; height: 32px; }
+  .inbox-link { font-size: 0; gap: 0; }
+  .inbox-link span { top: -6px; right: -10px; }
+  .main-nav { justify-content: space-between; }
+  .main-nav a { padding: 0 3px; }
+  .header-search { display: none; }
+  .page-shell :target { scroll-margin-top: 18px; }
+  [data-page="shops"] .header-search {
+    display: flex;
+    order: 2;
+    width: 100%;
+    flex: auto;
+    max-width: none;
+    margin: 4px 0 10px;
+  }
+  .page-shell { margin-top: 14px; }
+  .hero { border-radius: 17px; min-height: 232px; padding: 22px 5%; }
+  .hero::after { background: linear-gradient(98deg, #192e27dc, #13221d3b); }
+  .hero-photo { object-position: 76% center; }
+  .hero-place { display: none; }
+  .hero h1 { font-size: clamp(26px, 7.7vw, 39px); margin: 7px 0 20px; }
+  .hero h1 span::after { border-width: 3px; }
+  .city-guide { font-size: 12px; }
+  .city-guide i { font-size: 17px; }
+  .hero-search { padding: 5px 5px 5px 12px; gap: 6px; height: 46px; border-radius: 12px; }
+  .hero-search > i { font-size: 18px; }
+  .hero-search input { font-size: 14px; }
+  .hero-search .button { min-height: 34px; border-radius: 9px; padding: 6px 15px; font-size: 14px; }
+  .search-ideas { font-size: 12px; gap: 0; justify-content: space-between; max-width: 340px; margin-top: 10px; }
+  .category-strip { margin: 12px 0 20px; padding: 10px 3px 13px; row-gap: 8px; }
+  .category-strip a { font-size: 12px; gap: 2px; }
+  .category-icon { width: 43px; height: 43px; }
+  .blog-grid, .profile-blog-grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+  .section-heading { gap: 10px; justify-content: space-between; margin-bottom: 10px; }
+  .section-heading h2 { font-size: 19px; }
+  .tabs button { font-size: 13px; padding: 7px 11px; }
+  .blog-card-body { padding: 10px; }
+  .blog-card-title { font-size: 14px; min-height: 44px; overflow-wrap: anywhere; }
+  .blog-card-footer { margin-top: 6px; gap: 5px; flex-wrap: wrap; }
+  .blog-card-footer .author { flex: 1 0 100%; }
+  .blog-card-footer .like-button { margin-left: auto; }
+  .blog-cover { aspect-ratio: 1; }
+  .home-aside, .shop-grid, .note-layout, .login-layout { grid-template-columns: minmax(0,1fr); }
+  .page-intro, .shop-detail-heading { flex-wrap: wrap; gap: 14px; padding: 12px 0 20px; }
+  .page-intro h1, .shop-detail-heading h1, .note-body h1 { font-size: 24px; margin: 6px 0; }
+  .page-intro p { font-size: 13px; }
+  .filter-panel { padding: 14px; margin-bottom: 18px; }
+  .filter-categories, .filter-sort { gap: 5px; }
+  .filter-label { margin-right: 6px; }
+  .filter-panel button { padding: 6px 8px; font-size: 13px; }
+  .shop-gallery { height: 210px; }
+  .detail-rating { flex-wrap: wrap; gap: 9px; }
+  .shop-information b { display: block; }
+  .voucher-card { flex-wrap: wrap; gap: 8px; }
+  .voucher-main { flex: 1 1 67%; }
+  .ticket-mark { flex-basis: 44px; height: 50px; }
+  .voucher-card .button { width: 100%; }
+  .voucher-price strong { font-size: 24px; }
+  .note-gallery > img { height: min(94vw, 390px); }
+  .note-thumbnails { overflow-x: auto; }
+  .note-thumbnails button { flex: 0 0 51px; height: 51px; }
+  .panel, .note-body, .publish-form { padding: 16px; }
+  .login-layout { margin: 18px auto; min-height: 0; }
+  .login-visual { height: 120px; }
+  .login-visual > div { left: 22px; bottom: 16px; }
+  .login-visual h1 { font-size: 20px; margin: 0; }
+  .login-visual p, .login-visual .eyebrow { display: none; }
+  .login-panel { padding: 25px 7%; }
+  .login-panel h2 { font-size: 24px; }
+  .verification-form input { font-size: 16px; }
+  .code-input { gap: 6px; }
+  .code-input .text-button { white-space: nowrap; }
+  .inbox-row { gap: 10px; padding: 14px 8px; flex-wrap: wrap; }
+  .inbox-row > div { flex: 1 1 72%; }
+  .inbox-row > button:first-of-type { margin-left: auto; }
+  .inbox-filter { gap: 2px; }
+  .inbox-filter button { padding: 8px 10px; }
+  .comment-child { margin-left: 8px; padding: 10px; }
+  .comment-byline, .comment-tools, .comment-pager { flex-wrap: wrap; }
+  .profile-banner { padding: 18px; flex-wrap: wrap; gap: 12px; }
+  .profile-identity { gap: 14px; }
+  .profile-identity > img { width: 64px; height: 64px; }
+  .profile-identity h1 { font-size: 21px; }
+  .profile-tools { display: flex; width: 100%; align-items: center; justify-content: space-between; }
+  .profile-tools p { margin: 0; }
+  .profile-navigation { gap: 8px; margin: 14px 0; }
+  .profile-navigation > a { gap: 8px; padding: 14px; }
+  .profile-navigation p { display: none; }
+  .profile-navigation h3 { font-size: 14px; }
+  .profile-navigation > button, .email-bound { padding: 10px; }
+  .email-binding { display: block; padding: 18px; }
+  .email-binding .verification-form { width: 100%; }
+  .email-binding label:first-child { margin-top: 20px; }
+  .merchant-metrics, .merchant-metrics.channels { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .merchant-metrics button { padding: 10px; }
+  .merchant-board .panel-heading, .merchant-filters { flex-wrap: wrap; }
+  .merchant-trend li { grid-template-columns: 80px auto minmax(66px, max-content); gap: 6px; }
+  .order-main { padding: 16px; gap: 12px; flex-wrap: wrap; }
+  .order-top { padding: 12px 16px; }
+  .order-ticket { width: 44px; height: 44px; font-size: 22px; }
+  .order-info { flex: 1 1 calc(100% - 64px); }
+  .order-history, .order-notice, .sandbox-payment, .voucher-actions { margin-inline: 16px; }
+  .order-price { font-size: 20px; }
+  .order-history time { display: block; margin-left: 0; }
+  .order-main .button { margin-left: auto; }
+  .pagination, .dialog { padding: 20px; }
+  .dialog-actions, .publish-actions { flex-wrap: wrap; gap: 10px; }
+  .upload-preview, .upload-box { width: 84px; height: 84px; }
+  .experience-hero-mark, .site-footer > .footer-brand { display: none; }
+  .experience-hero h1 { font-size: 26px; }
+  .experience-status, .experience-summary { grid-template-columns: repeat(2, minmax(0,1fr)); padding: 12px; row-gap: 16px; }
+  .experience-status > div { border: 0; padding: 0; text-align: center; }
+  .experience-status strong, .experience-summary strong { font-size: 19px; }
+  .experience-step { font-size: 16px; padding: 9px; }
+  .experience-card-head h2 { font-size: 19px; }
+  .experience-card-head .button { width: 100%; }
+  .experience-page { overflow-wrap: anywhere; }
+  .site-footer { justify-content: center; margin-top: 30px; }
+}
+@media (max-width: 360px) {
+  .header-inner, .main-nav { gap: 6px; }
+  .main-nav a, .tabs button { font-size: 12px; }
+  .hero-search input { font-size: 12px; }
+  .category-strip a { font-size: 11px; }
+  .blog-card-footer .author { font-size: 11px; }
+  .blog-card-body { padding: 8px; }
+}

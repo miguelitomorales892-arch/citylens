@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 88" width="1200" height="88" role="img" aria-labelledby="title">
+  <title id="title">Java 21 · Spring Boot 4 · MySQL · Redis · RocketMQ · Kafka · Vue</title>
+  <rect width="1200" height="88" rx="20" fill="#163e43"/>
+  <path d="M161 24v40m230-40v40m163-40v40m154-40v40m205-40v40m154-40v40" fill="none" stroke="#416066" stroke-width="2"/>
+  <g fill="#fff9e9" font-family="Inter, Segoe UI, Arial, Helvetica, sans-serif" font-weight="700" font-size="23" letter-spacing="-.4">
+    <text x="65" y="52">Java 21</text>
+    <text x="229" y="52">Spring Boot 4</text>
+    <text x="454" y="52">MySQL</text>
+    <text x="620" y="52">Redis</text>
+    <text x="772" y="52">RocketMQ</text>
+    <text x="978" y="52">Kafka</text>
+    <text x="1131" y="52">Vue</text>
+  </g>
+  <g stroke-linecap="round" stroke-linejoin="round" stroke-width="3" fill="none">
+    <g transform="translate(21 25)" stroke="#ff996e">
+      <path d="M4 16h22v6a11 10 0 0 1-22 0z" fill="#ff996e"/>
+      <path d="M27 17h2c9 0 7 11-3 10M2 36h29M11 10c-6-4 5-5 1-10M19 11c-4-4 4-5 2-9"/>
+    </g>
+    <g transform="translate(184 26)">
+      <path d="M5 30C-7 7 17 11 31 1c2 20-3 34-22 32l13-17z" fill="#98d693" stroke="#98d693"/>
+      <path d="M3 35 23 15" stroke="#98d693"/>
+    </g>
+    <g transform="translate(411 26)" stroke="#82cfee">
+      <ellipse cx="16" cy="7" rx="14" ry="6" fill="#82cfee"/>
+      <path d="M2 7v22c0 8 28 8 28 0V7M2 18c0 8 28 8 28 0"/>
+    </g>
+    <g transform="translate(577 26)" stroke="#ff8a7f">
+      <path d="m0 9 17-8 17 8-17 8z" fill="#ff8a7f"/>
+      <path d="m0 17 17 8 17-8M0 25l17 8 17-8" stroke-width="4"/>
+    </g>
+    <g transform="translate(728 26)">
+      <path d="M10 20C14 7 23 1 34 1c0 12-7 21-19 25zM12 19l-11-1 7-6 8 1M17 24l2 11 6-7-2-9" fill="#ffd269" stroke="#ffd269"/>
+      <circle cx="24" cy="11" r="4" fill="#163e43"/>
+      <path d="m8 26-6 6m11-2-4 4m-5-13-3 3" stroke="#ff996e"/>
+    </g>
+    <g transform="translate(934 25)" stroke="#f8edd9">
+      <path d="M10 6v26m1-13 17-9m-17 9 17 9"/>
+      <g fill="#f8edd9">
+        <circle cx="10" cy="19" r="6"/>
+        <circle cx="10" cy="4" r="3"/>
+        <circle cx="10" cy="34" r="3"/>
+        <circle cx="28" cy="10" r="4"/>
+        <circle cx="28" cy="28" r="4"/>
+      </g>
+    </g>
+    <g transform="translate(1085 29)">
+      <path fill="#64d7b5" d="M0 0h8l11 19L30 0h8L19 33z"/>
+      <path fill="#fff9e9" d="M8 0h7l4 7 4-7h7L19 19z"/>
+    </g>
+  </g>
+</svg>

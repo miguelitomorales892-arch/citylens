@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.png binary
+*.woff binary
+frontend/vendor/vue.js -text linguist-vendored
+frontend/assets/icons.css linguist-vendored

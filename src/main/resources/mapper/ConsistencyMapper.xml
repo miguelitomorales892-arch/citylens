@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.citylens.mapper.ConsistencyMapper">
+    <!-- 所有分支使用严格大于上次末条的条件。不同对象之间不共享游标，不依赖可变化的 OFFSET。 -->
+    <select id="batch" resultType="map">
+        <choose>
+            <when test="kind == 'LIKE' or kind == 'FOLLOW'">
+                <!-- 已取消的关系也要检查，防止缓存残留。给刚产生的同一条关系任务留出投递时间。
+                     超过窗口的任务仍可巡检，防止长期未完成的任务使某条关系一直得不到检查。 -->
+                SELECT r.scan_id,r.user_id,r.target_id
+                FROM tb_social_revision r
+                WHERE r.kind=#{kind} AND r.scan_id &gt; #{after}
+                  AND NOT EXISTS (
+                      SELECT 1 FROM tb_business_outbox o
+                      WHERE o.kind=#{kind} AND o.user_id=r.user_id AND o.aggregate_id=r.target_id
+                        AND o.created_at &gt;= TIMESTAMPADD(SECOND,-30,NOW(3))
+                        AND o.state IN ('PENDING','SENDING','SENT','REVIEW')
+                  )
+            </when>
+            <when test="kind == 'BLOG'">
+                SELECT id AS scan_id,user_id,id AS target_id FROM tb_blog WHERE id &gt; #{after}
+            </when>
+            <when test="kind == 'INBOX'">
+                <!-- 每位收件人只查一次，避免一名用户拥有大量消息时挤占整批名额。 -->
+                SELECT recipient_id AS scan_id,recipient_id AS user_id,recipient_id AS target_id
+                FROM tb_inbox_lock WHERE recipient_id &gt; #{after}
+            </when>
+            <otherwise>
+                SELECT 0 AS scan_id,0 AS user_id,0 AS target_id WHERE 1=0
+            </otherwise>
+        </choose>
+        ORDER BY scan_id LIMIT #{limit}
+    </select>
+
+    <!-- 查询和修复共用同一套计数规则，保留作者演示数据中没有明细的那部分历史点赞。 -->
+    <sql id="expectedLikes">
+        b.like_baseline+(SELECT COUNT(*) FROM tb_blog_like l WHERE l.blog_id=b.id)
+    </sql>
+    <select id="totals" resultType="map">
+        SELECT COALESCE(b.liked,0) AS actual,<include refid="expectedLikes"/> AS expected
+        FROM tb_blog b WHERE b.id=#{id}
+    </select>
+    <update id="correct">
+        <!-- 持锁后重新计算，不传入巡检时的旧计数。保留原更新时间，避免修复被当成编辑笔记。 -->
+        UPDATE tb_blog b SET b.liked=<include refid="expectedLikes"/>,b.update_time=b.update_time
+        WHERE b.id=#{id}
+    </update>
+
+    <select id="unread" resultType="long">
+        <!-- COUNT(列) 略过空值，全部消息数减去已有阅读时间的消息数，空收件箱结果为零。 -->
+        SELECT COUNT(*)-COUNT(read_at) FROM tb_inbox WHERE recipient_id=#{id}
+    </select>
+    <insert id="audit">
+        INSERT INTO tb_consistency_repair(kind,user_id,target_id,before_value,after_value,state,attempts)
+        VALUES(#{kind},#{user},#{target},#{before},#{after},#{state},#{attempts})
+    </insert>
+</mapper>

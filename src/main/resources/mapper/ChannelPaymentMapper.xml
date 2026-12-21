@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.citylens.mapper.ChannelPaymentMapper">
+    <!-- 页面只展示可操作项，提交时仍须在事务内重新检查订单归属和最新状态。 -->
+    <select id="refundable" resultType="long">
+        SELECT o.id FROM tb_voucher_order o JOIN tb_channel_payment p ON o.id=p.order_id
+        LEFT JOIN tb_order_refund r ON r.order_id=o.id
+        WHERE p.channel=#{channel} AND p.state='PAID' AND p.channel_trade_no IS NOT NULL
+        AND p.amount_cents=o.pay_value_snapshot AND p.amount_cents>0
+        AND ((o.status=2 AND r.order_id IS NULL) OR (o.status=5 AND
+              (r.state='UNKNOWN' OR (r.state='PROCESSING' AND r.updated_at &lt;= NOW(3)-INTERVAL 1 MINUTE))))
+        AND o.id IN <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+    </select>
+    <!-- 重复创建不能把已成功的支付单改回待支付，也不能覆盖原金额和渠道。 -->
+    <insert id="create">
+        INSERT IGNORE INTO tb_channel_payment(order_id,channel,payment_no,amount_cents,state)
+        VALUES(#{id},#{channel},#{paymentNo},#{cents},'PENDING')
+    </insert>
+
+    <!-- 普通查询和加锁查询共用同一组下划线列名，避免两个分支对支付凭据的解释不一致。 -->
+    <sql id="paymentByOrder">
+        SELECT order_id,channel,payment_no,amount_cents,channel_trade_no,state,updated_at
+        FROM tb_channel_payment
+        WHERE order_id=#{id}
+    </sql>
+    <select id="find" resultType="map">
+        <include refid="paymentByOrder"/>
+    </select>
+    <select id="lock" resultType="map">
+        <include refid="paymentByOrder"/>
+        FOR UPDATE
+    </select>
+
+    <!-- 上游结果未知时可能只带状态。空串和 NULL 都不能清空先前已登记的渠道流水号。 -->
+    <update id="update">
+        UPDATE tb_channel_payment
+        SET state=#{state},
+            channel_trade_no=COALESCE(NULLIF(TRIM(#{tradeNo,jdbcType=VARCHAR}),''),channel_trade_no)
+        WHERE order_id=#{id}
+    </update>
+
+    <!-- 原订单 status 为 TINYINT(1)，加零使 JDBC 按数值读取，避免被映射为布尔值。
+         使用与关单一致的数据库时钟，历史订单没有截止时间时明确返回 due=0。 -->
+    <select id="lockOrder" resultType="map">
+        SELECT id,user_id,shop_id_snapshot,pay_value_snapshot,status+0 AS status,expire_at,
+               IF(expire_at IS NOT NULL AND expire_at&lt;=NOW(3),1,0) AS due
+        FROM tb_voucher_order
+        WHERE id=#{id}
+        FOR UPDATE
+    </select>
+</mapper>

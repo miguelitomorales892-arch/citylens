@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.citylens.mapper.VoucherOrderMapper">
+
+    <select id="countByOrderId" resultType="Long">
+        SELECT COUNT(*)
+        FROM tb_voucher_order
+        WHERE id=#{orderId}
+    </select>
+
+    <select id="countByVoucherId" resultType="Long">
+        SELECT COUNT(*)
+        FROM tb_voucher_order
+        WHERE voucher_id=#{voucherId}
+    </select>
+
+    <!-- 按数据库时钟判断，延迟消息和扫描使用同一个条件。待复核订单单独跟踪，
+         避免长期占用扫描前 200 个名额。旧方法名保留，以兼容原定时任务。 -->
+    <select id="due" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM tb_voucher_order
+          WHERE id=#{orderId} AND status=1 AND expire_at&lt;=NOW(3))
+    </select>
+    <select id="selectExpiredOrdinaryOrders" resultType="Long">
+        SELECT o.id
+        FROM tb_voucher_order o
+        LEFT JOIN tb_channel_payment p ON p.order_id=o.id
+        WHERE o.status=1 AND o.voucher_type_snapshot IN (0,1) AND o.expire_at&lt;=NOW(3)
+          AND (p.state IS NULL OR p.state NOT IN ('REVIEW','PAID'))
+        ORDER BY o.expire_at,o.id LIMIT 200
+    </select>
+
+    <update id="initializeDeadline">
+        UPDATE tb_voucher_order
+        SET expire_at=TIMESTAMPADD(MINUTE,#{timeoutMinutes},NOW(3))
+        <!-- 免费券直接可用，只有付费的待支付订单需要截止时间。 -->
+        WHERE id=#{orderId} AND status=1 AND voucher_type_snapshot IN (0,1) AND expire_at IS NULL
+    </update>
+
+    <select id="selectDeadline" resultType="map">
+        SELECT user_id,status,expire_at
+        FROM tb_voucher_order
+        WHERE id=#{orderId}
+    </select>
+
+    <select id="selectExpiryStateForUpdate" resultType="map">
+        SELECT user_id,status+0 AS status,voucher_type_snapshot,expire_at,CAST(expire_at&lt;=NOW(3) AS SIGNED) AS due
+        FROM tb_voucher_order
+        WHERE id=#{orderId} FOR UPDATE
+    </select>
+
+    <update id="closeExpiredOrder">
+        UPDATE tb_voucher_order
+        SET status=4
+        WHERE id=#{orderId} AND status=1 AND expire_at&lt;=NOW(3)
+    </update>
+
+    <insert id="insertOrdinarySlot">
+        INSERT IGNORE INTO tb_ordinary_order_slot(user_id,voucher_id)
+        VALUES(#{userId},#{voucherId})
+    </insert>
+
+    <select id="lockOrdinarySlot" resultType="map">
+        SELECT user_id
+        FROM tb_ordinary_order_slot
+        WHERE user_id=#{userId} AND voucher_id=#{voucherId} FOR UPDATE
+    </select>
+
+    <insert id="insertEventHistory">
+        INSERT IGNORE INTO tb_order_event_history(event_id,order_id,event_type,occurred_at)
+        VALUES(#{eventId},#{orderId},#{eventType},#{occurredAt})
+    </insert>
+
+    <!-- 行为事件可能晚于下单投递。使用当时的店铺和券类型快照，避免按事后修改的券资料归类。
+         加零返回数值，普通券和秒杀券的来源可按 0、1 判断，缺少快照时仍为 NULL。 -->
+    <select id="selectBehaviorSnapshot" resultType="map">
+        SELECT shop_id_snapshot,user_id,voucher_type_snapshot+0 AS voucher_type_snapshot
+        FROM tb_voucher_order
+        WHERE id=#{orderId}
+    </select>
+</mapper>
