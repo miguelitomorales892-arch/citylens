@@ -243,7 +243,7 @@ export const AuthorConnections = {
         <span v-else-if="commonError">查询失败，请重新展开。</span>
         <span v-else-if="!common || !common.length">暂时没有共同关注的作者。</span>
         <a v-for="user in common" :key="user.id" :href="'/other-info.html?id=' + user.id">
-          <app-image :src="user.icon || '/assets/avatar.svg'" alt=""></app-image>
+          <app-image :src="user.icon || '/assets/avatar.svg'" :author-id="user.id" alt=""></app-image>
           {{ user.nickName || '探店作者' }}
         </a>
       </div>

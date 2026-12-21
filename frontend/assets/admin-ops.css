@@ -13,7 +13,7 @@
 .admin-ops h3 {
   font-size: 16px;
   margin: 24px 0 12px;
-  color: #103f38;
+  color: var(--ink);
 }
 .ops-filter, .ops-actions, .ops-tools, .ops-paging, .ops-checks, .ops-tabs {
   display: flex;
@@ -34,7 +34,7 @@
 .ops-tabs { gap: 5px; }
 .ops-tabs button {
   font: inherit;
-  color: #49675f;
+  color: #424e67;
   font-weight: 600;
   background: transparent;
   padding: 9px 13px;
@@ -42,8 +42,8 @@
   border: none;
   cursor: pointer;
 }
-.ops-tabs button:hover { background: #eef4ed; }
-.ops-tabs button[aria-pressed=true] { color: #103f38; background: #dfeeda; }
+.ops-tabs button:hover { background: #f4f6fb; }
+.ops-tabs button[aria-pressed=true] { color: var(--ink); background: var(--soft); }
 .ops-tools { gap: 7px; }
 .ops-tools select {
   font: inherit;
@@ -61,12 +61,12 @@
   border-radius: 10px;
   text-align: center;
   padding: 45px 12px;
-  color: #60776c;
-  background: #fafbf8;
+  color: var(--muted);
+  background: #fafbfe;
 }
-.ops-empty i { display: block; margin: 0 auto 10px; width: fit-content; color: #436e63; font-size: 28px; }
+.ops-empty i { display: block; margin: 0 auto 10px; width: fit-content; color: #516999; font-size: 28px; }
 .ops-paging, .ops-actions { margin-top: 20px; justify-content: flex-end; }
-.ops-paging span { margin-right: auto; font-size: 13px; color: #60776c; }
+.ops-paging span { margin-right: auto; font-size: 13px; color: var(--muted); }
 .ops-stats {
   margin: 16px 0;
   display: grid;
@@ -77,10 +77,10 @@
 .ops-stats > div {
   padding: 15px 16px;
   border-radius: 10px;
-  background: #f3f6f0;
+  background: #f3f6fc;
 }
-.ops-stats dt, .ops-stats small { font-size: 13px; color: #527064; }
-.ops-stats dd { margin: 5px 0 0; color: #103f38; font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.ops-stats dt, .ops-stats small { font-size: 13px; color: #525f79; }
+.ops-stats dd { margin: 5px 0 0; color: var(--ink); font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .ops-rates > div { background: #fff6ef; }
 .ops-rates meter { display: block; width: 100%; height: 10px; margin-top: 6px; }
 .ops-rates meter::-webkit-meter-bar { background: #f8dcc7; border: none; }
@@ -101,22 +101,22 @@
 .ops-feedback:has(.admin-error), .ops-warning { color: #8d431f; background: #ffeadb; }
 .ops-feedback p { margin: 0; }
 .ops-ledger { margin-top: 16px; }
-.ops-ledger summary { cursor: pointer; color: #286752; font-weight: 600; }
+.ops-ledger summary { cursor: pointer; color: #234dc6; font-weight: 600; }
 .admin-ops .admin-scroll { margin-top: 16px; }
 .admin-ops .admin-table td { font-variant-numeric: tabular-nums; }
 .admin-ops .admin-table td:first-child { min-width: 95px; max-width: 255px; overflow-wrap: anywhere; white-space: normal; }
 .admin-ops .admin-table .ops-tools { flex-wrap: nowrap; }
-.ops-reference { display: block; color: #527064; white-space: nowrap; }
+.ops-reference { display: block; color: #525f79; white-space: nowrap; }
 .ops-confirm {
   padding: 26px;
   width: min(440px, 92vw);
   border: none;
   border-radius: 14px;
-  color: #103f38;
+  color: var(--ink);
   background: white;
   overflow-wrap: anywhere;
 }
-.ops-confirm::backdrop { background: rgb(11 40 36 / 44%); }
+.ops-confirm::backdrop { background: rgb(11 20 36 / 44%); }
 .ops-confirm h2 { font-size: 21px; margin: 0 0 16px; }
 .ops-confirm p { margin: 10px 0 0; color: #536b63; line-height: 1.7; }
 @media (max-width: 760px) {

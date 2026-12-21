@@ -239,7 +239,7 @@
 }
 .comment-composer textarea:focus {
   background: white;
-  border-color: #ffad8a;
+  border-color: var(--brand);
 }
 .comment-tools,
 .comment-byline {
@@ -368,21 +368,21 @@
   display: flex;
   align-items: center;
   gap: 15px;
-  border: 1px solid #e6e6dd;
+  border: 1px solid var(--line);
   border-radius: 9px;
   padding: 0 13px;
   height: 48px;
-  background: #fbfbf8;
+  background: #fafbfc;
 }
 .input-with-prefix:focus-within,
 .code-input:focus-within {
-  border-color: #ffad8a;
+  border-color: var(--brand);
   background: white;
 }
 .input-with-prefix > span {
-  color: #696b5f;
+  color: var(--muted);
   font-size: 13px;
-  border-right: 1px solid #dedfd4;
+  border-right: 1px solid var(--line);
   padding-right: 14px;
 }
 .verification-form input {
@@ -917,7 +917,7 @@
 .publish-form input:not([type="file"]),
 .publish-form textarea,
 .publish-form select {
-  border: 1px solid #e5e5dc;
+  border: 1px solid var(--line);
   border-radius: 8px;
   width: 100%;
   padding: 13px;
@@ -934,7 +934,7 @@
 .publish-form textarea:focus,
 .publish-form select:focus {
   background: white;
-  border-color: #ffad8a;
+  border-color: var(--brand);
 }
 .field-label {
   display: flex;
@@ -981,7 +981,7 @@
   justify-content: center;
   align-items: center;
   flex-direction: column;
-  border: 1px dashed #d5d4c6;
+  border: 1px dashed #bdc6da;
   background: #fafbfc;
   color: var(--muted);
   margin: 0;
@@ -1029,8 +1029,8 @@
 }
 .writing-tip {
   padding: 30px;
-  background: #fff3e6;
-  border-color: #f9e0ca;
+  background: #f2f5ff;
+  border-color: #dee6ff;
   box-shadow: none;
 }
 .writing-tip > i {
@@ -1067,8 +1067,8 @@
 .order-state.state-5 { color: #594abb; background: #efecff; }
 .order-price { color: var(--ink); font-weight: 650; }
 .profile-inbox { color: var(--orange-dark); font-size: 13px; }
-.profile-navigation a:hover { border-color: #ffc09e; }
-.inbox-row.unread { background: #fffbf7; }
+.profile-navigation a:hover { border-color: #b6c6ff; }
+.inbox-row.unread { background: #f7f9ff; }
 .merchant-metrics button { border-color: var(--line); background: #fbfcfd; }
 .merchant-metrics button[aria-pressed="true"] strong { color: var(--orange-dark); }
 .merchant-filters select, .merchant-filters input { background: white; color: var(--ink); }

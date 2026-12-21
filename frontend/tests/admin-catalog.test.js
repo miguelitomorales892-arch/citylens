@@ -76,7 +76,7 @@ test("门店检索翻页沿用已提交条件，旧请求迟到不能覆盖新�
   assert.deepEqual(Object.fromEntries(url.searchParams), { keyword: "窗口", typeId: "5", page: "2", size: "8" });
 });
 
-test("新增门店只发送白名单字段，按选择顺序保存站内插画，保存后可跳到发券", async (t) => {
+test("新增门店只发送白名单字段，按选择顺序保存站内封面，保存后可跳到发券", async (t) => {
   const { view, requests } = fixture(t, AdminShops, () => '{"success":true,"data":8673265338015547409}');
   view.types = [{ id: 5, name: "咖啡" }];
   await view.edit();

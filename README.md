@@ -1,8 +1,6 @@
 <div align="center">
 
-![觅城 CityLens · 街区探店、社区分享与限量抢券](docs/readme/cover.svg)
-
-# 觅城 · CityLens
+<h1><img src="frontend/assets/favicon.svg" width="32" alt=""> 觅城 · CityLens</h1>
 
 **从一篇探店笔记找到街角小店，领一张券，约朋友一起去。**
 
@@ -16,14 +14,16 @@
 
 ## 界面演示
 
-首页可以切换热门笔记、关注动态、个性化推荐、高分店铺和热度榜。进入「发现好店」选择分类后，可按商圈、预算、评分和优惠券筛选。下图来自本地运行的页面，示例商户、用户和笔记均为虚构。
+在「发现」页翻看本周的杭州专题，或从笔记封面上的店名找到感兴趣的店。在「找店」页按分类、商圈、人均价格、评分和优惠筛选，点开店铺就能看笔记和领券。
 
 <picture>
   <source media="(max-width: 650px)" srcset="docs/readme/mobile.png">
-  <img src="docs/readme/home.png" width="100%" alt="觅城首页，侧栏导航、杭州湖景插画与探店笔记。">
+  <img src="docs/readme/home.png" width="100%" alt="觅城首页，顶部导航、湖边咖啡馆专题和四列探店笔记。">
 </picture>
 
 [查看手机首页](docs/readme/mobile.png) · [查看找店筛选](docs/readme/shops.png) · [查看店铺详情](docs/readme/store.png) · [查看领券中心](docs/readme/voucher.png)
+
+以上为本地运行截图。示例商户、用户和笔记均为虚构，专题和门店的摄影风格配图由 AI 生成。用户上传的图片按原图展示。
 
 ## 项目功能
 
@@ -102,7 +102,7 @@ docker compose --env-file .env -f dev/docker-compose.yml up -d canal
 
 1. 先用准备授权的账号登录。在浏览器开发者工具的网络面板中查看 `GET /api/user/me` 的响应，确认 `data.id` 对应本人。
 2. 在本机 `.env` 的 `CITYLENS_ADMIN_IDS` 中填入已存在的账号 ID。多个 ID 用英文逗号分隔。直接运行 Java 时使用环境变量 `CITYLENS_CATALOG_ADMIN_IDS`。
-3. 在项目根目录执行 `docker compose --env-file .env -f dev/docker-compose.yml up -d java`。服务就绪后刷新页面，从桌面侧栏或手机端「我的」进入「管理后台」。撤权时移除对应 ID，再执行同一命令。
+3. 在项目根目录执行 `docker compose --env-file .env -f dev/docker-compose.yml up -d java`。服务就绪后刷新页面，从桌面顶部导航或手机端「我的」进入「管理后台」。撤权时移除对应 ID，再执行同一命令。
 
 <picture>
   <source media="(max-width: 650px)" srcset="docs/readme/admin-mobile.png">
@@ -175,4 +175,4 @@ docker compose --env-file .env -f dev/docker-compose.test.yml down
 
 可从[端到端交易测试](src/test/java/com/citylens/JourneyIntegrationTest.java)、[库存与重复提交测试](src/test/java/com/citylens/reliability/ReliabilityIntegrationTest.java)和[消息消费测试](src/test/java/com/citylens/messaging/MessagingIntegrationTest.java)查看具体断言。
 
-前端第三方组件的许可见 [Vue](frontend/vendor/vue.LICENSE.txt) 和 [Element UI 图标](frontend/vendor/element-ui.LICENSE.txt)。
+前端使用 [Vue](frontend/vendor/vue.LICENSE.txt) 和 [Element UI 图标](frontend/vendor/element-ui.LICENSE.txt)。专题和登录页标题使用本地的 [Noto Serif SC](https://github.com/google/fonts/tree/main/ofl/notoserifsc) 字体子集，按 [SIL Open Font License](frontend/vendor/NotoSerifSC-OFL.txt) 分发。

@@ -1,7 +1,8 @@
+import { editorialPhoto } from "./city-guide.js";
 import { imagePath, images, money } from "./api.js";
 
 Vue.component("app-image", {
-  props: ["src", "alt", "eager"],
+  props: ["src", "alt", "eager", "shopId", "authorId"],
   data() {
     return { failed: false, loaded: false };
   },
@@ -15,7 +16,7 @@ Vue.component("app-image", {
     source() {
       return this.failed
         ? "/assets/image-placeholder.svg"
-        : imagePath(this.src);
+        : editorialPhoto(imagePath(this.src), this.shopId, this.authorId);
     },
   },
   template:
@@ -29,17 +30,23 @@ Vue.component("blog-card", {
   },
   template: `
     <article class="blog-card">
-      <a :href="'/blog-detail.html?id=' + blog.id" class="blog-cover" :aria-label="blog.title">
-        <app-image :src="photos[0]" :alt="blog.title"></app-image>
-        <span v-if="photos.length > 1" class="photo-count">
-          <i class="el-icon-picture-outline" aria-hidden="true"></i>{{ photos.length }}
-        </span>
-      </a>
+      <div class="blog-cover">
+        <a :href="'/blog-detail.html?id=' + blog.id" class="note-photo" :aria-label="blog.title">
+          <app-image :src="photos[0]" :shop-id="blog.shopId" :alt="blog.title"></app-image>
+          <span v-if="photos.length > 1" class="photo-count">
+            <i class="el-icon-picture-outline" aria-hidden="true"></i>{{ photos.length }}
+          </span>
+        </a>
+        <a v-if="blog.placeName" class="note-place" :href="'/shop-detail.html?id=' + blog.shopId"
+          :aria-label="'查看店铺：' + blog.placeName">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>{{blog.placeName}}
+        </a>
+      </div>
       <div class="blog-card-body">
         <a :href="'/blog-detail.html?id=' + blog.id" class="blog-card-title" :title="blog.title">{{ blog.title }}</a>
         <div class="blog-card-footer">
           <a :href="'/other-info.html?id=' + blog.userId" class="author">
-            <app-image :src="blog.icon || '/assets/avatar.svg'" alt=""></app-image>
+            <app-image :author-id="blog.userId" :src="blog.icon || '/assets/avatar.svg'" alt=""></app-image>
             <span>{{ blog.name || '探店记录员' }}</span>
           </a>
           <a class="comment-count" :href="'/blog-detail.html?id=' + blog.id + '#comment-heading'"
@@ -176,7 +183,7 @@ Vue.component("voucher-card", {
   template: `
     <article class="voucher-card">
       <a v-if="voucher.cover" class="voucher-cover" :href="'/shop-detail.html?id=' + item.shopId" :aria-label="shopName">
-        <app-image :src="voucher.cover" alt=""></app-image>
+        <app-image :src="voucher.cover" :shop-id="voucher.shopId" alt=""></app-image>
         <span>{{ item.type === 1 ? '限时抢购' : item.payValue === 0 ? '免费领取' : '到店抵扣' }}</span>
       </a>
       <div class="voucher-main">

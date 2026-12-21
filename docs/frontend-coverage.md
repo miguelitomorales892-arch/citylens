@@ -42,7 +42,7 @@
 | GET | `/shop/{id}` | [页面直连](../frontend/scripts/app.js) | 店铺详情及笔记关联店铺按编号查询。发布页若未列出预选店铺，会补查该店。 |
 | GET | `/shop/search` | [页面直连](../frontend/scripts/shop-explorer.js) | 按 `typeId`、`keyword`、`area`、`maxPrice`、`minScore`、`hasVoucher` 和 `sort` 筛选，用 `page`、`size` 翻页。距离排序另传 `x` 和 `y`。 |
 | GET | `/shop/catalog` | [页面直连](../frontend/scripts/shop-explorer.js) | 全部分类按 `keyword`、`page`、`size` 和 `sort` 查店铺，读列表与 `total`。发布页也用此接口选店。 |
-| GET | `/shop/batch` | [页面直连](../frontend/scripts/admin-catalog.js) | 按编号读取待编辑门店或发券目标，不产生访问记录。 |
+| GET | `/shop/batch` | [页面直连](../frontend/scripts/admin-catalog.js) | [首页](../frontend/scripts/app.js)批量读取笔记对应的店名，后台读取待编辑门店或发券目标，均不产生访问记录。 |
 | GET | `/shop/areas` | [页面直连](../frontend/scripts/shop-explorer.js) | 商圈筛选项来自字符串数组。 |
 | POST | `/shop` | [页面直连](../frontend/scripts/admin-catalog.js) | 管理员新增门店，销量、评价数和评分由服务端初始化。 |
 | PUT | `/shop` | [页面直连](../frontend/scripts/admin-catalog.js) | 管理员提交门店编号和修改过的字段。 |

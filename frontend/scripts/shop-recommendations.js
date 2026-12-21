@@ -99,7 +99,7 @@ export const ShopRecommendations = {
       </p>
       <a v-for="shop in rows" :key="shop.id" class="mini-shop"
         :href="'/shop-detail.html?id=' + shop.id">
-        <app-image :src="images(shop.images)[0]" alt=""></app-image>
+        <app-image :src="images(shop.images)[0]" :shop-id="shop.id" alt=""></app-image>
         <div>
           <h3>{{ shop.name }}</h3>
           <div class="mini-rating">

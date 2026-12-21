@@ -13,13 +13,13 @@
   max-width: 100%;
 }
 .daily-sign > span {
-  color: #45645b;
+  color: #525b6b;
   font-size: 13px;
 }
 .daily-sign strong {
   margin: 0 3px;
   font-size: 22px;
-  color: #103f38;
+  color: var(--ink);
 }
 .profile-action,
 .profile-link {
@@ -35,34 +35,34 @@
 }
 .profile-action {
   padding: 7px 18px;
-  color: #fffdf9;
-  background: #103f38;
+  color: white;
+  background: var(--brand);
   border-radius: 9px;
 }
 .profile-action.complete {
-  background: #e1eee6;
-  color: #103f38;
+  background: #e2e9ff;
+  color: var(--ink);
   opacity: 1;
 }
 .profile-action:not(:disabled):hover {
   color: white;
-  background: #246258;
+  background: var(--brand-deep);
 }
 .profile-link {
   padding: 0;
-  color: #17554a;
+  color: var(--brand);
   background: none;
 }
 .profile-link:hover,
 .interest-grid a:hover strong,
 .common-authors a:hover {
-  color: #ab3b22;
+  color: var(--brand-deep);
   text-decoration: underline;
   text-underline-offset: 4px;
 }
 .profile-bio {
   max-width: 36em;
-  color: #536960;
+  color: #5b6370;
   font-size: 14px;
   overflow-wrap: anywhere;
   margin-bottom: 6px;
@@ -83,7 +83,7 @@
   gap: 6px 12px;
   flex-wrap: wrap;
   overflow-y: auto;
-  color: #45645b;
+  color: #525b6b;
   font-size: 13px;
 }
 .common-authors a {
@@ -101,9 +101,9 @@
 .profile-interests {
   margin: 22px 0;
   padding: 22px 24px;
-  background: #fffefb;
-  color: #103f38;
-  border: 1px solid #dde5de;
+  background: white;
+  color: var(--ink);
+  border: 1px solid var(--line);
   border-radius: 12px;
 }
 .interest-heading {
@@ -115,7 +115,7 @@
 }
 .profile-interests p,
 .interest-grid small {
-  color: #536960;
+  color: #5b6370;
   font-size: 13px;
   margin-top: 6px;
 }
@@ -141,17 +141,17 @@
 }
 .interest-meter {
   border-radius: 3px;
-  background: #e6eee8;
+  background: var(--tint);
   overflow: hidden;
 }
 .interest-meter > span {
   display: block;
   height: 5px;
   border-radius: inherit;
-  background: #388270;
+  background: var(--brand);
 }
 .interest-grid a:first-child .interest-meter > span {
-  background: #ee6140;
+  background: #ff9c2c;
 }
 .profile-interests > button {
   margin-top: 10px;

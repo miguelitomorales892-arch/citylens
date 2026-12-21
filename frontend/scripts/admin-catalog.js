@@ -1,3 +1,4 @@
+import { editorialPhoto } from "./city-guide.js";
 import { id as adminId } from "./admin-access.js";
 import { money } from "./api.js";
 
@@ -13,7 +14,8 @@ function validId(value) {
 }
 
 function coverPath(shop) {
-  return covers.find((item) => item.path === shop.images?.split(",")[0])?.path || "/assets/image-placeholder.svg";
+  const source = covers.find((item) => item.path === shop.images?.split(",")[0])?.path || "/assets/image-placeholder.svg";
+  return editorialPhoto(source, shop.id);
 }
 
 // 直接读取指定门店，不走记录访客和热度的顾客详情接口。
@@ -170,7 +172,7 @@ function shopBody(draft, types, original) {
   if (avg && (!/^\d+$/.test(avg) || Number(avg) > 1000000)) throw new Error("人均须为 0 至 1000000 的整数元。");
   if (!draft.covers.length || draft.covers.length > 9 ||
       draft.covers.some((path) => !covers.some((item) => item.path === path))) {
-    throw new Error("请选择 1 至 9 张站内插画。");
+    throw new Error("请选择 1 至 9 张站内封面。");
   }
   const body = {
     name, typeId: draft.typeId, images: draft.covers.join(","),
@@ -206,6 +208,7 @@ export const AdminShops = {
   },
   beforeDestroy() { this.request?.abort(); },
   methods: {
+    editorialPhoto,
     issue(id) { this.$emit("navigate", { page: "vouchers", shopId: String(id) }); },
     chooseCover(path) {
       const selected = this.draft.covers;
@@ -323,15 +326,15 @@ export const AdminShops = {
           </label>
           <div class="admin-wide">
             <div class="admin-head">
-              <strong>门店插画</strong>
+              <strong>门店封面</strong>
               <button class="catalog-link" type="button" @click="draft.covers=[]">清空重选</button>
             </div>
             <p class="admin-hint">按选择顺序展示，第一张用作封面。最多选择 9 张。</p>
-            <div class="catalog-covers" role="group" aria-label="门店插画">
+            <div class="catalog-covers" role="group" aria-label="门店封面">
               <button v-for="item in covers" :key="item.path" type="button"
                 :aria-pressed="String(draft.covers.includes(item.path))"
                 :disabled="draft.covers.length >= 9 && !draft.covers.includes(item.path)" @click="chooseCover(item.path)">
-                <img :src="item.path" alt="" />{{ item.label }}
+                <img :src="editorialPhoto(item.path, draft.id)" alt="" />{{ item.label }}
                 <span v-if="draft.covers.includes(item.path)">{{ draft.covers.indexOf(item.path)+1 }}</span>
               </button>
             </div>

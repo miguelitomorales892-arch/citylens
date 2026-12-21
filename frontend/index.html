@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#103f38" />
+    <meta name="theme-color" content="#ffffff" />
     <meta
       name="description"
       content="在觅城浏览杭州街区小店、分享探店笔记、领取到店优惠券。"
@@ -18,6 +18,7 @@
     <link rel="stylesheet" href="/assets/city.css" />
     <link rel="stylesheet" href="/assets/shop-explorer.css" />
     <link rel="stylesheet" href="/assets/profile.css" />
+    <link rel="stylesheet" href="/assets/inner.css" />
     <script defer src="/vendor/vue.js"></script>
     <script type="module" src="/scripts/app.js"></script>
   </head>
@@ -26,72 +27,59 @@
     <div id="app" v-cloak :data-page="page">
       <a class="skip-link" href="#main">跳到主要内容</a>
       <header class="masthead">
-        <a class="wordmark" href="/" aria-label="觅城首页">
-          <img src="/assets/favicon.svg" alt="" width="42" height="42" />
-          <span>觅城<small>CityLens</small></span>
-        </a>
-        <nav class="rail" aria-label="主导航">
-          <a v-for="link in navigation" :key="link.key" :href="link.url" :data-link="link.key"
-            :aria-current="activeNav === link.key ? 'page' : null">
-            <i :class="'el-icon-' + link.icon" aria-hidden="true"></i>
-            <span>{{ link.label }}</span>
-            <b v-if="link.key === 'inbox' && inboxUnread > 0">{{ inboxUnread > 99 ? '99+' : inboxUnread }}</b>
+        <div class="topline">
+          <a class="wordmark" href="/" aria-label="觅城首页">
+            <img src="/assets/favicon.svg" alt="" width="38" height="38" />
+            <span>觅城</span><small>CityLens</small>
           </a>
-          <a v-if="user && adminLink && !pageHidden" class="admin-entry" href="/admin.html">
-            <i class="el-icon-monitor" aria-hidden="true"></i>管理后台
-          </a>
-        </nav>
-        <div class="rail-art" aria-hidden="true"></div>
-      </header>
-      <div class="topline">
-        <span class="city-name"><i class="el-icon-location-outline" aria-hidden="true"></i>杭州</span>
-        <form v-if="page !== 'shops'" class="quick-search" role="search" @submit.prevent="search">
-          <button aria-label="搜索店铺"><i class="el-icon-search" aria-hidden="true"></i></button>
-          <input type="search" v-model="keyword" placeholder="搜索店铺名称" aria-label="搜索店铺名称" maxlength="50" />
-        </form>
-        <div class="user-tools">
-          <a v-if="page !== 'publish'" class="button primary writer" href="/blog-edit.html">
-            <i class="el-icon-plus" aria-hidden="true"></i>写笔记
-          </a>
-          <a v-if="user" class="notice-link" href="/info.html?tab=inbox" :aria-label="'消息中心' + (inboxUnread ? '，' + inboxUnread + ' 条未读' : '')">
-            <i class="el-icon-bell" aria-hidden="true"></i><b v-if="inboxUnread"></b>
-          </a>
-          <a v-if="user" class="portrait" href="/info.html" :aria-label="'个人主页：' + user.nickName">
-            <app-image :src="user.icon || '/assets/avatar.svg'" alt=""></app-image>
-          </a>
-          <a v-else-if="page !== 'login'" class="enter" :href="loginLink">
-            <i class="el-icon-user" aria-hidden="true"></i>登录
-          </a>
+          <span class="city-name">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>杭州
+          </span>
+          <nav class="rail" aria-label="主导航">
+            <a v-for="link in navigation" :key="link.key" :href="link.url" :data-link="link.key"
+              :aria-current="activeNav === link.key ? 'page' : null">
+              <i :class="'el-icon-' + link.icon" aria-hidden="true"></i>
+              <span>{{ link.label }}</span>
+            </a>
+            <a v-if="user && adminLink && !pageHidden" class="admin-entry" href="/admin.html">管理后台</a>
+          </nav>
+          <form v-if="page !== 'shops'" class="quick-search" role="search" @submit.prevent="search">
+            <button aria-label="搜索店铺"><i class="el-icon-search" aria-hidden="true"></i></button>
+            <input type="search" v-model="keyword" placeholder="搜索店铺名称" aria-label="搜索店铺名称" maxlength="50" />
+          </form>
+          <div class="user-tools">
+            <a v-if="page !== 'publish'" class="button primary writer" href="/blog-edit.html">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M13 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M17.5 3.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4Z"/>
+              </svg>写笔记
+            </a>
+            <a v-if="user" class="notice-link" href="/info.html?tab=inbox" :aria-label="'消息中心' + (inboxUnread ? '，' + inboxUnread + ' 条未读' : '')">
+              <i class="el-icon-bell" aria-hidden="true"></i><b v-if="inboxUnread"></b>
+            </a>
+            <a v-if="user" class="portrait" href="/info.html" :aria-label="'个人主页：' + user.nickName">
+              <app-image :src="user.icon || '/assets/avatar.svg'" :author-id="user.id" alt=""></app-image>
+            </a>
+            <a v-else-if="page !== 'login'" class="enter" :href="loginLink">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8.5 6 0 0 1 16 0v1"/></svg>登录
+            </a>
+          </div>
         </div>
-      </div>
+      </header>
 
       <main id="main" class="page-shell">
         <template v-if="page === 'home'">
-          <div class="features">
-            <section class="lake">
-              <span class="edition"><i class="el-icon-sunny" aria-hidden="true"></i> 杭州 · 周末指南</span>
-              <h1>去湖边，逛小店</h1>
-              <p>从一杯咖啡开始，慢慢逛遍杭州。</p>
-              <a href="/shop-list.html?type=5">找家咖啡馆 <i class="el-icon-right" aria-hidden="true"></i></a>
-            </section>
-            <a class="coupon-pick" :href="homeOffer ? '/shop-detail.html?id=' + homeOffer.shopId + '#coupons' : '/vouchers.html'">
-              <span class="edition">本期福利</span>
-              <h2>{{ homeOffer ? homeOffer.title : '发现到店优惠' }}</h2>
-              <p v-if="homeOffer">{{ homeOffer.subTitle || '到店消费时使用' }}</p>
-              <span class="pick-link">去领券 <i class="el-icon-right" aria-hidden="true"></i></span>
-            </a>
-          </div>
+          <guide-cover></guide-cover>
 
           <section class="discovery" aria-label="城市发现">
             <div class="view-switch">
               <div class="channels" role="group" aria-label="发现频道">
-                <button v-for="(name,key) in {hot:'热门笔记',follow:'关注动态',picks:'为你推荐',score:'高分店铺',heat:'热度榜'}"
+                <button v-for="(name,key) in {hot:'热门笔记',picks:'为你推荐',follow:'关注动态',score:'高分店铺',heat:'热度榜'}"
                   :key="key" :aria-pressed="String(homeView === key)" :disabled="blogLoading"
                   @click="changeFeed(key)">{{ name }}</button>
               </div>
               <div v-if="['hot','follow'].includes(homeView)" class="density" role="group" aria-label="笔记布局">
-                <button :aria-pressed="String(!compactFeed)" aria-label="网格显示" @click="compactFeed=false"><i class="el-icon-menu" aria-hidden="true"></i></button>
-                <button :aria-pressed="String(compactFeed)" aria-label="列表显示" @click="compactFeed=true"><i class="el-icon-s-unfold" aria-hidden="true"></i></button>
+                <button :aria-pressed="String(!compactFeed)" aria-label="网格显示" @click="compactFeed=false"><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="1" y="1" width="8" height="8" rx="2"/><rect x="11" y="1" width="8" height="8" rx="2"/><rect x="1" y="11" width="8" height="8" rx="2"/><rect x="11" y="11" width="8" height="8" rx="2"/></svg></button>
+                <button :aria-pressed="String(compactFeed)" aria-label="列表显示" @click="compactFeed=true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" aria-hidden="true"><path d="M2 4h1m4 0h11M2 10h1m4 0h11M2 16h1m4 0h11"/></svg></button>
               </div>
               <a v-else class="all-shops" href="/shop-list.html">全部好店 <i class="el-icon-right" aria-hidden="true"></i></a>
             </div>
@@ -118,7 +106,7 @@
               <div v-if="homeView === 'score'">
                 <p v-if="!homeShops.length" role="status">{{ asideError || (loading ? '正在读取店铺…' : '暂时没有店铺上榜。') }}</p>
                 <a v-for="shop in homeShops" :key="shop.id" class="mini-shop" :href="'/shop-detail.html?id=' + shop.id">
-                  <app-image :src="images(shop.images)[0]" :alt="shop.name"></app-image>
+                  <app-image :src="images(shop.images)[0]" :shop-id="shop.id" :alt="shop.name"></app-image>
                   <div>
                     <h3>{{ shop.name }}</h3>
                     <div class="mini-rating">
@@ -131,6 +119,11 @@
               </div>
             </div>
           </section>
+          <a v-if="homeOffer" class="spotlight-voucher" :href="'/shop-detail.html?id=' + homeOffer.shopId + '#coupons'">
+            <i class="el-icon-tickets" aria-hidden="true"></i>
+            <strong>{{ homeOffer.title }}</strong><span>{{ homeOffer.subTitle }}</span>
+            <b>查看优惠 <i class="el-icon-right" aria-hidden="true"></i></b>
+          </a>
         </template>
 
         <shop-explorer v-else-if="page === 'shops'" :api="requestApi" :types="types"
@@ -144,11 +137,11 @@
           </div>
           <section class="storefront">
             <div class="store-picture">
-              <app-image :src="shopPictures[galleryIndex]" :alt="shop.name" eager="true"></app-image>
+              <app-image :src="shopPictures[galleryIndex]" :shop-id="shop.id" :alt="shop.name" eager="true"></app-image>
               <div v-if="shopPictures.length > 1" class="store-photos">
                 <button v-for="(picture,i) in shopPictures" :key="i" @click="galleryIndex=i"
                   :aria-pressed="String(galleryIndex===i)" :aria-label="'查看第 ' + (i+1) + ' 张店铺照片'">
-                  <app-image :src="picture" alt=""></app-image>
+                  <app-image :src="picture" :shop-id="shop.id" alt=""></app-image>
                 </button>
               </div>
             </div>
@@ -206,7 +199,7 @@
           <article class="note-layout">
             <div class="note-gallery">
               <app-image
-                :src="blogPictures[galleryIndex]"
+                :src="blogPictures[galleryIndex]" :shop-id="blog.shopId"
                 :alt="blog.title"
                 eager="true"
               ></app-image>
@@ -218,7 +211,7 @@
                   :aria-label="'查看第 ' + (index + 1) + ' 张照片'"
                   @click="galleryIndex = index"
                 >
-                  <app-image :src="picture" alt=""></app-image>
+                  <app-image :src="picture" :shop-id="blog.shopId" alt=""></app-image>
                 </button>
               </div>
             </div>
@@ -226,7 +219,7 @@
               <div class="note-author">
                 <a class="author" :href="'/other-info.html?id=' + blog.userId"
                   ><app-image
-                    :src="blog.icon || '/assets/avatar.svg'"
+                    :src="blog.icon || '/assets/avatar.svg'" :author-id="blog.userId"
                     alt=""
                   ></app-image>
                   <div>
@@ -273,7 +266,7 @@
               <div v-if="likedBy.length" class="likers">
                 <span>喜欢这篇笔记的人</span>
                 <a v-for="person in likedBy" :key="person.id" :href="'/other-info.html?id=' + person.id" :title="person.nickName">
-                  <app-image :src="person.icon || '/assets/avatar.svg'" :alt="person.nickName"></app-image>
+                  <app-image :src="person.icon || '/assets/avatar.svg'" :author-id="person.id" :alt="person.nickName"></app-image>
                 </a>
               </div>
             </div>
@@ -366,7 +359,7 @@
           <section class="profile-banner">
             <div class="profile-identity">
               <app-image
-                :src="profileUser.icon || '/assets/avatar.svg'"
+                :src="profileUser.icon || '/assets/avatar.svg'" :author-id="profileUser.id"
                 alt=""
               ></app-image>
               <div>

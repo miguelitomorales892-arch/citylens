@@ -8,7 +8,7 @@
 .admin-catalog .admin-head { flex-wrap: wrap; gap: 12px; }
 .admin-catalog small {
   display: block;
-  color: #667971;
+  color: var(--muted);
   font-size: 12px;
   font-weight: 400;
 }
@@ -24,7 +24,7 @@
 .catalog-search input, .catalog-search select {
   min-width: 0;
   width: 100%;
-  border: 1px solid #d6e0d8;
+  border: 1px solid #d2d8e4;
   border-radius: 8px;
   background: #fff;
   color: inherit;
@@ -39,7 +39,7 @@
 .catalog-shops td, .catalog-shops th { white-space: normal; }
 .catalog-shops td strong { font-weight: 600; }
 .catalog-shops td small { margin-top: 3px; }
-.catalog-shops tbody tr:hover { background: #f9faf7; }
+.catalog-shops tbody tr:hover { background: #f9faff; }
 .catalog-name {
   display: flex;
   align-items: center;
@@ -55,14 +55,14 @@
   font-size: 12px;
   padding: 3px 9px;
   border-radius: 6px;
-  color: #195846;
-  background: #e4f3e7;
+  color: #284bb6;
+  background: var(--soft);
 }
-.catalog-chip.muted { background: #f0f0e9; color: #606455; }
+.catalog-chip.muted { background: #f0f2f6; color: var(--muted); }
 .catalog-link {
   padding: 5px 0;
   border: none;
-  color: #156452;
+  color: #2049da;
   background: transparent;
   font-weight: 600;
   white-space: nowrap;
@@ -108,18 +108,18 @@
 .catalog-covers button {
   position: relative;
   background: white;
-  color: #51685f;
+  color: #4d5872;
   border: 2px solid transparent;
   border-radius: 8px;
   padding: 3px;
   font-size: 12px;
 }
 .catalog-covers button[aria-pressed="true"] {
-  border-color: #1d614e;
-  background: #e4f3e7;
-  color: #103f38;
+  border-color: var(--accent);
+  background: var(--soft);
+  color: #2049da;
 }
-.catalog-covers button:hover:not(:disabled) { border-color: #659981; }
+.catalog-covers button:hover:not(:disabled) { border-color: #7791dc; }
 .catalog-covers img {
   width: 100%;
   aspect-ratio: 1.3;
@@ -131,7 +131,7 @@
   position: absolute;
   right: 4px;
   top: 4px;
-  background: #103f38;
+  background: #2049da;
   color: white;
   width: 21px;
   line-height: 21px;
@@ -139,14 +139,14 @@
 }
 .catalog-choice { display: flex; gap: 9px; }
 .catalog-choice button {
-  background: #f4f6f2;
-  color: #495d55;
+  background: #f5f7fc;
+  color: #454e65;
   border: 1px solid transparent;
   border-radius: 9px;
   padding: 9px 20px;
   font-size: 14px;
 }
-.catalog-choice button[aria-pressed="true"] { color: #103f38; background: #e2f1df; border-color: #497961; font-weight: 600; }
+.catalog-choice button[aria-pressed="true"] { color: #2049da; background: var(--soft); border-color: var(--accent); font-weight: 600; }
 .catalog-zone { align-self: center; }
 .catalog-ticket {
   display: grid;
@@ -154,12 +154,12 @@
   gap: 22px;
   padding-block: 18px;
   align-items: center;
-  border-top: 1px solid #e4e9e2;
+  border-top: 1px solid var(--line);
 }
 .catalog-ticket:first-of-type { margin-top: 14px; }
 .catalog-ticket h3 { margin: 3px 0; font-size: 17px; }
-.catalog-ticket p, .catalog-ticket summary { font-size: 13px; color: #536960; margin-block: 5px; white-space: pre-wrap; }
-.catalog-ticket summary { cursor: pointer; color: #156452; }
+.catalog-ticket p, .catalog-ticket summary { font-size: 13px; color: #545f76; margin-block: 5px; white-space: pre-wrap; }
+.catalog-ticket summary { cursor: pointer; color: #2049da; }
 .catalog-face {
   padding: 20px 6px;
   text-align: center;
@@ -182,7 +182,7 @@
     grid-template-columns: minmax(0,1fr) auto;
     gap: 8px 12px;
     align-items: center;
-    border-top: 1px solid #e4e9e2;
+    border-top: 1px solid var(--line);
     padding: 14px 0;
   }
   .admin-catalog .catalog-shops td { border: 0; padding: 0; }
@@ -191,10 +191,10 @@
   .catalog-shops td:nth-child(3) strong, .catalog-shops td:nth-child(3) small {
     display: inline;
     font-size: 12px;
-    color: #64766e;
+    color: var(--muted);
     margin-right: 5px;
   }
-  .catalog-shops td:nth-child(4)::before { content: "人均 "; font-size: 12px; color: #64766e; }
+  .catalog-shops td:nth-child(4)::before { content: "人均 "; font-size: 12px; color: var(--muted); }
   .catalog-ticket { grid-template-columns: 102px minmax(0,1fr); gap: 12px; }
   .catalog-status { grid-column: 1 / -1; display: flex; align-items: center; justify-content: flex-end; }
   .catalog-shops .catalog-links { gap: 11px; }

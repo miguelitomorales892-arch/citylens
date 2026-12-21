@@ -1,3 +1,4 @@
+import { GuideCover } from "./city-guide.js";
 import { createApi, images, imagePath, money, safeReturn } from "./api.js";
 import { followReservation, reservationMessages } from "./reservation.js";
 import { OrderHistory, orderStatusName } from "./order-history.js";
@@ -54,7 +55,7 @@ const api = createApi({
 app = new Vue({
   el: "#app",
   components: {
-    ShopExplorer, DailySign, AuthorConnections, ProfileBio, ProfileInterests,
+    GuideCover, ShopExplorer, DailySign, AuthorConnections, ProfileBio, ProfileInterests,
     OrderHistory, SandboxPayment, MerchantRedeem, VoucherActions, BlogComments,
     InboxPage, InboxOrder, ShopRecommendations, ShopRanking, MerchantDashboard,
   },
@@ -71,13 +72,13 @@ app = new Vue({
     typesError: false,
     catalogUrl: location.pathname + location.search,
     navigation: [
-      { key: "home", label: "城市发现", url: "/", icon: "house" },
-      { key: "shops", label: "发现好店", url: "/shop-list.html", icon: "map-location" },
+      { key: "home", label: "发现", url: "/", icon: "house" },
+      { key: "shops", label: "找店", url: "/shop-list.html", icon: "map-location" },
       { key: "publish", label: "写笔记", url: "/blog-edit.html", icon: "plus" },
       { key: "vouchers", label: "领券中心", url: "/vouchers.html", icon: "tickets" },
       { key: "orders", label: "我的订单", url: "/orders.html", icon: "document" },
       { key: "inbox", label: "消息中心", url: "/info.html?tab=inbox", icon: "bell" },
-      { key: "profile", label: "个人主页", url: "/info.html", icon: "user" },
+      { key: "profile", label: "我的", url: "/info.html", icon: "user" },
     ],
     canCopy: !!navigator.clipboard?.writeText,
     loading: true,
@@ -458,6 +459,7 @@ app = new Vue({
           });
         }
         this.blogs = this.blogs.concat(endpoint === "/blog/hot" ? spreadCovers(rows) : rows);
+        if (this.page === "home" && rows.length) this.labelPlaces(rows);
         // 普通列表每页 10 条，关注流采用独立的时间游标，不能共用页长规则。
         this.blogHasMore = endpoint === "/blog/of/follow" ? rows.length > 0 : rows.length >= 10;
         this.blogPage += 1;
@@ -469,6 +471,18 @@ app = new Vue({
         this.pageError = error.message;
       } finally {
         this.blogLoading = false;
+      }
+    },
+    async labelPlaces(rows) {
+      // 门店名仅用于标注笔记来源。按批次补查，不逐篇访问详情或计入浏览统计。
+      const ids = [...new Set(rows.map(note => note.shopId).filter(Boolean))];
+      if (!ids.length) return;
+      try {
+        const { data } = await api("/shop/batch", { params: { ids: ids.join(",") }, quiet: true });
+        const names = new Map(data.map(shop => [String(shop.id), shop.name]));
+        rows.forEach(note => this.$set(note, "placeName", names.get(String(note.shopId))));
+      } catch {
+        // 补充信息暂时不可用时，笔记本身仍可阅读。
       }
     },
     async like(blog) {
