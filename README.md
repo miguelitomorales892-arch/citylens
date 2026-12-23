@@ -1,12 +1,14 @@
 <div align="center">
 
-<h1><img src="frontend/assets/favicon.svg" width="32" alt=""> 觅城 · CityLens</h1>
+<h1><img src="frontend/assets/favicon.svg" width="32" alt=""> 觅城 · CityLens Agent v1.0.1</h1>
 
-**从一篇探店笔记找到街角小店，或问一句「人均 100 元以内，附近有什么好吃的？」**
+**从一篇探店笔记找到街角小店，或告诉「问问觅城」你的预算，再追问「第二家在哪里」。**
 
 ![Java 21、Spring Boot 4、MySQL、Redis、RocketMQ、Kafka、Vue](docs/readme/stack.svg)
 
-[**一键启动**](#快速开始)　·　[**助手使用指南**](agent/README.md)　·　[**模型密钥**](#模型密钥与自动降级)　·　[**界面演示**](#界面演示)　·　[**下载完整源码**](https://github.com/miguelitomorales892-arch/citylens/archive/refs/heads/main.zip)
+**Python 3.12 · FastAPI · LangGraph · Milvus 2.6.10**
+
+[**一键启动**](#快速开始)　·　[**助手使用指南**](agent/README.md)　·　[**模型密钥**](#模型密钥与自动降级)　·　[**界面演示**](#界面演示)　·　[**版本说明**](https://github.com/miguelitomorales892-arch/citylens/releases/tag/agent-v1.0.1)　·　[**下载 v1.0.1 源码**](https://github.com/miguelitomorales892-arch/citylens/archive/refs/tags/agent-v1.0.1.zip)
 
 [项目功能](#项目功能) · [系统架构](#系统架构) · [管理后台](#管理后台) · [抢券与履约](#抢券与履约) · [缓存与消息](#缓存与消息) · [压测与故障恢复](#压测与故障恢复) · [构建与测试](#构建与测试)
 
@@ -16,7 +18,7 @@
 
 **在仓库根目录运行 `node dev/start.mjs` 即可启动整套应用。** 网页、Java 业务服务、Python 助手、Milvus 和业务中间件一起部署，示例数据和向量索引自动初始化。没有模型密钥也能运行。你可以直接逛店、领券和查订单，想对话找店时再打开首页的「问问觅城」。
 
-本页对应 `main` 分支。[首个 1.0 发布包](https://github.com/miguelitomorales892-arch/citylens/releases/tag/agent-v1.0.0)保留当时的关键词检索配置。要体验自动建库和混合检索，请使用上方的完整源码。
+**v1.0.1 新增笔记混合检索。** 助手将关键词结果与 Milvus 向量结果按门店合并，再核对原文。首次启动自动建库，之后校验并复用索引。DeepSeek 和百炼可分别配置，留空时使用本地规则和本地特征向量。
 
 ## 体验「问问觅城」
 
@@ -122,7 +124,7 @@ flowchart LR
 
 ## 快速开始
 
-准备运行 Linux 容器的 Docker、Compose v2 和 Node.js 18 或更高版本。部分镜像使用 Linux AMD64，首次构建需要联网下载镜像、Maven 和 Python 依赖。宿主机无需单独安装 JDK、Python、数据库或 Milvus。使用 [源码 ZIP](https://github.com/miguelitomorales892-arch/citylens/archive/refs/heads/main.zip) 时，解压后进入含有 `pom.xml` 的根目录，直接运行第三条命令。
+准备运行 Linux 容器的 Docker、Compose v2 和 Node.js 18 或更高版本。部分镜像使用 Linux AMD64，首次构建需要联网下载镜像、Maven 和 Python 依赖。宿主机无需单独安装 JDK、Python、数据库或 Milvus。使用 [v1.0.1 源码 ZIP](https://github.com/miguelitomorales892-arch/citylens/archive/refs/tags/agent-v1.0.1.zip) 时，解压后进入含有 `pom.xml` 的根目录，直接运行第三条命令。
 
 > [!TIP]
 > 若 8080 或 8081 已被占用，或希望首次建库就使用百炼，先在项目根目录运行 `node dev/init-env.mjs`。在 `.env` 中将 `CITYLENS_WEB_PORT` 和 `CITYLENS_API_PORT` 改为空闲端口，按需填写下方密钥，再执行启动命令。
@@ -339,7 +341,7 @@ sequenceDiagram
 
 ## 构建与测试
 
-当前主线已通过 **750 项自动化测试**，包括 Java 218 项、前端 159 项、Python 373 项。[启动测试](agent/tests/model/test_startup.py)覆盖两把密钥的四种组合、冷启动重试、准备期间的关键词回退，以及向量接口报错后避免重复计费请求。在线模型接口在自动化测试中使用模拟响应。
+v1.0.1 已通过 **750 项自动化测试**，包括 Java 218 项、前端 159 项、Python 373 项。[启动测试](agent/tests/model/test_startup.py)覆盖两把密钥的四种组合、冷启动重试、准备期间的关键词回退，以及向量接口报错后避免重复计费请求。在线模型接口在自动化测试中使用模拟响应。
 
 使用 JDK 21、Maven 3.9 和 Node.js 18+。前端依赖在本地提供，无需先执行 `npm install`。[Python 离线测试](agent/README.md#离线测试)另需 Python 3.12 和 uv。
 

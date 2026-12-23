@@ -1,4 +1,6 @@
-# CityLens Agent 1.0 · 问问觅城
+# CityLens Agent v1.0.1 · 问问觅城
+
+[v1.0.1 版本说明](https://github.com/miguelitomorales892-arch/citylens/releases/tag/agent-v1.0.1) · [下载完整源码](https://github.com/miguelitomorales892-arch/citylens/archive/refs/tags/agent-v1.0.1.zip) · [整站快速开始](../README.md#快速开始)
 
 在觅城首页告诉助手想吃什么、预算多少，再追问某家店的位置、笔记和优惠券。已有订单时，也能核对自己提交的抢券请求走到了哪一步。助手只查询和解释业务记录。领券、下单、支付、核销及退款仍由本人或有权限的人员在对应页面操作。
 
@@ -155,7 +157,7 @@ const body = {
 
 ### Java 与 Python
 
-内部协议使用独立的服务令牌和 `Authorization: Bearer` 认证。请求携带关联编号，规划和检索请求还带有剩余时间预算。Python 不直连业务数据库，也不接收浏览器指定的任意工具调用。产品版本 1.0、Python 包版本和内部协议 v2 各自独立编号。
+内部协议使用独立的服务令牌和 `Authorization: Bearer` 认证。请求携带关联编号，规划和检索请求还带有剩余时间预算。Python 不直连业务数据库，也不接收浏览器指定的任意工具调用。产品版本 v1.0.1、Python 包版本和内部协议 v2 各自独立编号。
 
 | 从哪里读 | 重点 |
 | --- | --- |
