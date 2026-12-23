@@ -1,5 +1,6 @@
 package com.citylens.analytics;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -20,6 +21,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
@@ -92,6 +94,49 @@ class KafkaBehaviorIntegrationTest {
       Thread.sleep(100);
     }
     fail("真实 Kafka 消费未在 30 秒内完成");
+  }
+
+  @Test
+  void redriveSkipsLockedEventsAndOnlyRequeuesMissingAcknowledgements() {
+    String locked = UUID.randomUUID().toString();
+    String missing = UUID.randomUUID().toString();
+    String received = UUID.randomUUID().toString();
+    String state = "SELECT state FROM tb_behavior_outbox WHERE event_id=?";
+    try (var workers = Executors.newVirtualThreadPerTaskExecutor()) {
+      for (String id : List.of(locked, missing, received)) {
+        jdbc.update(
+            "INSERT INTO tb_behavior_outbox(event_id,shop_id,payload,state,sent_at)"
+                + " VALUES(?,1,'{}','SENT','2000-01-01')",
+            id);
+      }
+      jdbc.update(
+          "INSERT INTO tb_behavior_event(event_id,shop_id,action,occurred_at_ms,bucket_ms)"
+              + " VALUES(?,1,'VISIT',1,0)",
+          received);
+      tx.executeWithoutResult(
+          holder -> {
+            jdbc.queryForObject(state + " FOR UPDATE", String.class, locked);
+            var attempt =
+                workers.submit(
+                    () ->
+                        tx.executeWithoutResult(
+                            status -> {
+                              journal.redriveMissingAnalyticsEvents();
+                              assertEquals(
+                                  "SENT", jdbc.queryForObject(state, String.class, locked));
+                              assertEquals(
+                                  "PENDING", jdbc.queryForObject(state, String.class, missing));
+                              assertEquals(
+                                  "SENT", jdbc.queryForObject(state, String.class, received));
+                              status.setRollbackOnly();
+                            }));
+            assertDoesNotThrow(() -> attempt.get(5, TimeUnit.SECONDS));
+          });
+    } finally {
+      jdbc.update("DELETE FROM tb_behavior_event WHERE event_id=?", received);
+      jdbc.update(
+          "DELETE FROM tb_behavior_outbox WHERE event_id IN (?,?,?)", locked, missing, received);
+    }
   }
 
   @Test

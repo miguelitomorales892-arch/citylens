@@ -1,7 +1,9 @@
 package com.citylens.reliability;
 
 import static com.citylens.utils.RedisConstants.LOGIN_USER_KEY;
+import static com.citylens.utils.RedisConstants.LOGIN_USER_TTL;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -54,6 +56,43 @@ class AdminAccessIntegrationTest {
     if (!keys.isEmpty()) {
       redis.delete(keys);
     }
+  }
+
+  @Test
+  void refreshUsesTheExistingLoginHashAndTtlWithoutRenewingInvalidSessions() {
+    String token = session(ADMIN_ID);
+    String key = LOGIN_USER_KEY + token;
+    redis.opsForHash().putAll(key, Map.of("nickName", "测试用户", "icon", "/avatars/1"));
+    http.get()
+        .uri("/user/me")
+        .header("authorization", token)
+        .exchange()
+        .expectStatus()
+        .isOk()
+        .expectBody()
+        .jsonPath("$.data.nickName")
+        .isEqualTo("测试用户")
+        .jsonPath("$.data.icon")
+        .isEqualTo("/avatars/1");
+    long seconds = redis.getExpire(key);
+    long expected = Duration.ofMinutes(LOGIN_USER_TTL).toSeconds();
+    assertTrue(seconds > expected - 60 && seconds <= expected);
+    String invalid = session("0");
+    http.get()
+        .uri("/user/me")
+        .header("authorization", invalid)
+        .exchange()
+        .expectStatus()
+        .isUnauthorized();
+    long invalidSeconds = redis.getExpire(LOGIN_USER_KEY + invalid);
+    assertTrue(invalidSeconds > 0 && invalidSeconds <= 120);
+    redis.delete(key);
+    http.get()
+        .uri("/user/me")
+        .header("authorization", token)
+        .exchange()
+        .expectStatus()
+        .isUnauthorized();
   }
 
   @Test

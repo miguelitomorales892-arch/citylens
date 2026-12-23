@@ -73,17 +73,38 @@
         VALUES(#{eventId},#{shopId},#{payload})
     </insert>
 
-    <select id="selectClaimableEvents" resultType="map">
-        SELECT *
-        FROM tb_behavior_outbox
-        WHERE (state='PENDING' AND next_attempt_at&lt;=NOW(3)) OR (state='SENDING' AND lease_until&lt;NOW(3))
+    <sql id="eventIds">
+        <choose>
+            <when test="ids != null and !ids.isEmpty()">
+                event_id IN
+                <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+            </when>
+            <otherwise>1=0</otherwise>
+        </choose>
+    </sql>
+
+    <sql id="claimable">
+        ((state='PENDING' AND next_attempt_at&lt;=NOW(3)) OR (state='SENDING' AND lease_until&lt;NOW(3)))
+    </sql>
+
+    <!-- 到期索引只做普通读取。候选多取一批，跳过在途认领后每轮最多仍发送 10 条。 -->
+    <select id="selectClaimableEvents" resultType="String">
+        SELECT event_id FROM tb_behavior_outbox
+        WHERE <include refid="claimable"/>
+        ORDER BY created_at,event_id LIMIT #{limit}
+    </select>
+
+    <!-- 只从主键读取并锁定当前记录，不能沿状态索引锁住其他订单的插入区间。 -->
+    <select id="lockClaimableEvents" resultType="map">
+        SELECT event_id,payload,attempts FROM tb_behavior_outbox FORCE INDEX (PRIMARY)
+        WHERE <include refid="eventIds"/> AND <include refid="claimable"/>
         ORDER BY created_at,event_id LIMIT 10 FOR UPDATE SKIP LOCKED
     </select>
 
-    <update id="claimEvent">
-        UPDATE tb_behavior_outbox
+    <update id="claimEvents">
+        UPDATE tb_behavior_outbox FORCE INDEX (PRIMARY)
         SET state='SENDING',lease_owner=#{leaseOwner},lease_until=TIMESTAMPADD(SECOND,60,NOW())
-        WHERE event_id=#{eventId}
+        WHERE <include refid="eventIds"/> AND <include refid="claimable"/>
     </update>
 
     <update id="renewLease">
@@ -104,12 +125,29 @@
         WHERE event_id=#{eventId} AND state='SENDING' AND lease_owner=#{leaseOwner}
     </update>
 
-    <update id="redriveMissingEvents">
-        UPDATE tb_behavior_outbox
-        SET state='PENDING',next_attempt_at=NOW(3),sent_at=NULL
-        WHERE state='SENT' AND sent_at&lt;TIMESTAMPADD(MINUTE,-5,NOW(3)) AND NOT EXISTS (SELECT 1
+    <sql id="missing">
+        state='SENT' AND sent_at&lt;TIMESTAMPADD(MINUTE,-5,NOW(3)) AND NOT EXISTS (SELECT 1
         FROM tb_behavior_event e
-        WHERE e.event_id=tb_behavior_outbox.event_id) LIMIT 200
+        WHERE e.event_id=tb_behavior_outbox.event_id)
+    </sql>
+
+    <select id="selectMissingEvents" resultType="String">
+        SELECT event_id FROM tb_behavior_outbox
+        WHERE <include refid="missing"/>
+        ORDER BY sent_at,event_id LIMIT 200
+    </select>
+
+    <select id="lockMissingEvents" resultType="String">
+        SELECT event_id FROM tb_behavior_outbox FORCE INDEX (PRIMARY)
+        WHERE <include refid="eventIds"/>
+        ORDER BY event_id FOR UPDATE SKIP LOCKED
+    </select>
+
+    <!-- 只重置成功加锁且仍未收到消费回执的旧消息，保留事件号供消费端去重。 -->
+    <update id="redriveMissingEvents">
+        UPDATE tb_behavior_outbox FORCE INDEX (PRIMARY)
+        SET state='PENDING',next_attempt_at=NOW(3),sent_at=NULL
+        WHERE <include refid="eventIds"/> AND <include refid="missing"/>
     </update>
 
     <select id="countPendingEvents" resultType="Long">

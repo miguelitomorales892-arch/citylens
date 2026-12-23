@@ -148,3 +148,12 @@
 | --- | --- | --- |
 | GET | `/actuator/health` | 基础健康检查，匿名可读 |
 | GET | `/actuator/prometheus` | 监控采集，使用独立的 Bearer 凭据或管理员会话 |
+
+## 对话助手（组合版）
+
+登录后使用本人会话，关闭时入口不可用。消息和结构化动作互斥。GET 仅回查本轮，禁止缓存或自动重发问题。
+
+| 方法 | 路径 | 用途 |
+| --- | --- | --- |
+| POST | `/agent/turns` | [提交一轮消息或页面动作](../src/main/java/com/citylens/controller/AgentTurnController.java) |
+| GET | `/agent/turns/{clientTurnId}` | [查询本人轮次进度或最新结果](../src/main/java/com/citylens/controller/AgentTurnController.java) |

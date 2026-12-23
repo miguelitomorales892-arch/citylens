@@ -1,13 +1,17 @@
 package com.citylens.analytics;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.citylens.mapper.BehaviorMapper;
 import com.citylens.service.impl.BehaviorAggregationServiceImpl;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -17,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootTest(
     properties = {
@@ -26,6 +31,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 class BehaviorAggregationIntegrationTest {
   @Autowired JdbcTemplate jdbc;
   @Autowired BehaviorAggregationServiceImpl aggregation;
+  @Autowired BehaviorMapper mapper;
+  @Autowired TransactionTemplate transactions;
 
   @BeforeEach
   void isolate() {
@@ -38,6 +45,93 @@ class BehaviorAggregationIntegrationTest {
 
   private static BehaviorEvent event(String id, Long user, String action, long time) {
     return new BehaviorEvent(id, 1, user, action, time);
+  }
+
+  @Test
+  void scanningDueEventsDoesNotBlockAnotherOrderFromAppendingAnEvent() {
+    String first = UUID.randomUUID().toString();
+    String next = UUID.randomUUID().toString();
+    String insert =
+        "INSERT INTO tb_behavior_outbox(event_id,shop_id,payload,next_attempt_at,created_at)"
+            + " VALUES(?,1,'{}',?,'2000-01-01')";
+    try (var workers = Executors.newVirtualThreadPerTaskExecutor()) {
+      jdbc.update(insert, first, "2000-01-01");
+      transactions.executeWithoutResult(
+          tx -> {
+            // 保持扫描事务开启，另一连接向到期索引的相邻区间插入，不能等本次认领提交。
+            List<String> candidates = mapper.selectClaimableEvents(20);
+            assertTrue(candidates.contains(first));
+            assertFalse(mapper.lockClaimableEvents(List.of(first)).isEmpty());
+            Future<Integer> write =
+                workers.submit(() -> jdbc.update(insert, next, "2000-01-02"));
+            assertEquals(1, assertDoesNotThrow(() -> write.get(5, TimeUnit.SECONDS)));
+          });
+    } finally {
+      jdbc.update("DELETE FROM tb_behavior_outbox WHERE event_id IN (?,?)", first, next);
+    }
+  }
+
+  @Test
+  void staleClaimAndPreviousOwnerCannotOverwriteALiveLeaseOrCompletedEvent() {
+    String id = UUID.randomUUID().toString();
+    try {
+      jdbc.update(
+          "INSERT INTO tb_behavior_outbox(event_id,shop_id,payload,state,lease_owner,lease_until)"
+              + " VALUES(?,1,'{}','SENDING','old',TIMESTAMPADD(SECOND,-1,NOW(3)))",
+          id);
+      List<String> ids = List.of(id);
+      assertEquals(1, mapper.claimEvents("new", ids));
+      assertTrue(mapper.lockClaimableEvents(ids).isEmpty());
+      assertEquals(0, mapper.claimEvents("late", ids));
+      assertEquals(0, mapper.renewLease(id, "old"));
+      assertEquals(0, mapper.markSent(id, "old"));
+      assertEquals(0, mapper.recordSendFailure("PENDING", 1, "late", 1L, id, "old"));
+      assertEquals(1, mapper.markSent(id, "new"));
+      assertEquals(0, mapper.claimEvents("late", ids));
+      jdbc.update(
+          "UPDATE tb_behavior_outbox SET state='PENDING',next_attempt_at=TIMESTAMPADD(HOUR,1,NOW())"
+              + " WHERE event_id=?",
+          id);
+      assertEquals(0, mapper.claimEvents("early", ids));
+    } finally {
+      jdbc.update("DELETE FROM tb_behavior_outbox WHERE event_id=?", id);
+    }
+  }
+
+  @Test
+  void anotherWorkerSkipsClaimedRowsAndCanTakeTheNextBatch() {
+    String prefix = UUID.randomUUID().toString();
+    List<String> ids = new ArrayList<>();
+    try (var workers = Executors.newVirtualThreadPerTaskExecutor()) {
+      for (int i = 0; i < 20; i++) {
+        String id = prefix + "-" + i;
+        ids.add(id);
+        mapper.insertOutboxEvent(id, 1L, "{}");
+      }
+      transactions.executeWithoutResult(
+          tx -> {
+            List<Map<String, Object>> first = mapper.lockClaimableEvents(ids.subList(0, 10));
+            assertEquals(10, first.size());
+            var other =
+                workers.submit(
+                    () ->
+                        transactions.execute(
+                            task -> {
+                              var batch = mapper.lockClaimableEvents(ids);
+                              return batch.stream()
+                                  .map(row -> (String) row.get("event_id"))
+                                  .toList();
+                            }));
+            var second = assertDoesNotThrow(() -> other.get(5, TimeUnit.SECONDS));
+            assertEquals(10, second.size());
+            assertTrue(second.containsAll(ids.subList(10, 20)));
+          });
+      assertEquals(10, mapper.lockClaimableEvents(ids).size());
+      assertTrue(mapper.lockClaimableEvents(List.of()).isEmpty());
+      assertEquals(0, mapper.claimEvents("empty", List.of()));
+    } finally {
+      jdbc.update("DELETE FROM tb_behavior_outbox WHERE event_id LIKE ?", prefix + "-%");
+    }
   }
 
   @Test

@@ -13,6 +13,8 @@ import cn.hutool.core.util.RandomUtil;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.citylens.auth.EmailChallenge;
 import com.citylens.auth.SmsVerificationSender;
+import com.citylens.config.LoginRedis;
+import com.citylens.config.LoginRedis.Step;
 import com.citylens.dto.EmailRequest;
 import com.citylens.dto.LoginFormDTO;
 import com.citylens.dto.Result;
@@ -21,7 +23,6 @@ import com.citylens.entity.User;
 import com.citylens.mapper.EmailMapper;
 import com.citylens.mapper.UserMapper;
 import com.citylens.reliability.RateLimiter;
-import com.citylens.reliability.RedisScripts;
 import com.citylens.service.IUserService;
 import com.citylens.utils.RegexUtils;
 import com.citylens.utils.SystemConstants;
@@ -30,7 +31,7 @@ import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpSession;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.Collections;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -39,7 +40,6 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.redis.connection.BitFieldSubCommands;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
 
 // MyBatis-Plus 3.5.17 将 ServiceImpl 移到 spring.service 包，继续复用原有的 Mapper 和事务支持。
@@ -69,8 +69,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
   @Resource
   private RateLimiter rateLimiter;
 
-  private static final DefaultRedisScript<Long> CONSUME_CODE =
-      RedisScripts.number("consume-code.lua");
+  @Resource
+  private LoginRedis loginRedis;
 
   @Override
   public Result sendCode(String phone, HttpSession session) {
@@ -79,16 +79,18 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
       // 2.如果不符合，返回错误信息
       return Result.fail("手机号格式错误！");
     }
-    if (!rateLimiter.allow("code-phone:" + phone, 1, 60000)) {
+    if (!rateLimiter.allowLogin("code-phone:" + phone, 1, 60000)) {
       return Result.fail("请一分钟后再获取验证码");
     }
     // 3.符合，生成验证码
     String code = RandomUtil.randomNumbers(6);
 
     // 手机登录采用独立的 Redis 键和两分钟有效期，邮箱绑定和登录另用独立的键。
-    stringRedisTemplate
-        .opsForValue()
-        .set(LOGIN_CODE_KEY + phone, code, LOGIN_CODE_TTL, TimeUnit.MINUTES);
+    loginRedis.execute(
+        Step.PHONE_ISSUE,
+        List.of(LOGIN_CODE_KEY + phone),
+        code,
+        Long.toString(TimeUnit.MINUTES.toSeconds(LOGIN_CODE_TTL)));
 
     // 未接短信时仅在本地 Redis 中演示，不能把验证码写进日志或返回给请求者。
     sms.ifAvailable(channel -> channel.send(phone, code));
@@ -104,16 +106,13 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
       // 2.如果不符合，返回错误信息
       return Result.fail("手机号格式错误！");
     }
-    if (!rateLimiter.allow("login-phone:" + phone, 5, 120000)) {
+    if (!rateLimiter.allowLogin("login-phone:" + phone, 5, 120000)) {
       return Result.fail("尝试次数过多，请稍后重试");
     }
     String code = loginForm.getCode();
     if (code == null
         || !code.matches("[0-9]{6}")
-        || !Long.valueOf(1)
-            .equals(
-                stringRedisTemplate.execute(
-                    CONSUME_CODE, Collections.singletonList(LOGIN_CODE_KEY + phone), code))) {
+        || loginRedis.execute(Step.PHONE_VERIFY, List.of(LOGIN_CODE_KEY + phone), code) != 1) {
       return Result.fail("验证码错误或已使用");
     }
 
@@ -156,10 +155,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
     if (!binding && emails.owner(email) == null) {
       // 即使没有注册也使用相同冷却窗口，避免从连续请求是否被限流推断账号状态。
       boolean first =
-          Boolean.TRUE.equals(
-              stringRedisTemplate
-                  .opsForValue()
-                  .setIfAbsent("email:cooldown:LOGIN:" + email, "1", 60, TimeUnit.SECONDS));
+          loginRedis.execute(Step.EMAIL_COOLDOWN, List.of("email:cooldown:LOGIN:" + email)) == 1;
       return first ? Result.ok() : Result.fail("请一分钟后再获取验证码");
     }
     try {
@@ -209,11 +205,16 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
             CopyOptions.create()
                 .setIgnoreNullValue(true)
                 .setFieldValueEditor((fieldName, fieldValue) -> fieldValue.toString()));
-    // 7.3.存储
+    // 写入与设置有效期由同一条脚本完成，回包丢失时不补写、不再签发。
     String tokenKey = LOGIN_USER_KEY + token;
-    stringRedisTemplate.opsForHash().putAll(tokenKey, userMap);
-    // 7.4.设置token有效期
-    stringRedisTemplate.expire(tokenKey, LOGIN_USER_TTL, TimeUnit.MINUTES);
+    List<String> fields = new ArrayList<>();
+    fields.add(Long.toString(TimeUnit.MINUTES.toSeconds(LOGIN_USER_TTL)));
+    userMap.forEach(
+        (name, value) -> {
+          fields.add(name);
+          fields.add(value.toString());
+        });
+    loginRedis.execute(Step.SESSION, List.of(tokenKey), fields.toArray(String[]::new));
 
     // 8.返回token
     return Result.ok(token);

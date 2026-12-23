@@ -1,5 +1,6 @@
 package com.citylens.messaging;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -289,6 +290,67 @@ class MessagingIntegrationTest {
     assertEquals("SENT", state(future));
     relay.relayOutboxBatch();
     assertEquals("DONE", state(missing));
+  }
+
+  @Test
+  void redriveSkipsConsumersAndRevisitsReleasedEventsWithoutRevivingDone() {
+    long consumed = append("ORDER_CREATED", 107);
+    long busy = append("ORDER_CREATED", 108);
+    long available = append("ORDER_CREATED", 109);
+    jdbc.update(
+        "UPDATE tb_business_outbox SET state='SENT', sent_at=TIMESTAMPADD(MINUTE,-10,NOW())");
+    BusinessEvent first = event(consumed);
+    try (ExecutorService pool = Executors.newSingleThreadExecutor()) {
+      transactions.executeWithoutResult(
+          tx -> {
+            // 先持有消费方的主键锁。补投必须在释放锁前完成，且不能阻塞后面的空闲任务。
+            businessOutboxMapper.selectEventForUpdate(consumed);
+            businessOutboxMapper.selectEventForUpdate(busy);
+            Future<?> redrive = pool.submit(relay::redriveUnconsumedEvents);
+            assertDoesNotThrow(() -> redrive.get(5, TimeUnit.SECONDS));
+            consumer.consume(first, "orders");
+          });
+    }
+    assertEquals("DONE", state(consumed));
+    assertEquals("SENT", state(busy));
+    assertEquals("PENDING", state(available));
+    relay.redriveUnconsumedEvents();
+    assertEquals("DONE", state(consumed));
+    assertEquals("PENDING", state(busy));
+    relay.relayOutboxBatch();
+    consumer.consume(first, "orders");
+    assertEquals("DONE", state(busy));
+    assertEquals("DONE", state(available));
+    assertEquals(3L, jdbc.queryForObject("SELECT COUNT(*) FROM tb_message_inbox", Long.class));
+  }
+
+  @Test
+  void redriveRechecksStateAndBothClocksAfterCandidateScan() {
+    long done = append("ORDER_CREATED", 110);
+    long resent = append("ORDER_CREATED", 111);
+    long deadline = append("ORDER_EXPIRE", 112);
+    long due = append("ORDER_CREATED", 113);
+    jdbc.update(
+        "UPDATE tb_business_outbox SET state='SENT', sent_at=TIMESTAMPADD(MINUTE,-10,NOW())");
+    List<Long> ids = businessOutboxMapper.selectRedriveCandidates(300);
+    assertEquals(List.of(done, resent, deadline, due), ids);
+    // 模拟扫描和加锁之间已经完成、刚刚重发、截止时间刚过但仍在观察期内这三种变化。
+    consumer.consume(event(done), "orders");
+    jdbc.update("UPDATE tb_business_outbox SET sent_at=NOW(3) WHERE id=?", resent);
+    jdbc.update(
+        "UPDATE tb_business_outbox SET deliver_at=TIMESTAMPADD(SECOND,-10,NOW(3)) WHERE id=?",
+        deadline);
+    transactions.executeWithoutResult(
+        tx -> {
+          List<Long> locked = businessOutboxMapper.lockRedriveCandidates(ids);
+          assertEquals(1, businessOutboxMapper.redriveUnconsumedEvents(locked, 300));
+          assertEquals(0, businessOutboxMapper.redriveUnconsumedEvents(locked, 300));
+        });
+    assertEquals("DONE", state(done));
+    assertEquals("SENT", state(resent));
+    assertEquals("SENT", state(deadline));
+    assertEquals("PENDING", state(due));
+    assertTrue(businessOutboxMapper.selectRedriveCandidates(300).isEmpty());
   }
 
   @Test

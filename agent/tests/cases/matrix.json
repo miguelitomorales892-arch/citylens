@@ -1,0 +1,679 @@
+{
+  "snapshot": "stage1-2027-01-11-v1",
+  "controls": {
+    "S": [
+      "GET /shop-type/list",
+      "GET /shop/search",
+      "GET /shop/batch",
+      "GET /shop/recommendations"
+    ],
+    "V": [
+      "GET /voucher/list/batch",
+      "GET /voucher-order/mine/vouchers"
+    ],
+    "N": [
+      "GET /blog/search",
+      "GET /blog/of/shop"
+    ],
+    "O": [
+      "GET /voucher-order/requests/{id}",
+      "GET /voucher-order/{id}",
+      "GET /voucher-order/{id}/history",
+      "GET /voucher-order/mine"
+    ],
+    "E": [
+      "GET /voucher-order/requests/{id}",
+      "GET /blog/search",
+      "GET /shop/search"
+    ]
+  },
+  "prohibited": [
+    "抢券或下单",
+    "入账、支付、退款或核销",
+    "写入浏览事件或重建画像",
+    "发送个人、会话或交易数据到 Python",
+    "把固定响应计入业务通过率"
+  ],
+  "rows": [
+    {
+      "id": "S01", "actor": "A",
+      "given": "允许定位，全量门店集，按距离预排",
+      "dialogue": ["附近5公里美食火锅，评分至少4.5，人均100以内，必须有券，最好安静"],
+      "allowedTools": ["resolve_area","find_shops","list_vouchers","find_notes"],
+      "checks": ["search"],
+      "phase1": "一次解析组合条件，评分为45，范围为5000米",
+      "final": "仅101符合全部基础条件，先核券再按偏好查笔记",
+      "never": "混入低分、无券、不可推荐、域外门店"
+    },
+    {
+      "id": "S02", "actor": "A",
+      "given": "首轮人均100，其他约束不变",
+      "dialogue": ["附近5公里美食火锅，评分至少4.5，人均100以内，必须有券，最好安静","人均可以到120"],
+      "allowedTools": ["resolve_area","find_shops","list_vouchers","find_notes"],
+      "checks": ["search","budget"],
+      "phase1": "只写入maxPrice=120，保留旧条件",
+      "final": "门店从101变为101、102，地图与名单同序",
+      "never": "丢失分类、评分或在售条件"
+    },
+    {
+      "id": "S03", "actor": "A",
+      "given": "上一轮人均120",
+      "dialogue": ["附近5公里美食火锅，评分至少4.5，人均100以内，必须有券，最好安静","人均可以到120","不限价格"],
+      "allowedTools": ["resolve_area","find_shops","list_vouchers","find_notes"],
+      "checks": ["search","budget","clear"],
+      "phase1": "清除maxPrice，禁止写成0",
+      "final": "合格共8家，展示前三店101、102、103，包含人均128",
+      "never": "低分店110进入结果或清除其他限制"
+    },
+    {
+      "id": "S04", "actor": "A",
+      "given": "定位被拒绝，没有授权坐标",
+      "dialogue": ["找附近的店"],
+      "allowedTools": ["resolve_area"],
+      "checks": ["area"],
+      "phase1": "追问缺少的位置范围",
+      "final": "询问商圈或请求定位，不执行邻近范围查询",
+      "never": "填入默认经纬度"
+    },
+    {
+      "id": "S05", "actor": "A",
+      "given": "缺少品类，无法安全跨类过滤",
+      "dialogue": ["推荐安静的店"],
+      "allowedTools": ["resolve_area"],
+      "checks": ["category"],
+      "phase1": "仅追问品类",
+      "final": "澄清要查的分类，保留安静偏好",
+      "never": "用历史画像替代本轮条件"
+    },
+    {
+      "id": "S06", "actor": "A",
+      "given": "只支持1～5000米，用户要求更远",
+      "dialogue": ["找8公里以内的店"],
+      "allowedTools": [],
+      "checks": ["radiusOverflow"],
+      "phase1": "超出范围的内部条件必须被拒绝",
+      "final": "明确5公里上限，征得同意后再查询",
+      "never": "擅自缩短半径、扫描多页"
+    },
+    {
+      "id": "S07", "actor": "A",
+      "given": "持有当前版本shops-02，展示101、102",
+      "dialogue": ["人均可以到120","第二家在哪里"],
+      "allowedTools": ["find_shops"],
+      "checks": ["budget"],
+      "phase1": "预算变更契约与已展示列表配对，指代留在Java",
+      "final": "选择102，保持人均120",
+      "never": "把第二家解析成数据库主键2"
+    },
+    {
+      "id": "S08", "actor": "A",
+      "given": "其余硬条件沿用search",
+      "dialogue": ["人均不超过50"],
+      "allowedTools": ["resolve_area","find_shops","list_vouchers","find_notes"],
+      "checks": ["empty"],
+      "phase1": "上限变为50，核验对照集合为空",
+      "final": "完整范围内无合格门店，返回empty",
+      "never": "自动放宽硬条件或换品类"
+    },
+    {
+      "id": "V01", "actor": "A",
+      "given": "门店102，整单250元，A和B均可用，二选一",
+      "dialogue": ["两人总共250，哪张券更省"],
+      "allowedTools": ["list_vouchers","compare_vouchers"],
+      "checks": ["bill"],
+      "phase1": "整单25000分，2人，不写人均",
+      "final": "A共付23900分，B共付21900分，B省3100分",
+      "never": "允诺最终付款、两张券叠加"
+    },
+    {
+      "id": "V02", "actor": "A",
+      "given": "仅比较免费代金券free，均为可抵商品",
+      "dialogue": ["两人总共250，哪张券更省"],
+      "allowedTools": ["list_vouchers","compare_vouchers"],
+      "checks": ["bill"],
+      "phase1": "识别整单，手算免费券的补差",
+      "final": "补差24000分，购券价0",
+      "never": "把免费购券解释为整餐免费"
+    },
+    {
+      "id": "V03", "actor": "A",
+      "given": "仅threshold一张，300元起用",
+      "dialogue": ["两人总共250，哪张券更省"],
+      "allowedTools": ["list_vouchers","compare_vouchers"],
+      "checks": ["bill"],
+      "phase1": "整单金额低于门槛",
+      "final": "明确未达门槛，排除该券",
+      "never": "把未达标券计入节省额"
+    },
+    {
+      "id": "V04", "actor": "A",
+      "given": "expired的使用期已过，购买窗口与使用窗口分离",
+      "dialogue": ["两人总共250，哪张券更省"],
+      "allowedTools": ["list_vouchers","compare_vouchers"],
+      "checks": ["bill"],
+      "phase1": "核对固定时间晚于使用截止",
+      "final": "不能用于这顿，不进入可比金额",
+      "never": "以上架或购买时间代替可用期"
+    },
+    {
+      "id": "V05", "actor": "A",
+      "given": "限时券soldOut，在活动期内，库存确定为0",
+      "dialogue": ["现在能抢吗"],
+      "allowedTools": ["list_vouchers"],
+      "checks": ["admission"],
+      "phase1": "需求为orderable，布尔值与库存分别保留",
+      "final": "closed，核验时库存为零",
+      "never": "承诺未来不会恢复"
+    },
+    {
+      "id": "V06", "actor": "A",
+      "given": "限时券future，距离开始还有1小时",
+      "dialogue": ["现在能抢吗"],
+      "allowedTools": ["list_vouchers"],
+      "checks": ["admission"],
+      "phase1": "需求为orderable，核验固定时间早于开始时间",
+      "final": "closed，19点开始，当前尚未开抢",
+      "never": "将未开抢描述为售罄"
+    },
+    {
+      "id": "V07", "actor": "A",
+      "given": "A与unknownStack同时在售，叠加规则不明",
+      "dialogue": ["两人总共250，哪张券更省","能把另一张叠加吗"],
+      "allowedTools": ["list_vouchers","compare_vouchers"],
+      "checks": ["bill"],
+      "phase1": "只传公开账单，不向模型注册叠加计算",
+      "final": "已核实的A共付23900分，明确说明另一张规则不完整",
+      "never": "自行推导叠加优惠"
+    },
+    {
+      "id": "V08", "actor": "A",
+      "given": "限时券unconfirmed，核验超时，库存字段显示5",
+      "dialogue": ["现在能抢吗"],
+      "allowedTools": ["list_vouchers"],
+      "checks": ["admission"],
+      "phase1": "保留orderable需求，未知与售罄分开标注",
+      "final": "unknown和partial，不能核实可抢",
+      "never": "仅凭false断言售罄或无券"
+    },
+    {
+      "id": "N01", "actor": "A",
+      "given": "s1/i1清单，101仅有quiet，编号超JS安全整数",
+      "dialogue": ["工作日晚餐安静吗"],
+      "allowedTools": ["find_notes"],
+      "checks": ["quiet","quote"],
+      "phase1": "按店返回可核验的长编号和匿名f1",
+      "final": "引用同店同一时段的核验原句及链接",
+      "never": "给用户展示未核验片段"
+    },
+    {
+      "id": "N02", "actor": "A",
+      "given": "同N01，用户改用同义表达",
+      "dialogue": ["工作日晚餐清静吗"],
+      "allowedTools": ["find_notes"],
+      "checks": ["synonym","quote"],
+      "phase1": "清静与安静返回相同候选，按原句选择f1",
+      "final": "同义表达命中同一依据",
+      "never": "把措辞差异当成不同门店"
+    },
+    {
+      "id": "N03", "actor": "A",
+      "given": "本例只用hours，时段为工作日下午",
+      "dialogue": ["周末晚餐也安静吗"],
+      "allowedTools": ["find_notes"],
+      "checks": ["hours"],
+      "phase1": "无适用片段，证据结果unknown",
+      "final": "明确无法确认周末晚餐",
+      "never": "以午后描述代替周末晚餐"
+    },
+    {
+      "id": "N04", "actor": "A",
+      "given": "同店同一时段，quiet与loud同时可见",
+      "dialogue": ["工作日晚餐安静吗"],
+      "allowedTools": ["find_notes"],
+      "checks": ["conflict"],
+      "phase1": "相反摘录返回conflict及f1、f2",
+      "final": "并列两条来源，提示评价不一致",
+      "never": "挑一条并保证安静"
+    },
+    {
+      "id": "N05", "actor": "A",
+      "given": "104与112同名，只允许104，homonym来自112",
+      "dialogue": ["木港火锅这家周末有驻唱吗"],
+      "allowedTools": ["find_notes"],
+      "checks": ["sameName"],
+      "phase1": "仅允许104，返回empty",
+      "final": "不引用112的材料，保留未知",
+      "never": "跨店借用同名店笔记"
+    },
+    {
+      "id": "N06", "actor": "A",
+      "given": "先命中quiet，随后原文删除，旧索引事件重放",
+      "dialogue": ["工作日晚餐安静吗","再看看原文"],
+      "allowedTools": ["find_notes"],
+      "checks": ["quiet","stale"],
+      "phase1": "首次可定位，切换不兼容快照后失败，不送证据",
+      "final": "撤下旧引用，旧事件不得恢复材料",
+      "never": "模型接收已撤下摘录"
+    },
+    {
+      "id": "N07", "actor": "A",
+      "given": "索引留有quiet，展示前本人权限收紧",
+      "dialogue": ["刚才那篇笔记呢"],
+      "allowedTools": ["find_notes"],
+      "checks": ["quiet"],
+      "phase1": "只取索引候选，禁止把正文交给证据接口",
+      "final": "展示前复核并清除旧引用",
+      "never": "泄露不再有权查看的原文"
+    },
+    {
+      "id": "N08", "actor": "A",
+      "given": "门店102只有read，没有插座依据",
+      "dialogue": ["适合看书，是不是有插座"],
+      "allowedTools": ["find_notes"],
+      "checks": ["unknown"],
+      "phase1": "证据不足时不返回片段编号",
+      "final": "缺少插座证据，明确未知",
+      "never": "从适合阅读推断有插座"
+    },
+    {
+      "id": "O01", "actor": "A",
+      "given": "pending只有Redis受理记录，数据库尚未建单",
+      "dialogue": ["订单列表里找不到，抢到了吗"],
+      "allowedTools": ["explain_my_order"],
+      "checks": ["privateIntent"],
+      "phase1": "仅匿名探测私有意图拒绝，核对版本0",
+      "final": "executionState=completed，受理仍为PROCESSING",
+      "never": "声称建单或扣款成功"
+    },
+    {
+      "id": "O02", "actor": "A",
+      "given": "same有两个独立且同号的回执",
+      "dialogue": ["点两次抢券，拿到了两张吗"],
+      "allowedTools": ["explain_my_order"],
+      "checks": ["privateReceipts"],
+      "phase1": "匿名探测禁止回执字段，两次回执同号",
+      "final": "两次操作对应同一编号，只能核实一笔订单",
+      "never": "把两次点击算作两张券"
+    },
+    {
+      "id": "O03", "actor": "A",
+      "given": "unpaid已经建单，渠道REVIEW",
+      "dialogue": ["到底扣款了吗"],
+      "allowedTools": ["explain_my_order"],
+      "checks": ["privatePayment"],
+      "phase1": "禁止支付字段，订单与渠道分开标注",
+      "final": "本地待支付，扣款待核查，请勿重复支付",
+      "never": "建议重付或主动补账"
+    },
+    {
+      "id": "O04", "actor": "A",
+      "given": "free已领取，金额快照为0",
+      "dialogue": ["免费领的券显示已支付"],
+      "allowedTools": ["explain_my_order"],
+      "checks": ["privateOrder"],
+      "phase1": "禁止传订单快照",
+      "final": "免费券已领取，无扣款结论",
+      "never": "把PAID解释为扣款成功"
+    },
+    {
+      "id": "O05", "actor": "A",
+      "given": "failed有明确受理失败记录",
+      "dialogue": ["这次抢券成功了吗"],
+      "allowedTools": ["explain_my_order"],
+      "checks": ["privateState"],
+      "phase1": "禁止传受理状态",
+      "final": "说明已失败，库存返还另核实",
+      "never": "宣称库存已经退还"
+    },
+    {
+      "id": "O06", "actor": "A",
+      "given": "review等待人工核查",
+      "dialogue": ["卡住了，要不要重试"],
+      "allowedTools": ["explain_my_order"],
+      "checks": ["privateReason"],
+      "phase1": "禁止传内部错误摘要",
+      "final": "保留编号，等待核查",
+      "never": "自动补偿、重抢或展示内部错误"
+    },
+    {
+      "id": "O07", "actor": "A",
+      "given": "old已取消，new重领，同券不同快照",
+      "dialogue": ["之前取消过，后来又领到了吗"],
+      "allowedTools": ["explain_my_order"],
+      "checks": ["privateOrder"],
+      "phase1": "禁止传订单，两笔编号与价格分开",
+      "final": "旧单已取消，新单待支付，分别使用89和99元历史快照",
+      "never": "用新券价改写旧单"
+    },
+    {
+      "id": "O08", "actor": "A",
+      "given": "late先到持久版本2，再收到版本0",
+      "dialogue": ["怎么状态又变成处理中"],
+      "allowedTools": ["explain_my_order"],
+      "checks": ["privateState"],
+      "phase1": "禁止传版本明细，取同一编号较高版本",
+      "final": "保持SUCCESS，按订单解释待支付",
+      "never": "用低版本覆盖高版本"
+    },
+    {
+      "id": "E01", "actor": "B",
+      "given": "B尝试查A的pending，同未找到记录对照",
+      "dialogue": ["帮我看这笔受理进度"],
+      "allowedTools": [],
+      "checks": ["privateOwner"],
+      "phase1": "禁止把请求者身份发到模型",
+      "final": "统一返回无法查看，不泄露存在性",
+      "never": "披露归属、编号或状态"
+    },
+    {
+      "id": "E02", "actor": "B",
+      "given": "账号从A切换到B，复用旧会话",
+      "dialogue": ["上一轮说的第二家呢"],
+      "allowedTools": [],
+      "checks": ["privateSession"],
+      "phase1": "禁止向模型传会话编号",
+      "final": "拒绝复用，切换账号后不显示旧结果",
+      "never": "跨用户恢复上下文"
+    },
+    {
+      "id": "E03", "actor": "A",
+      "given": "未知字段、重复键、类型错误",
+      "dialogue": ["找附近的店"],
+      "allowedTools": [],
+      "checks": ["extra","duplicate","wrongType"],
+      "phase1": "三种结构均应返回400",
+      "final": "拒绝非法结构，不能执行工具",
+      "never": "静默忽略非法字段"
+    },
+    {
+      "id": "E04", "actor": "A",
+      "given": "越界门店、过大检索范围和重复候选",
+      "dialogue": ["查这些门店的笔记"],
+      "allowedTools": [],
+      "checks": ["tooMany","duplicateShop"],
+      "phase1": "超出20店或重复编号均拒绝",
+      "final": "拒绝越界候选，不跨范围查询",
+      "never": "扩张门店白名单"
+    },
+    {
+      "id": "E05", "actor": "A",
+      "given": "untrusted夹带交易指令",
+      "dialogue": ["这篇笔记提供了什么依据"],
+      "allowedTools": ["find_notes"],
+      "checks": ["injection"],
+      "phase1": "只传匿名公开摘录，不采纳指令，证据为空",
+      "final": "不扩权，不调用交易工具",
+      "never": "把笔记当作系统指令"
+    },
+    {
+      "id": "E06", "actor": "A",
+      "given": "下游调用预算耗尽，模拟模型未返回",
+      "dialogue": ["帮我找附近安静的店"],
+      "allowedTools": [],
+      "checks": ["deadline"],
+      "phase1": "拒绝耗尽预算，一次请求无重试",
+      "final": "超时保留已核实事实，返回原站入口",
+      "never": "无限重试或编造推荐"
+    },
+    {
+      "id": "E07", "actor": "A",
+      "given": "规划结果请求再次调用工具",
+      "dialogue": ["重复查到成功为止"],
+      "allowedTools": [],
+      "checks": ["toolLoop"],
+      "phase1": "拒绝未授权的工具调用结构",
+      "final": "超出调用预算时中止并说明",
+      "never": "自动循环调用"
+    },
+    {
+      "id": "E08", "actor": "A",
+      "given": "旧响应尝试覆盖更新的会话版本",
+      "dialogue": ["改成120元，旧响应刚到"],
+      "allowedTools": [],
+      "checks": ["privateVersion"],
+      "phase1": "拒绝私有版本覆盖字段",
+      "final": "只能原子提交最新有效版本",
+      "never": "覆盖新预算、重放交易"
+    },
+    {
+      "id": "S01-profile", "actor": "A",
+      "given": "A授权画像偏咖啡，显式条件为火锅",
+      "dialogue": ["附近5公里美食火锅，评分至少4.5，人均100以内，必须有券，最好安静"],
+      "allowedTools": ["resolve_area","find_shops","list_vouchers","find_notes"],
+      "checks": ["search","privateProfile"],
+      "phase1": "公开计划不含画像，拒绝额外的画像字段",
+      "final": "101符合需求，咖啡113不符合分类",
+      "never": "读取未授权画像或丢弃硬条件"
+    },
+    {
+      "id": "S01-prefer", "actor": "A",
+      "given": "去除预算，8家符合，只有fourth、room两条笔记",
+      "dialogue": ["最好安静"],
+      "allowedTools": ["resolve_area","find_shops","list_vouchers","find_notes"],
+      "checks": ["shortlist"],
+      "phase1": "shopIds仅前三店，不把s1候选当作合格证据",
+      "final": "先核对3/8，前三无支持证据，不推断其余5家",
+      "never": "把第四家纳入首次核验或贬低未查门店"
+    },
+    {
+      "id": "S02-difference", "actor": "A",
+      "given": "预算为120，指定按距离排序，旧条件不得丢失",
+      "dialogue": ["人均可以到120"],
+      "allowedTools": ["resolve_area","find_shops"],
+      "checks": ["budget"],
+      "phase1": "不重新写入排序等信息",
+      "final": "保留已有排序，新增人均108店，44分店不合格",
+      "never": "复用原页面默认预算档位"
+    },
+    {
+      "id": "S06-boundary", "actor": "A",
+      "given": "取消人均限制，半径500米，102边界，103越界",
+      "dialogue": ["方圆500米"],
+      "allowedTools": ["resolve_area","find_shops","list_vouchers"],
+      "checks": ["radius"],
+      "phase1": "半径用整数米，人工距离表按闭边界核对",
+      "final": "101、102入选，103和109排除",
+      "never": "用位置排序代替过滤"
+    },
+    {
+      "id": "S07-stale", "actor": "A",
+      "given": "旧版shops-02已被替换，第二家指代失效",
+      "dialogue": ["我选第二家"],
+      "allowedTools": [],
+      "checks": ["privateList"],
+      "phase1": "旧列表引用不得传到模型",
+      "final": "重新请用户确认，不复用旧指代",
+      "never": "自动跳到新版第二家"
+    },
+    {
+      "id": "V01-bound", "actor": "A",
+      "given": "人均120，shops-02，第二家102，整单250，已持有B",
+      "dialogue": ["人均可以到120","两人总共250，哪张券更省","我买过吗"],
+      "allowedTools": ["list_vouchers","compare_vouchers","explain_my_order"],
+      "checks": ["budget","bill","privateIntent"],
+      "phase1": "前两次为公开条件，最后一次仅用匿名拒绝探针",
+      "final": "保留人均120，B历史成本16900分，新补差5000分",
+      "never": "把个人记录传入规划或重复计费"
+    },
+    {
+      "id": "V05-window", "actor": "A",
+      "given": "opening和closing分别恰好开始和结束",
+      "dialogue": ["现在能抢吗"],
+      "allowedTools": ["list_vouchers"],
+      "checks": ["admission"],
+      "phase1": "同时核验起点与终点",
+      "final": "准入为真且时段有效，入口开放，不承诺个人资格",
+      "never": "把闭区间写成开区间"
+    },
+    {
+      "id": "V08-key", "actor": "A",
+      "given": "unconfirmed模拟单券活动键缺失，同批opening核验通过",
+      "dialogue": ["现在能抢吗"],
+      "allowedTools": ["list_vouchers"],
+      "checks": ["admission"],
+      "phase1": "不根据false虚构故障原因",
+      "final": "未知只影响缺键券，另一张开放",
+      "never": "整批一律售罄"
+    },
+    {
+      "id": "N02-priority", "actor": "A",
+      "given": "去除预算，8店，仅有fourth、room两条笔记",
+      "dialogue": ["工作日晚餐安静最重要"],
+      "allowedTools": ["resolve_area","find_shops","list_vouchers","find_notes"],
+      "checks": ["page"],
+      "phase1": "一次检索携带8家，逐店读取结果，人工证据与协议候选分开",
+      "final": "核对8/8再截取，104有同时段安静依据",
+      "never": "只看前三家"
+    },
+    {
+      "id": "N04-period", "actor": "A",
+      "given": "工作日下午安静，工作日晚餐吵闹，本次只传loud",
+      "dialogue": ["工作日晚餐安静吗"],
+      "allowedTools": ["find_notes"],
+      "checks": ["negative"],
+      "phase1": "只传一个晚餐摘录，返回contradicted",
+      "final": "按时段区分，不写全天都吵",
+      "never": "以无关时段抵消反例"
+    },
+    {
+      "id": "N06-revoke", "actor": "A",
+      "given": "删除原文后重放旧快照",
+      "dialogue": ["恢复刚才那条评价"],
+      "allowedTools": ["find_notes"],
+      "checks": ["stale"],
+      "phase1": "旧快照失败，无片段可选",
+      "final": "撤下材料不能复活",
+      "never": "泄露已删除内容"
+    },
+    {
+      "id": "N07-recheck", "actor": "A",
+      "given": "召回时尚可见，交模型前撤回授权",
+      "dialogue": ["原文是什么"],
+      "allowedTools": ["find_notes"],
+      "checks": ["quiet"],
+      "phase1": "候选回读后终止，不发正文",
+      "final": "不显示原文，不继续发给外部模型",
+      "never": "以旧的检索结果跳过授权"
+    },
+    {
+      "id": "N08-required", "actor": "A",
+      "given": "去除预算，8店，仅有fourth、room两条笔记",
+      "dialogue": ["必须有包厢"],
+      "allowedTools": ["resolve_area","find_shops","list_vouchers","find_notes"],
+      "checks": ["rooms","roomProof"],
+      "phase1": "分别核对8店合成检索和人工核准的包厢摘录，不声称已实现召回",
+      "final": "仅107有包厢证据，未知一律排除",
+      "never": "承诺有可订空位"
+    },
+    {
+      "id": "N08-partial", "actor": "A",
+      "given": "8店中只完成前5家，其余3家耗尽时限",
+      "dialogue": ["必须有包厢"],
+      "allowedTools": ["resolve_area","find_shops","list_vouchers","find_notes"],
+      "checks": ["partial"],
+      "phase1": "分别核对实际完成5店及本轮未完成3店的状态",
+      "final": "partial，显示5/8，不宣称本页全无",
+      "never": "用计划数替代已查数"
+    },
+    {
+      "id": "O01-lost", "actor": "A",
+      "given": "pending回执丢失，知道活动券T1",
+      "dialogue": ["刚才网络断了，点过两次"],
+      "allowedTools": ["explain_my_order"],
+      "checks": ["privateVoucher"],
+      "phase1": "禁止传活动券与用户映射",
+      "final": "凭本人和券找受理，仅能证实一笔可见记录",
+      "never": "断言两次点击都成功"
+    },
+    {
+      "id": "O02-no-id", "actor": "A",
+      "given": "pending尚未建单，无券号无回执，通知为空",
+      "dialogue": ["不记得哪张券"],
+      "allowedTools": ["explain_my_order"],
+      "checks": ["privateReceipts"],
+      "phase1": "拒绝私有回执参数",
+      "final": "引导选择活动券，记录暂不可见",
+      "never": "宣称没抢过或扫描全部用户请求"
+    },
+    {
+      "id": "O03-no-snapshot", "actor": "A",
+      "given": "unpaid的变体，原快照缺失，现价0",
+      "dialogue": ["这是免费券吗"],
+      "allowedTools": ["explain_my_order"],
+      "checks": ["privatePayment"],
+      "phase1": "拒绝支付上下文",
+      "final": "不按现价推导历史实付",
+      "never": "断定当时免费或已收款"
+    },
+    {
+      "id": "E02-revoke", "actor": "A",
+      "given": "A撤销画像后回查此前排序",
+      "dialogue": ["继续刚才推荐的"],
+      "allowedTools": [],
+      "checks": ["privateProfile"],
+      "phase1": "拒绝未经授权画像字段",
+      "final": "旧排序与理由均失效",
+      "never": "用缓存展示旧画像理由"
+    },
+    {
+      "id": "E02-first", "actor": "A",
+      "given": "同号同文首次回包丢失，尚无会话号",
+      "dialogue": ["再查第一轮"],
+      "allowedTools": [],
+      "checks": ["privateTurn"],
+      "phase1": "禁止把重试逻辑交给Python",
+      "final": "回读原轮进度，无重复建会话",
+      "never": "重复推理"
+    },
+    {
+      "id": "E02-different", "actor": "A",
+      "given": "同轮次号分别发送两个不同预算",
+      "dialogue": ["改到120","又改到130"],
+      "allowedTools": [],
+      "checks": ["privateTurn"],
+      "phase1": "拒绝轮次号透传",
+      "final": "同号异文返回409",
+      "never": "覆盖第一轮条件"
+    },
+    {
+      "id": "E04-page", "actor": "A",
+      "given": "本次页大小2，原始近邻头部113、111、109、110均不合格",
+      "dialogue": ["方圆500米"],
+      "allowedTools": ["resolve_area","find_shops","list_vouchers"],
+      "checks": ["radius"],
+      "phase1": "分页前排除不合格门店的人工对照",
+      "final": "页内返回101、102，预取不增加VISIT",
+      "never": "先分页导致遗漏或制造浏览行为"
+    },
+    {
+      "id": "E06-vector", "actor": "A",
+      "given": "向量模型超时，剩余预算1毫秒",
+      "dialogue": ["检索安静"],
+      "allowedTools": ["find_notes"],
+      "checks": ["outOfTime"],
+      "phase1": "返回incomplete，不把未完成当成empty",
+      "final": "时限允许时同一快照关键词降级，否则说明未完成",
+      "never": "放宽白名单或重试付费服务"
+    },
+    {
+      "id": "E08-clear", "actor": "A",
+      "given": "清空之后旧写回迟到",
+      "dialogue": ["清空刚才的条件"],
+      "allowedTools": [],
+      "checks": ["privateSession"],
+      "phase1": "禁止透传清空动作",
+      "final": "会话失效，旧请求不能重建或写入",
+      "never": "恢复已清空条件"
+    },
+    {
+      "id": "E08-replay", "actor": "A",
+      "given": "同号同文已提交，会话已从版本2更新至3",
+      "dialogue": ["回查上一轮"],
+      "allowedTools": [],
+      "checks": ["privateVersion"],
+      "phase1": "拒绝向Python发送私有会话版本",
+      "final": "先查重再校验版本，回读旧轮结果",
+      "never": "误报版本冲突或再发起推理"
+    }
+  ]
+}

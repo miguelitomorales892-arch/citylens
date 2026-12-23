@@ -1,16 +1,18 @@
 <div align="center">
 
-<h1><img src="frontend/assets/favicon.svg" width="32" alt=""> 觅城 · CityLens</h1>
+<h1><img src="frontend/assets/favicon.svg" width="32" alt=""> 觅城 · CityLens Agent 1.0</h1>
 
-**从一篇探店笔记找到街角小店，领一张券，约朋友一起去。**
+**告诉「问问觅城」你的预算和喜好，再从推荐列表追问哪家店适合你。**
 
 ![Java 21、Spring Boot 4、MySQL、Redis、RocketMQ、Kafka、Vue](docs/readme/stack.svg)
 
-[**快速开始**](#快速开始)　·　[**界面演示**](#界面演示)　·　[**前后端对照**](docs/frontend-coverage.md)　·　[**接口索引**](docs/api.md)　·　[**下载源码 ZIP**](https://github.com/miguelitomorales892-arch/citylens/archive/refs/heads/main.zip)
+[**快速开始**](#快速开始)　·　[**助手演示与测试**](agent/README.md)　·　[**界面演示**](#界面演示)　·　[**前后端对照**](docs/frontend-coverage.md)　·　[**接口索引**](docs/api.md)　·　[**下载源码 ZIP**](https://github.com/miguelitomorales892-arch/citylens/archive/refs/heads/release/agent-1.0.zip)
 
 [项目功能](#项目功能) · [系统架构](#系统架构) · [管理后台](#管理后台) · [抢券与履约](#抢券与履约) · [缓存与消息](#缓存与消息) · [压测与故障恢复](#压测与故障恢复) · [构建与测试](#构建与测试)
 
 </div>
+
+本分支提供 CityLens Agent 1.0 的完整源码和本地演示环境。助手默认在本机解析问题，按关键词检索示例笔记，无需模型密钥。适合功能体验与二次开发。持续高负载下的容量尚未完成验证。[原站源码](https://github.com/miguelitomorales892-arch/citylens/tree/main)保留在 `main` 分支。
 
 觅城是一个可以在本地运行的城市探索与优惠券交易应用。顾客能在地图上找店、看探店笔记、抢限时券，店员能核销到店凭证，运营人员能在独立后台核对库存和异常订单。仓库包含网页、Java 服务、示例数据、数据库迁移、容器编排和自动化测试。
 
@@ -37,6 +39,7 @@
 
 | 场景 | 能做什么 | 实现入口 |
 | --- | --- | --- |
+| 问问觅城 | 用自然语言筛选门店，追问上轮结果，核对笔记依据、优惠券和本人订单进度 | [对话界面](frontend/scripts/agent/guide.js) · [Java 接口](src/main/java/com/citylens/controller/AgentTurnController.java) · [Python 服务](agent/README.md) |
 | 找店 | 在列表和地图之间切换，按距离、价格或评分排序，筛选商圈和有券门店 | [店铺查询](src/main/java/com/citylens/service/impl/ShopServiceImpl.java) |
 | 收藏 | 分别收藏店铺和笔记，按时间倒序翻页或取消收藏，仅本人可见 | [收藏服务](src/main/java/com/citylens/service/impl/FavoriteServiceImpl.java) · [收藏页](frontend/scripts/favorites.js) |
 | 分享 | 发布图文笔记、搜索店内笔记、关注作者、查看共同关注、点赞和回复，接收站内消息 | [探店笔记](src/main/java/com/citylens/service/impl/BlogServiceImpl.java) · [消息订阅](src/main/java/com/citylens/service/impl/InboxStreamServiceImpl.java) |
@@ -46,12 +49,13 @@
 
 ## 系统架构
 
-后端是一个按业务模块组织的 Spring Boot 应用。HTTP 接口、定时任务和消息消费者运行在同一 Java 进程中。下图展示默认开发环境中的数据流，箭头上的文字说明各组件的职责。
+Spring Boot 应用处理网页请求、定时任务和消息消费。Python 服务在独立容器中解析对话意图、检索笔记，Java 负责身份校验、会话和业务查询。下图展示默认开发环境中的数据流。
 
 ```mermaid
 flowchart LR
     UI["浏览器 · Vue"] -->|"页面和 /api 请求"| NG["Nginx"]
     NG -->|"去掉 /api 前缀"| APP["Java 21 · Spring Boot 4"]
+    APP -->|"意图解析与笔记检索"| AG["Python 3.12 · FastAPI · LangGraph"]
     APP -->|"MyBatis-Plus"| DB[("MySQL 8")]
     APP -->|"共享缓存"| MC[("Memcached")]
     APP <-->|"会话、GEO、Lua、Stream"| RD[("Redis")]
@@ -67,7 +71,7 @@ flowchart LR
 
 | 运行方式 | 包含的能力 | 适合做什么 |
 | --- | --- | --- |
-| [开发 Compose](dev/docker-compose.yml) | 网页、Java、MySQL、Redis、Memcached、Canal、RocketMQ 和 Kafka，默认开启消息履约与行为分析 | 验证页面、缓存失效、抢券与热榜 |
+| [开发 Compose](dev/docker-compose.yml) | 网页、Java、Python 助手、MySQL、Redis、Memcached、Canal、RocketMQ 和 Kafka | 验证对话找店、缓存失效、抢券与热榜 |
 | [单独运行 Java](src/main/resources/application.yaml) | 需自行准备 MySQL、Redis 和连接配置。Memcached、Canal、RocketMQ 与行为分析默认关闭 | 在 IDE 调试控制器和业务方法 |
 | [测试 Compose](dev/docker-compose.test.yml) | 独立测试库、缓存和消息服务，测试进程将源码复制到临时目录执行 | 复现集成用例与压测，避免改动演示数据 |
 
@@ -84,20 +88,22 @@ flowchart LR
 
 ## 快速开始
 
-准备 Docker Compose v2 和 Node.js 18 或更高版本。在仓库根目录执行以下命令。首次启动会下载镜像和 Maven 依赖，部分中间件镜像使用 Linux AMD64。
+准备 Git、Docker Compose v2 和 Node.js 18 或更高版本。首次启动会下载镜像及 Maven、Python 依赖，部分中间件镜像使用 Linux AMD64。使用 ZIP 时，解压后进入项目根目录，从第三条命令开始。
 
 ```bash
-git clone https://github.com/miguelitomorales892-arch/citylens.git
+git clone --branch release/agent-1.0 --single-branch https://github.com/miguelitomorales892-arch/citylens.git
 cd citylens
 node dev/init-env.mjs
-docker compose --env-file .env -f dev/docker-compose.yml up -d
+docker compose --env-file .env -f dev/docker-compose.yml up -d --build
 docker compose --env-file .env -f dev/docker-compose.yml logs -f java
 ```
 
 看到 `Started CityLensApplication` 后，用 Ctrl+C 退出日志查看。打开 [觅城首页](http://127.0.0.1:8080/)，或访问 [健康检查](http://127.0.0.1:8081/actuator/health)。首次启动由 MySQL 导入[建表脚本与示例数据](src/main/resources/db/citylens.sql)，应用再执行 [Flyway 迁移](src/main/resources/db/migration)。
 
 > [!NOTE]
-> [初始化脚本](dev/init-env.mjs)在本机生成四个独立的随机值，写入已忽略的 `.env`。已有文件会保留。请妥善保存它，已有 MySQL 数据卷的口令不会随文件自动更新。开发环境仅向本机映射网页和 API 端口。
+> [初始化脚本](dev/init-env.mjs)在本机生成五个独立的随机值，写入已忽略的 `.env`，并保留已有文件。请妥善保存它，已有 MySQL 数据卷的口令不会随文件自动更新。演示环境使用独立的 Compose 项目名 `citylens-agent-demo`，仅向本机映射网页和 Java API 端口。若已有原站在运行，请先在新目录的 `.env` 中更换网页和 API 端口。
+
+按[登录步骤](#试一次从探店到领券)使用测试号码登录，回到首页点击「问问觅城」。先问「看看有哪些店铺分类」，再试「找美食，评分至少4.5，人均100以内」。见[助手示例与运行说明](agent/README.md)。
 
 ### 启动自检
 
@@ -263,7 +269,7 @@ sequenceDiagram
 
 ## 构建与测试
 
-使用 JDK 21、Maven 3.9 和 Node.js 18+。前端依赖在本地提供，无需先执行 `npm install`。
+使用 JDK 21、Maven 3.9 和 Node.js 18+。前端依赖在本地提供，无需先执行 `npm install`。[Python 离线测试](agent/README.md#离线测试)另需 Python 3.12 和 uv。
 
 ```bash
 mvn clean package

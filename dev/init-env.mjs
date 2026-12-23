@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 const root = new URL("../", import.meta.url);
 const template = readFileSync(new URL(".env.example", root), "utf8");
 const env = template.replace(
-  /^(MYSQL_ROOT_PASSWORD|MYSQL_PASSWORD|CANAL_PASSWORD|CITYLENS_MONITOR_TOKEN)=$/gm,
+  /^(MYSQL_ROOT_PASSWORD|MYSQL_PASSWORD|CANAL_PASSWORD|CITYLENS_MONITOR_TOKEN|CITYLENS_AGENT_TOKEN)=$/gm,
   // Canal 用同一口令登录并向 MySQL 注册副本。24 个随机字节用 base64url 编码后为 32 个 ASCII 字符。
   (_, key) => key + "=" + randomBytes(24).toString(key === "CANAL_PASSWORD" ? "base64url" : "hex"),
 );
@@ -19,6 +19,6 @@ try {
     console.error("已保留现有 .env。CANAL_PASSWORD 超过 32 个字符，请按 README 的 Canal 升级步骤更新。");
     process.exitCode = 1;
   } else {
-    console.log("已保留现有 .env。请确认四个必填项均已设置。");
+    console.log("已保留现有 .env。请确认五个必填项均已设置，包括独立的 CITYLENS_AGENT_TOKEN。");
   }
 }
