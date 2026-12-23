@@ -8,7 +8,8 @@ import sys
 import threading
 import time
 
-from app.rag.embedding import BATCH, DIMENSION, Embeddings, Meter, Unavailable, validate_vector
+from app.rag.embedding import (BATCH, DIMENSION, Embeddings, Meter, Unavailable,
+                               configured_provider, validate_vector)
 from app.rag.snapshot import Snapshot
 
 FIELDS = ("id", "shopId", "noteId", "version", "segment", "snapshotVersion", "indexVersion", "digest", "model")
@@ -151,22 +152,52 @@ class Search:
             raise Unavailable("milvus") from None
 
 
-async def main(action, meter):
-    snapshot = Snapshot.from_env()
-    provider = os.getenv("CITYLENS_RAG_PROVIDER", "bailian")
-    embeddings = Embeddings(provider, snapshot)
-    collection = Collection(snapshot, embeddings)
-    client = connect(os.environ["MILVUS_URI"], 10)
+async def run_index(action, meter, collection, uri):
+    snapshot = collection.snapshot
+    embeddings = collection.embeddings
+    client = connect(uri, 10)
     try:
         reused = await collection.build(client, meter) if action == "build" else False
         verified = collection.verify(client)
         return dict(passed=True, action=action, collection=collection.name,
                     snapshotVersion=snapshot.snapshot, indexVersion=snapshot.index, date=snapshot.date,
                     count=len(verified), skipped=snapshot.skipped, dimension=DIMENSION, metric="COSINE",
-                    provider=provider, model=embeddings.model, tokens=meter.tokens, calls=meter.calls,
+                    provider=embeddings.provider, model=embeddings.model, tokens=meter.tokens, calls=meter.calls,
                     sha256=snapshot.digest, reused=reused)
     finally:
         client.close()
+
+
+async def main(action, meter):
+    snapshot = Snapshot.from_env()
+    collection = Collection(snapshot, Embeddings(configured_provider(), snapshot))
+    return await run_index(action, meter, collection, os.environ["MILVUS_URI"])
+
+
+async def initialize(notes, *, wait_seconds=120, interval=3):
+    """Run one build per single-worker startup, off the server's event loop."""
+    meter = Meter()
+    deadline = time.monotonic() + wait_seconds
+
+    def build():
+        return asyncio.run(run_index("build", meter, notes.search.collection, notes.search.uri))
+
+    while True:
+        try:
+            report = await asyncio.to_thread(build)
+        except Exception as exc:
+            # A cold Milvus may be listening before shards are loaded. Never
+            # repeat a paid request or delete a mismatched collection on retry.
+            if not meter.calls and not isinstance(exc, ValueError) and time.monotonic() < deadline:
+                await asyncio.sleep(interval)
+                continue
+            notes.index_state = "failed"
+            print(json.dumps(dict(event="notes.index", passed=False, provider=notes.provider,
+                                  error=type(exc).__name__, calls=meter.calls)), flush=True)
+            return
+        notes.index_state = "ready"
+        print(json.dumps(dict(event="notes.index", **report)), flush=True)
+        return
 
 
 if __name__ == "__main__":

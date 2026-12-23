@@ -73,8 +73,11 @@ def live_key() -> str:
 @asynccontextmanager
 async def lifespan(app):
     app.state.mode = os.getenv("CITYLENS_AGENT_MODE", "fixture")
+    if app.state.mode == "auto":
+        app.state.mode = "deepseek" if live_key() else "fixed"
     app.state.planner = None
     app.state.notes = None
+    index_task = None
     mode = app.state.mode
     if mode in ("fixed", "deepseek") or (mode == "simulation" and not os.getenv("LLM_API_KEY")
                                          and not os.getenv("LLM_API_KEY_FILE")):
@@ -85,15 +88,22 @@ async def lifespan(app):
         try:
             app.state.planner = Planner(mode, provider)
             if os.getenv("CITYLENS_RAG_SNAPSHOT"):
+                from app.rag.index import initialize
                 from app.rag.service import Notes
 
                 try:
                     app.state.notes = Notes.from_env()
+                    if os.getenv("CITYLENS_RAG_AUTO_INIT") == "true" and app.state.notes.mode != "keyword":
+                        app.state.notes.index_state = "pending"
+                        index_task = asyncio.create_task(initialize(app.state.notes))
                 except (OSError, ValueError, KeyError):
                     # A bad export disables retrieval, not planning or the original site.
                     print('{"event":"retrieval","reason":"not_configured"}', flush=True)
             yield
         finally:
+            if index_task is not None:
+                index_task.cancel()
+                await asyncio.gather(index_task, return_exceptions=True)
             if app.state.notes is not None:
                 await app.state.notes.close()
             if provider is not None:
@@ -156,8 +166,11 @@ class Planner:
                 if reason is None:
                     success = False
                     try:
-                        # Bound one paid attempt and leave time for local planning.
-                        budget = min(5.5, remaining - min(0.25, remaining / 4))
+                        # On short requests the SDK timeout and task cancellation
+                        # can use most of a 1/4 reserve. Keep up to 80 ms for the
+                        # local graph even when the model is slow.
+                        reserve = min(0.25, max(0.08, remaining / 4))
+                        budget = min(5.5, remaining - reserve)
                         response = await invoke(self.online, budget)
                         success = True
                         status = "clarify" if response.intent == "clarify" else "ok"

@@ -6,7 +6,7 @@
 
 ![Java 21、Spring Boot 4、MySQL、Redis、RocketMQ、Kafka、Vue](docs/readme/stack.svg)
 
-[**快速开始**](#快速开始)　·　[**界面演示**](#界面演示)　·　[**CityLens Agent 1.0**](https://github.com/miguelitomorales892-arch/citylens/releases/tag/agent-v1.0.0)　·　[**下载完整源码**](https://github.com/miguelitomorales892-arch/citylens/archive/refs/heads/main.zip)
+[**一键启动**](#快速开始)　·　[**助手使用指南**](agent/README.md)　·　[**模型密钥**](#模型密钥与自动降级)　·　[**界面演示**](#界面演示)　·　[**下载完整源码**](https://github.com/miguelitomorales892-arch/citylens/archive/refs/heads/main.zip)
 
 [项目功能](#项目功能) · [系统架构](#系统架构) · [管理后台](#管理后台) · [抢券与履约](#抢券与履约) · [缓存与消息](#缓存与消息) · [压测与故障恢复](#压测与故障恢复) · [构建与测试](#构建与测试)
 
@@ -14,7 +14,9 @@
 
 觅城是一个可以在本地运行的城市探索与优惠券交易应用。顾客可以浏览探店笔记、在地图上找店、收藏门店、领券和查看订单。店员可以核销到店凭证，运营人员可以在管理后台核对库存和异常订单。
 
-**CityLens Agent 1.0 已集成到首页。** 一条 Docker Compose 命令会同时启动网页、Java 业务服务和 Python 助手。无需模型密钥，也无需切换分支。你可以直接逛店、领券和查订单，想对话找店时再打开「问问觅城」。
+**在仓库根目录运行 `node dev/start.mjs` 即可启动整套应用。** 网页、Java 业务服务、Python 助手、Milvus 和业务中间件一起部署，示例数据和向量索引自动初始化。没有模型密钥也能运行。你可以直接逛店、领券和查订单，想对话找店时再打开首页的「问问觅城」。
+
+本页对应 `main` 分支。[首个 1.0 发布包](https://github.com/miguelitomorales892-arch/citylens/releases/tag/agent-v1.0.0)保留当时的关键词检索配置。要体验自动建库和混合检索，请使用上方的完整源码。
 
 ## 体验「问问觅城」
 
@@ -31,6 +33,15 @@
 助手会区分在售券、抢券入口是否开放和本人持有情况。领券、下单、付款和退款均由本人在相应页面操作。示例笔记来自固定的合成快照，不能据此确认实时空位。
 
 [助手设计与测试](agent/README.md) · [对话界面](frontend/scripts/agent/guide.js) · [Java 对话入口](src/main/java/com/citylens/controller/AgentTurnController.java) · [意图解析](agent/app/services/planner.py) · [笔记检索](agent/app/rag/service.py)
+
+### 一次追问如何得到答案
+
+1. **保留筛选条件。** Java 验证会话，按轮次记录条件和用户看到的列表。「第二家在哪里」沿用那一页的编号。新一轮改预算时，其他已确认条件可以继续使用。
+2. **核对门店事实。** 需要解析的问题由 Python 返回结构化意图。Java 在本站查询门店、券和本人订单，校验权限、时效和数据范围。定位与个性化授权只在本次对话中有效。
+3. **找出笔记依据。** 例如问「美食，必须有包厢」时，系统先筛选门店，再将关键词结果与 Milvus 向量结果按店铺合并。Java 回读对应原文，核对门店、时段和支持或反对的描述。相似度高的片段仍可能说的是「没有包厢」。
+4. **展示可核对的结果。** 点击「核对原文」查看片段。遇到说法冲突、证据不足或本轮未查完，页面会说明范围。订单类问题可通过「选择我的订单」核对本站记录，助手不会代用户交易。
+
+详细过程见[对话时序和源码](agent/README.md#protocol)、[笔记与检索规则](agent/README.md#notes)、[验证和排错](agent/README.md#checks)。
 
 ## 项目导览
 
@@ -75,6 +86,10 @@ flowchart LR
     UI["浏览器 · Vue"] -->|"页面和 /api 请求"| NG["Nginx"]
     NG -->|"去掉 /api 前缀"| APP["Java 21 · Spring Boot 4"]
     APP -->|"意图解析与笔记检索"| AG["Python 3.12 · FastAPI · LangGraph"]
+    AG -->|"建库与向量召回"| MV[("Milvus 2.6.10")]
+    AG -->|"关键词与原文范围"| SNAP["合成笔记快照"]
+    AG -.->|"有密钥时解析公开问句"| DS["DeepSeek"]
+    AG -.->|"有密钥时编码笔记和检索短语"| BL["百炼"]
     APP -->|"MyBatis-Plus"| DB[("MySQL 8")]
     APP -->|"共享缓存"| MC[("Memcached")]
     APP <-->|"会话、GEO、Lua、Stream"| RD[("Redis")]
@@ -90,7 +105,7 @@ flowchart LR
 
 | 运行方式 | 包含的能力 | 适合做什么 |
 | --- | --- | --- |
-| [开发 Compose](dev/docker-compose.yml) | 网页、Java、Python 助手、MySQL、Redis、Memcached、Canal、RocketMQ 和 Kafka | 验证对话找店、缓存失效、抢券与热榜 |
+| [开发 Compose](dev/docker-compose.yml) | 网页、Java、Python 助手、Milvus、MySQL、Redis、Memcached、Canal、RocketMQ 和 Kafka | 验证多轮找店、混合检索、缓存失效、抢券与热榜 |
 | [单独运行 Java](src/main/resources/application.yaml) | 需自行准备 MySQL、Redis 和连接配置。Memcached、Canal、RocketMQ 与行为分析默认关闭 | 在 IDE 调试控制器和业务方法 |
 | [测试 Compose](dev/docker-compose.test.yml) | 独立测试库、缓存和消息服务，测试进程将源码复制到临时目录执行 | 复现集成用例与压测，避免改动演示数据 |
 
@@ -107,29 +122,61 @@ flowchart LR
 
 ## 快速开始
 
-准备 Docker Compose v2 和 Node.js 18 或更高版本。首次启动会下载镜像及 Maven、Python 依赖，部分中间件镜像使用 Linux AMD64。使用 [源码 ZIP](https://github.com/miguelitomorales892-arch/citylens/archive/refs/heads/main.zip) 时，解压后进入含有 `pom.xml` 的根目录，从第三条命令开始。
+准备运行 Linux 容器的 Docker、Compose v2 和 Node.js 18 或更高版本。部分镜像使用 Linux AMD64，首次构建需要联网下载镜像、Maven 和 Python 依赖。宿主机无需单独安装 JDK、Python、数据库或 Milvus。使用 [源码 ZIP](https://github.com/miguelitomorales892-arch/citylens/archive/refs/heads/main.zip) 时，解压后进入含有 `pom.xml` 的根目录，直接运行第三条命令。
 
 > [!TIP]
-> 若 8080 或 8081 已被占用，在执行 `node dev/init-env.mjs` 后，将新目录 `.env` 中的 `CITYLENS_WEB_PORT` 和 `CITYLENS_API_PORT` 改为空闲端口。已有的 `.env` 会被保留，旧环境需补齐独立随机令牌 `CITYLENS_AGENT_TOKEN`。
+> 若 8080 或 8081 已被占用，或希望首次建库就使用百炼，先在项目根目录运行 `node dev/init-env.mjs`。在 `.env` 中将 `CITYLENS_WEB_PORT` 和 `CITYLENS_API_PORT` 改为空闲端口，按需填写下方密钥，再执行启动命令。
 
 ```bash
 git clone https://github.com/miguelitomorales892-arch/citylens.git
 cd citylens
-node dev/init-env.mjs
-docker compose --env-file .env -f dev/docker-compose.yml up -d --build
-docker compose --env-file .env -f dev/docker-compose.yml logs -f java
+node dev/start.mjs
 ```
 
-看到 `Started CityLensApplication` 后，用 Ctrl+C 退出日志查看。打开 [觅城首页](http://127.0.0.1:8080/)，或访问 [健康检查](http://127.0.0.1:8081/actuator/health)。首次启动由 MySQL 导入[建表脚本与示例数据](src/main/resources/db/citylens.sql)，应用再执行 [Flyway 迁移](src/main/resources/db/migration)。
+[启动脚本](dev/start.mjs)会准备配置、执行 `docker compose --env-file .env -f dev/docker-compose.yml up -d --build`，再检查网页代理后的 Java 健康状态和助手的索引状态。首次运行可能需要几分钟。看到「Java 已就绪」和「索引 ready」后打开[觅城首页](http://127.0.0.1:8080/)。使用了自定义端口时，请打开脚本输出的地址。
+
+首次启动时，MySQL 导入[建表脚本与示例数据](src/main/resources/db/citylens.sql)，应用再执行 [Flyway 迁移](src/main/resources/db/migration)。助手会从[合成笔记](src/main/resources/agent/notes.json)自动创建或校验 Milvus 集合。再次执行启动命令时，助手会重新读取密钥并复核已有索引，当前对话请求可能短暂中断。
 
 > [!NOTE]
-> [初始化脚本](dev/init-env.mjs)在本机生成五个独立的随机值，写入已忽略的 `.env`，并保留已有文件。请妥善保存它，已有 MySQL 数据卷的口令不会随文件自动更新。演示环境使用独立的 Compose 项目名 `citylens-agent-demo`，仅向本机映射网页和 Java API 端口。
+> [初始化脚本](dev/init-env.mjs)在本机生成五个独立的随机值，写入已忽略的 `.env`。已有文件不会被覆盖。旧环境请检查 `CITYLENS_AGENT_TOKEN` 已设置为独立随机值。已有 MySQL 数据卷的口令不会随文件自动更新。项目名为 `citylens-agent-demo`，默认只向本机映射网页和 Java API 端口。
 
 按[登录步骤](#试一次从探店到领券)使用测试号码登录，回到首页点击「问问觅城」。先问「看看有哪些店铺分类」，再试「找美食，评分至少4.5，人均100以内」。见[助手示例与运行说明](agent/README.md)。
 
+### 模型密钥与自动降级
+
+两个密钥相互独立。首次运行会生成两个空文件，也可以先执行 `node dev/init-env.mjs` 再填写。用文本编辑器打开对应文件，**每个文件只填一行 Key**，不加引号、变量名或 `Bearer`。保存后运行 `node dev/start.mjs`。
+
+| `secrets/deepseek.key` | `secrets/bailian.key` | 意图解析 | 笔记检索 |
+| --- | --- | --- | --- |
+| 空 | 空 | 本地规则 `fixed` | 关键词 + Milvus 本地特征向量 |
+| 已填 | 空 | DeepSeek | 关键词 + Milvus 本地特征向量 |
+| 空 | 已填 | 本地规则 `fixed` | 关键词 + Milvus 百炼向量 |
+| 已填 | 已填 | DeepSeek | 关键词 + Milvus 百炼向量 |
+
+DeepSeek 使用 `deepseek-flash`，百炼使用 `qwen3.7-text-embedding-flash`。百炼默认连接北京地域，接入地址要求工作空间时可在 `.env` 中填写 `CITYLENS_BAILIAN_WORKSPACE_ID`。密钥文件只挂载给 Python 助手。请不要将它们或 `.env` 上传到 Git、贴在日志里或发到浏览器。
+
+**启用在线模型可能产生费用。** DeepSeek 处理受支持的公开问句。百炼首次建库会编码允许入库的合成片段，后续检索会编码限定范围内的短语。留空时不请求相应云服务。本地向量来自词项与相邻字符的特征哈希，语义能力与百炼不同。
+
+模型超时或返回无效结果时，规划器会尝试本地规则。索引正在准备、百炼不可用或 Milvus 故障时，检索会尝试同一份快照的关键词匹配。若建库失败，启动脚本会报告未就绪并保留正在运行的服务。请按[助手排错指南](agent/README.md#checks)检查后重新启动。只看到 Java 正常或有分类结果，无法证明已命中向量索引。
+
+### 验证向量索引
+
+Milvus 使用单机模式、内嵌 etcd 和持久卷 `milvus-data`，不向宿主机开放端口。当前快照 `s6`、索引版本 `i6` 共 16 个片段，校验通过 15 个。每个向量 1024 维，使用 COSINE 相似度。存入 Milvus 的是向量、版本、摘要和片段标识，展示时由 Java 回读原文。
+
+```bash
+docker compose --env-file .env -f dev/docker-compose.yml exec -T agent python -B -m app.rag.index verify
+docker compose --env-file .env -f dev/docker-compose.yml logs --tail=40 agent
+```
+
+第一条命令只校验，不调用模型。预期看到 `passed=true`、`count=15`。本地和百炼分别使用 `citylens_notes_local_s6_i6` 和 `citylens_notes_bailian_s6_i6`。切换提供方时，已有匹配集合会复用，缺少的集合会自动创建。登录后问「美食，必须有包厢」，再看第二条命令的日志。检索事件中的 `mode=hybrid`、`degraded=false` 和 `milvusRuns` 大于零表示本轮实际使用了向量检索。
+
+### 停止与再次启动
+
+在仓库根目录执行 `docker compose --env-file .env -f dev/docker-compose.yml down` 可停止并移除这套容器。保留项目目录、`.env` 和命名卷，之后运行 `node dev/start.mjs` 即可复用已有数据。请勿附加 `-v`，该选项会删除本项目的数据卷。
+
 ### 启动自检
 
-静态页面可能先于 Java 服务就绪。下面的检查使用默认端口，无需账号，也不会下单。如果修改了端口，请同时替换链接中的端口号。
+静态页面可能先于 Java 服务就绪。下面的检查使用默认端口，不会下单。助手体验需要登录。如果修改了端口，请同时替换链接中的端口号。
 
 | 检查 | 正常结果 | 出现偏差时先查什么 |
 | --- | --- | --- |
@@ -292,7 +339,7 @@ sequenceDiagram
 
 ## 构建与测试
 
-[1.0 发布版](https://github.com/miguelitomorales892-arch/citylens/releases/tag/agent-v1.0.0) 通过 743 项自动化测试（Java 218 项、前端 159 项、Python 366 项）。发布前还在独立 Docker 环境中验证了首次启动、匿名访问拦截、测试登录、多轮找店和笔记检索。
+当前主线已通过 **750 项自动化测试**，包括 Java 218 项、前端 159 项、Python 373 项。[启动测试](agent/tests/model/test_startup.py)覆盖两把密钥的四种组合、冷启动重试、准备期间的关键词回退，以及向量接口报错后避免重复计费请求。在线模型接口在自动化测试中使用模拟响应。
 
 使用 JDK 21、Maven 3.9 和 Node.js 18+。前端依赖在本地提供，无需先执行 `npm install`。[Python 离线测试](agent/README.md#离线测试)另需 Python 3.12 和 uv。
 

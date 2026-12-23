@@ -39,7 +39,12 @@ async def invalid_fields(request, exc):
 async def health():
     if credential() is None or (app.state.mode != "fixture" and app.state.planner is None):
         return error(503, "not_configured")
-    return JSONResponse(Health(mode=app.state.mode).model_dump(), headers=HEADERS)
+    headers = dict(HEADERS)
+    notes = app.state.notes
+    if notes is not None:
+        headers["X-CityLens-Index"] = notes.index_state
+        headers["X-CityLens-Provider"] = notes.provider
+    return JSONResponse(Health(mode=app.state.mode).model_dump(), headers=headers)
 
 
 app.include_router(router)

@@ -11,7 +11,8 @@ from langsmith import tracing_context
 
 from app.graph.notes import build_graph
 from app.rag.capacity import Circuit, Flights, VectorCache, acquire
-from app.rag.embedding import DIMENSION, Embeddings, Meter, MODELS, Unavailable, credential, validate_vector
+from app.rag.embedding import (DIMENSION, Embeddings, Meter, MODELS, Unavailable,
+                               configured_provider, credential, validate_vector)
 from app.rag.index import Collection, Search
 from app.rag.snapshot import Query, Snapshot
 from app.schemas.protocol import EvidenceRequest, EvidenceResponse, RetrieveRequest, RetrieveResponse, validate_reply
@@ -68,6 +69,7 @@ class Notes:
         if type(max_flights) is not int or not 1 <= max_flights <= 12:
             raise ValueError("invalid flight limit")
         self.snapshot, self.mode, self.provider = snapshot, mode, provider
+        self.index_state = "external"
         self.embeddings = Embeddings(provider, snapshot)
         self.search = Search(uri, Collection(snapshot, self.embeddings))
         self.worker_count = workers
@@ -98,7 +100,7 @@ class Notes:
     def from_env(cls, **options):
         snapshot = Snapshot.from_env()
         mode = os.getenv("CITYLENS_RAG_MODE", "hybrid")
-        provider = os.getenv("CITYLENS_RAG_PROVIDER", "bailian")
+        provider = configured_provider()
         uri = os.getenv("MILVUS_URI", "")
         if "workers" not in options:
             options["workers"] = int(os.getenv("CITYLENS_RAG_WORKERS", "2"))
@@ -124,6 +126,9 @@ class Notes:
     async def _vectors(self, shops, query, meter, deadline):
         if self.closed:
             raise Unavailable("busy")
+        if self.index_state in ("pending", "failed"):
+            # Do not pay to embed queries before the matching collection is verified.
+            raise Unavailable("index_" + self.index_state)
         if self.provider == "bailian" and not credential():
             raise Unavailable("missing_key")
         if not self.search.uri:

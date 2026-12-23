@@ -43,3 +43,4 @@
 !tests/cases/test_replay.py
 !tests/cases/test_samples.py
 !tests/performance/probe.py
+!tests/model/test_startup.py

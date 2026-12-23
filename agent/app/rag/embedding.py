@@ -1,4 +1,4 @@
-"""Bounded Qwen requests. The offline test provider cannot read model credentials."""
+"""Bounded Qwen requests and deterministic local features for the bundled notes."""
 from dataclasses import dataclass
 import hashlib
 import math
@@ -11,7 +11,7 @@ import httpx
 from app.rag.snapshot import TERMS
 
 DIMENSION = 1024
-MODELS = {"bailian": "qwen3.7-text-embedding-flash", "test": "test-v1"}
+MODELS = {"bailian": "qwen3.7-text-embedding-flash", "local": "features-v1", "test": "test-v1"}
 BATCH = 20
 
 
@@ -44,7 +44,7 @@ def validate_vector(values):
 
 
 def offline(text):
-    """Transparent feature hashing for integration tests, never a model-quality proxy."""
+    """Lexical features for offline retrieval, not a semantic embedding model."""
     values = [0.0] * DIMENSION
     for i, terms in enumerate(TERMS.values()):
         if any(term in text for term in terms):
@@ -68,6 +68,13 @@ def credential():
     except (OSError, UnicodeError):
         return ""
     return key if re.fullmatch("[!-~]{1,512}", key) else ""
+
+
+def configured_provider():
+    provider = os.getenv("CITYLENS_RAG_PROVIDER", "bailian")
+    if provider == "auto":
+        return "bailian" if credential() else "local"
+    return provider
 
 
 def endpoint():
@@ -95,7 +102,7 @@ class Embeddings:
                     raise PermissionError
             else:
                 Query.parse(text)
-        if self.provider == "test":
+        if self.provider in ("test", "local"):
             return [offline(text) for text in texts]
         key = credential()
         if not key:

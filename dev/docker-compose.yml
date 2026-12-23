@@ -136,17 +136,50 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
+  milvus:
+    image: milvusdb/milvus:v2.6.10@sha256:9c575df2521789f039a8ffd84fe787921962f7d7bf491c5caec32c3efa432ee8
+    command: [milvus, run, standalone]
+    networks: [notes]
+    environment:
+      DEPLOY_MODE: STANDALONE
+      ETCD_USE_EMBED: "true"
+      ETCD_DATA_DIR: /var/lib/milvus/etcd
+      ETCD_CONFIG_PATH: /milvus/configs/embedded.yaml
+      COMMON_STORAGETYPE: local
+      LOG_LEVEL: warn
+      GOMAXPROCS: "2"
+    volumes:
+      - ./embedded.yaml:/milvus/configs/embedded.yaml:ro
+      - milvus-data:/var/lib/milvus
+    cpus: 2
+    mem_limit: 3g
+    pids_limit: 512
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: [CMD, curl, -fsS, http://localhost:9091/healthz]
+      start_period: 20s
+      interval: 5s
+      timeout: 3s
+      retries: 12
   agent:
     build:
       context: ../agent
       dockerfile: deploy/Dockerfile
       target: runtime
-    networks: [assistant]
+    networks: [assistant, notes, egress]
+    secrets: [deepseek, bailian]
     environment:
       CITYLENS_AGENT_TOKEN: '${CITYLENS_AGENT_TOKEN:?Set CITYLENS_AGENT_TOKEN in the environment file}'
-      CITYLENS_AGENT_MODE: fixed
-      CITYLENS_RAG_MODE: keyword
-      CITYLENS_RAG_PROVIDER: test
+      CITYLENS_AGENT_MODE: auto
+      LLM_API_KEY_FILE: /run/secrets/deepseek
+      CITYLENS_RAG_MODE: hybrid
+      CITYLENS_RAG_PROVIDER: auto
+      CITYLENS_RAG_AUTO_INIT: "true"
+      MILVUS_URI: http://milvus:19530
+      DASHSCOPE_API_KEY_FILE: /run/secrets/bailian
+      DASHSCOPE_WORKSPACE_ID: '${CITYLENS_BAILIAN_WORKSPACE_ID:-}'
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
       CITYLENS_RAG_SNAPSHOT: /run/notes/notes.json
     volumes:
       - ../src/main/resources/agent/notes.json:/run/notes/notes.json:ro
@@ -234,10 +267,19 @@ services:
     volumes:
       - ./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
       - alertmanager-data:/alertmanager
+secrets:
+  deepseek:
+    file: ../secrets/deepseek.key
+  bailian:
+    file: ../secrets/bailian.key
 networks:
   assistant:
     internal: true
+  notes:
+    internal: true
+  egress: {}
 volumes:
+  milvus-data:
   kafka-data:
   rocketmq-data:
   canal-meta:

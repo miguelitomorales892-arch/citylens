@@ -1,7 +1,17 @@
 import { randomBytes } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 const root = new URL("../", import.meta.url);
+// Restrict the host directory. Compose mounts only the individual files into
+// the unprivileged Python container, whose UID may differ from the host UID.
+mkdirSync(new URL("secrets/", root), { recursive: true, mode: 0o700 });
+for (const name of ["deepseek", "bailian"]) {
+  try {
+    writeFileSync(new URL("secrets/" + name + ".key", root), "", { mode: 0o644, flag: "wx" });
+  } catch (error) {
+    if (error.code !== "EEXIST") throw error;
+  }
+}
 const template = readFileSync(new URL(".env.example", root), "utf8");
 const env = template.replace(
   /^(MYSQL_ROOT_PASSWORD|MYSQL_PASSWORD|CANAL_PASSWORD|CITYLENS_MONITOR_TOKEN|CITYLENS_AGENT_TOKEN)=$/gm,
