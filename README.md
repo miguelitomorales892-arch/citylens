@@ -6,13 +6,33 @@
 
 ![Java 21、Spring Boot 4、MySQL、Redis、RocketMQ、Kafka、Vue](docs/readme/stack.svg)
 
-[**快速开始**](#快速开始)　·　[**界面演示**](#界面演示)　·　[**前后端对照**](docs/frontend-coverage.md)　·　[**接口索引**](docs/api.md)　·　[**下载源码 ZIP**](https://github.com/miguelitomorales892-arch/citylens/archive/refs/heads/main.zip)
+[**CityLens Agent 1.0**](https://github.com/miguelitomorales892-arch/citylens/releases/tag/agent-v1.0.0)　·　[**体验对话助手**](https://github.com/miguelitomorales892-arch/citylens/tree/release/agent-1.0#快速开始)　·　[**下载 Agent 1.0**](https://github.com/miguelitomorales892-arch/citylens/archive/refs/tags/agent-v1.0.0.zip)
 
-[项目功能](#项目功能) · [系统架构](#系统架构) · [管理后台](#管理后台) · [抢券与履约](#抢券与履约) · [缓存与消息](#缓存与消息) · [压测与故障恢复](#压测与故障恢复) · [构建与测试](#构建与测试)
+[原站快速开始](#快速开始) · [界面演示](#界面演示) · [前后端对照](docs/frontend-coverage.md) · [接口索引](docs/api.md) · [下载原站 ZIP](https://github.com/miguelitomorales892-arch/citylens/archive/refs/heads/main.zip)
 
 </div>
 
-觅城是一个可以在本地运行的城市探索与优惠券交易应用。顾客能在地图上找店、看探店笔记、抢限时券，店员能核销到店凭证，运营人员能在独立后台核对库存和异常订单。仓库包含网页、Java 服务、示例数据、数据库迁移、容器编排和自动化测试。
+觅城是一个可以在本地运行的城市探索与优惠券交易应用。顾客能在地图上找店、看探店笔记、抢限时券，店员能核销到店凭证，运营人员能在独立后台核对库存和异常订单。
+
+## CityLens Agent 1.0
+
+Agent 版在原站上增加了「问问觅城」。登录后从首页打开助手，告诉它你想吃什么、预算多少，再接着追问。下面是用随附示例数据跑出的一轮对话。
+
+> **你**　找美食，评分至少4.5，人均100以内<br>
+> **觅城**　第1页，共展示3家。<br>
+> **你**　第二家在哪里<br>
+> **觅城**　第2家是青瓦寿司屋。蓝鹭街 7 号。
+
+还可以核对笔记中关于包厢的原文，查看店里有哪些券，或从自己的订单追踪抢券进度。定位和个性化由本人按需授权，领券、下单和支付仍在对应页面完成。默认使用本地规则和示例笔记，无需模型密钥。
+
+| 想运行的版本 | 获取源码 | 从哪里开始 |
+| --- | --- | --- |
+| **觅城 + 对话助手** | [`release/agent-1.0`](https://github.com/miguelitomorales892-arch/citylens/tree/release/agent-1.0) · [1.0 源码包](https://github.com/miguelitomorales892-arch/citylens/archive/refs/tags/agent-v1.0.0.zip) | [启动与登录](https://github.com/miguelitomorales892-arch/citylens/tree/release/agent-1.0#快速开始) · [助手设计与测试](https://github.com/miguelitomorales892-arch/citylens/blob/release/agent-1.0/agent/README.md) |
+| **独立 Java 原站** | 当前分支 `main` · [原站源码包](https://github.com/miguelitomorales892-arch/citylens/archive/refs/heads/main.zip) | [原站快速开始](#快速开始) · [系统架构](#系统架构) |
+
+## 原站导览
+
+[项目功能](#项目功能) · [系统架构](#系统架构) · [管理后台](#管理后台) · [抢券与履约](#抢券与履约) · [缓存与消息](#缓存与消息) · [压测与故障恢复](#压测与故障恢复) · [构建与测试](#构建与测试)
 
 | 想了解什么 | 推荐从这里开始 |
 | --- | --- |
@@ -84,7 +104,9 @@ flowchart LR
 
 ## 快速开始
 
-准备 Docker Compose v2 和 Node.js 18 或更高版本。在仓库根目录执行以下命令。首次启动会下载镜像和 Maven 依赖，部分中间件镜像使用 Linux AMD64。
+以下命令启动 `main` 分支的独立 Java 原站。若要使用「问问觅城」，请直接按 [Agent 1.0 启动指南](https://github.com/miguelitomorales892-arch/citylens/tree/release/agent-1.0#快速开始)在新目录中启动完整应用。
+
+准备 Git、Docker Compose v2 和 Node.js 18 或更高版本。首次启动会下载镜像和 Maven 依赖，部分中间件镜像使用 Linux AMD64。
 
 ```bash
 git clone https://github.com/miguelitomorales892-arch/citylens.git
@@ -250,7 +272,7 @@ sequenceDiagram
 
 ## 压测与故障恢复
 
-以下数据来自仓库已有的[单机 Docker 压测报告](docs/seckill-load.md)。测试使用合成账号、预建登录会话和免费限时券，保留用户及全站限流，最高使用 512 个并发客户端。每组各跑 6 个场景。
+以下数据仅覆盖原站限时抢券与消息恢复，不代表对话助手的并发容量。数据来自仓库已有的[单机 Docker 压测报告](docs/seckill-load.md)。测试使用合成账号、预建登录会话和免费限时券，保留用户及全站限流，最高使用 512 个并发客户端。每组各跑 6 个场景。
 
 | 运行条件 | 总请求 | HTTP 429 | 售罄 | 返回原单 | 唯一订单 |
 | --- | ---: | ---: | ---: | ---: | ---: |
