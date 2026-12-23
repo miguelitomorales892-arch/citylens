@@ -3,3 +3,4 @@
 *.woff binary
 frontend/vendor/vue.js -text linguist-vendored
 frontend/assets/icons.css linguist-vendored
+agent/**/*.py linguist-language=Python linguist-detectable
