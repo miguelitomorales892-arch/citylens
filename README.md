@@ -4,9 +4,8 @@
 
 **从一篇探店笔记找到街角小店，或告诉「问问觅城」你的预算，再追问「第二家在哪里」。**
 
-![Java 21、Spring Boot 4、MySQL、Redis、RocketMQ、Kafka、Vue](docs/readme/stack.svg)
-
-**Python 3.12 · FastAPI · LangGraph · Milvus 2.6.10**
+<img src="docs/readme/stack.svg" width="100%" alt="Java 21、Spring Boot 4、MySQL、Redis、RocketMQ、Kafka、Vue"><br>
+<img src="docs/readme/agent-stack.svg" width="100%" alt="Python 3.12、FastAPI、LangGraph、Milvus 2.6.10">
 
 [**一键启动**](#快速开始)　·　[**助手使用指南**](agent/README.md)　·　[**模型密钥**](#模型密钥与自动降级)　·　[**界面演示**](#界面演示)　·　[**版本说明**](https://github.com/miguelitomorales892-arch/citylens/releases/tag/agent-v1.0.1)　·　[**下载 v1.0.1 源码**](https://github.com/miguelitomorales892-arch/citylens/archive/refs/tags/agent-v1.0.1.zip)
 
