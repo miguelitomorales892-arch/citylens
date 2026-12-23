@@ -34,7 +34,17 @@ docker compose --env-file .env -f dev/docker-compose.yml exec -T redis redis-cli
 
 ## 试一轮对话
 
-先用不需要定位的问题熟悉操作。下面的「第一家」「第二家」始终指**当前列表**中的编号。筛选或翻页后，请对照新的卡片和地图。
+先按预算和评分找店，再追问「第二家在哪里」，切到地图查看 2 号标记。清空对话后，问「美食，必须有包厢」，点击「核对原文」就能看到笔记里写的「店内有独立包厢」。
+
+<p align="center">
+  <a href="../docs/readme/agent-search-mobile.png"><img src="../docs/readme/agent-search-mobile.png" width="32%" alt="按评分和预算找店，返回三家门店的评分、人均和地址。"></a>
+  <a href="../docs/readme/agent-map-mobile.png"><img src="../docs/readme/agent-map-mobile.png" width="32%" alt="追问第二家在哪里，地图高亮青瓦寿司屋。"></a>
+  <a href="../docs/readme/agent-notes-mobile.png"><img src="../docs/readme/agent-notes-mobile.png" width="32%" alt="核对薄荷舟清汤火锅的包厢笔记，已复核的片段显示店内有独立包厢。"></a>
+</p>
+
+点击图片可查看手机端原图，也可以[查看桌面端演示](../README.md#agent-demo)。上图使用 v1.0.1 自带的演示数据，未配置模型密钥。
+
+这些问题不需要定位。「第一家」「第二家」始终指**当前列表**中的编号。筛选或翻页后，请对照新的卡片和地图。
 
 | 在助手里输入或点击 | 可以核对什么 |
 | --- | --- |

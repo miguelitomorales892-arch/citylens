@@ -19,9 +19,20 @@
 
 **v1.0.1 新增笔记混合检索。** 助手将关键词结果与 Milvus 向量结果按门店合并，再核对原文。首次启动自动建库，之后校验并复用索引。DeepSeek 和百炼可分别配置，留空时使用本地规则和本地特征向量。
 
+<a id="agent-demo"></a>
+
 ## 体验「问问觅城」
 
-按[快速开始](#快速开始)启动服务，使用[测试号码登录](#试一次从探店到领券)。回到首页点击「问问觅城」，可以按下面的顺序体验。表中结果来自首次启动时的演示数据。
+先按评分和预算找店，再追问「第二家在哪里」。切到「地图」，就能看到助手标出的青瓦寿司屋。下面是 v1.0.1 使用演示数据、未配置模型密钥时的实际界面。
+
+<picture>
+  <source media="(max-width: 650px)" srcset="docs/readme/agent-map-mobile.png">
+  <img src="docs/readme/agent-map.png" width="100%" alt="觅城助手沿用人均 100 元以内、评分至少 4.5 的筛选条件，回答第二家是青瓦寿司屋，并在地图上高亮 2 号标记。">
+</picture>
+
+[手机端演示](agent/README.md#tour) · [按条件找店](docs/readme/agent-search-mobile.png) · [追问位置](docs/readme/agent-map-mobile.png) · [核对笔记原文](docs/readme/agent-notes-mobile.png)
+
+按[快速开始](#快速开始)启动服务，使用[测试号码登录](#试一次从探店到领券)。回到首页点击「问问觅城」，按下面的顺序体验。
 
 | 操作 | 可以看到什么 |
 | --- | --- |
@@ -62,7 +73,7 @@
   <img src="docs/readme/home.png" width="100%" alt="觅城首页，顶部导航、湖边咖啡馆专题和四列探店笔记。">
 </picture>
 
-[查看手机首页](docs/readme/mobile.png) · [查看找店筛选](docs/readme/shops.png) · [地图找店](docs/readme/map.png) · [手机地图](docs/readme/map-mobile.png) · [我的收藏](docs/readme/favorites.png) · [查看店铺详情](docs/readme/store.png) · [查看领券中心](docs/readme/voucher.png)
+[问问觅城](#agent-demo) · [手机首页](docs/readme/mobile.png) · [找店筛选](docs/readme/shops.png) · [地图找店](docs/readme/map.png) · [手机地图](docs/readme/map-mobile.png) · [我的收藏](docs/readme/favorites.png) · [店铺详情](docs/readme/store.png) · [领券中心](docs/readme/voucher.png)
 
 以上为本地运行截图。示例商户、用户和笔记均为虚构，专题和门店的摄影风格配图由 AI 生成。用户上传的图片按原图展示。
 
