@@ -2,19 +2,35 @@
 
 <h1><img src="frontend/assets/favicon.svg" width="32" alt=""> 觅城 · CityLens Agent 1.0</h1>
 
-**告诉「问问觅城」你的预算和喜好，再从推荐列表追问哪家店适合你。**
+**告诉助手你想吃什么、人均多少，再问「第二家在哪里」。**
 
 ![Java 21、Spring Boot 4、MySQL、Redis、RocketMQ、Kafka、Vue](docs/readme/stack.svg)
 
-[**快速开始**](#快速开始)　·　[**助手演示与测试**](agent/README.md)　·　[**界面演示**](#界面演示)　·　[**前后端对照**](docs/frontend-coverage.md)　·　[**接口索引**](docs/api.md)　·　[**下载源码 ZIP**](https://github.com/miguelitomorales892-arch/citylens/archive/refs/heads/release/agent-1.0.zip)
+[**快速开始**](#快速开始)　·　[**版本说明**](https://github.com/miguelitomorales892-arch/citylens/releases/tag/agent-v1.0.0)　·　[**下载 1.0 源码**](https://github.com/miguelitomorales892-arch/citylens/archive/refs/tags/agent-v1.0.0.zip)　·　[**助手设计与测试**](agent/README.md)　·　[**接口索引**](docs/api.md)
 
 [项目功能](#项目功能) · [系统架构](#系统架构) · [管理后台](#管理后台) · [抢券与履约](#抢券与履约) · [缓存与消息](#缓存与消息) · [压测与故障恢复](#压测与故障恢复) · [构建与测试](#构建与测试)
 
 </div>
 
-本分支提供 CityLens Agent 1.0 的完整源码和本地演示环境。助手默认在本机解析问题，按关键词检索示例笔记，无需模型密钥。适合功能体验与二次开发。持续高负载下的容量尚未完成验证。[原站源码](https://github.com/miguelitomorales892-arch/citylens/tree/main)保留在 `main` 分支。
+CityLens Agent 1.0 把对话找店、笔记核对和订单查询接入觅城首页。这个分支包含完整网站、Java 服务、Python 助手、示例数据和 Docker Compose 配置。默认在本机运行，**无需模型密钥**。独立 Java 原站保留在 [`main`](https://github.com/miguelitomorales892-arch/citylens/tree/main)。
 
-觅城是一个可以在本地运行的城市探索与优惠券交易应用。顾客能在地图上找店、看探店笔记、抢限时券，店员能核销到店凭证，运营人员能在独立后台核对库存和异常订单。仓库包含网页、Java 服务、示例数据、数据库迁移、容器编排和自动化测试。
+## 体验「问问觅城」
+
+按[快速开始](#快速开始)启动服务，使用[测试号码登录](#试一次从探店到领券)。回到首页点击「问问觅城」，可以按下面的顺序体验。表中结果来自首次启动时的演示数据。
+
+| 操作 | 可以看到什么 |
+| --- | --- |
+| 输入「找美食，评分至少4.5，人均100以内」 | 列出 3 家符合条件的店，可切到地图查看位置 |
+| 追问「第二家在哪里」 | 沿用上轮列表，返回青瓦寿司屋，地址是蓝鹭街 7 号 |
+| 点击「清空对话」，再问「美食，必须有包厢」 | 核对 9 家店后，列出 1 家有明确笔记依据的店。点击「核对原文」查看相关片段 |
+| 打开「授权」 | 可分别允许或撤销定位和个性化。授权只在本次对话生效 |
+| 有领券记录后，点击「查抢券进度」或「选择我的订单」 | 查看本人记录，核对抢券是否受理、是否建单、付款状态与订单流水 |
+
+助手会区分在售券、抢券入口是否开放和本人持有情况。领券、下单、付款和退款均由本人在相应页面操作。示例笔记来自固定的合成快照，不能据此确认实时空位。
+
+[对话界面](frontend/scripts/agent/guide.js) · [Java 对话入口](src/main/java/com/citylens/controller/AgentTurnController.java) · [意图解析](agent/app/services/planner.py) · [笔记检索](agent/app/rag/service.py) · [前后端对照](docs/frontend-coverage.md)
+
+## 项目导览
 
 | 想了解什么 | 推荐从这里开始 |
 | --- | --- |
@@ -88,11 +104,14 @@ flowchart LR
 
 ## 快速开始
 
-准备 Git、Docker Compose v2 和 Node.js 18 或更高版本。首次启动会下载镜像及 Maven、Python 依赖，部分中间件镜像使用 Linux AMD64。使用 ZIP 时，解压后进入项目根目录，从第三条命令开始。
+准备 Docker Compose v2 和 Node.js 18 或更高版本。首次启动会下载镜像及 Maven、Python 依赖，部分中间件镜像使用 Linux AMD64。使用 [1.0 源码 ZIP](https://github.com/miguelitomorales892-arch/citylens/archive/refs/tags/agent-v1.0.0.zip) 时，解压后进入含有 `pom.xml` 的根目录，从第三条命令开始。使用 Git 时，请在新的目录中克隆。
+
+> [!TIP]
+> 如果原站已在运行，请先执行到 `node dev/init-env.mjs`，将新目录 `.env` 中的 `CITYLENS_WEB_PORT`、`CITYLENS_API_PORT` 改为空闲端口，再执行后续命令。
 
 ```bash
-git clone --branch release/agent-1.0 --single-branch https://github.com/miguelitomorales892-arch/citylens.git
-cd citylens
+git clone --branch release/agent-1.0 --single-branch https://github.com/miguelitomorales892-arch/citylens.git citylens-agent
+cd citylens-agent
 node dev/init-env.mjs
 docker compose --env-file .env -f dev/docker-compose.yml up -d --build
 docker compose --env-file .env -f dev/docker-compose.yml logs -f java
@@ -101,7 +120,7 @@ docker compose --env-file .env -f dev/docker-compose.yml logs -f java
 看到 `Started CityLensApplication` 后，用 Ctrl+C 退出日志查看。打开 [觅城首页](http://127.0.0.1:8080/)，或访问 [健康检查](http://127.0.0.1:8081/actuator/health)。首次启动由 MySQL 导入[建表脚本与示例数据](src/main/resources/db/citylens.sql)，应用再执行 [Flyway 迁移](src/main/resources/db/migration)。
 
 > [!NOTE]
-> [初始化脚本](dev/init-env.mjs)在本机生成五个独立的随机值，写入已忽略的 `.env`，并保留已有文件。请妥善保存它，已有 MySQL 数据卷的口令不会随文件自动更新。演示环境使用独立的 Compose 项目名 `citylens-agent-demo`，仅向本机映射网页和 Java API 端口。若已有原站在运行，请先在新目录的 `.env` 中更换网页和 API 端口。
+> [初始化脚本](dev/init-env.mjs)在本机生成五个独立的随机值，写入已忽略的 `.env`，并保留已有文件。请妥善保存它，已有 MySQL 数据卷的口令不会随文件自动更新。演示环境使用独立的 Compose 项目名 `citylens-agent-demo`，仅向本机映射网页和 Java API 端口。
 
 按[登录步骤](#试一次从探店到领券)使用测试号码登录，回到首页点击「问问觅城」。先问「看看有哪些店铺分类」，再试「找美食，评分至少4.5，人均100以内」。见[助手示例与运行说明](agent/README.md)。
 
@@ -250,13 +269,13 @@ sequenceDiagram
 
 [门店详情浏览](src/main/java/com/citylens/service/impl/BehaviorJournalServiceImpl.java)采用尽力投递。消息服务不可用时，这类访问统计可能缺失。[评论、点赞和关注](src/main/java/com/citylens/service/impl/ActivityServiceImpl.java)等行为有持久化发件记录，可继续跟踪投递进度。
 
-[104 个业务接口与 2 个运行状态入口](docs/api.md)按功能分组，可直接跳转到源码。访问网页代理时路径加 `/api`，直连 Java 服务时使用原路径。登录请求返回的令牌放在 `authorization` 请求头中。
+[106 个业务接口与 2 个运行状态入口](docs/api.md)按功能分组，可直接跳转到源码。访问网页代理时路径加 `/api`，直连 Java 服务时使用原路径。登录请求返回的令牌放在 `authorization` 请求头中。
 
-[前后端接口对照表](docs/frontend-coverage.md)列出用户前台和管理后台直接使用的 93 个接口，标出替代路径、渠道回调和仅由服务端使用的接口。
+[前后端接口对照表](docs/frontend-coverage.md)列出用户前台、对话助手和管理后台直接使用的 95 个接口，标出替代路径、渠道回调和仅由服务端使用的接口。
 
 ## 压测与故障恢复
 
-以下数据来自仓库已有的[单机 Docker 压测报告](docs/seckill-load.md)。测试使用合成账号、预建登录会话和免费限时券，保留用户及全站限流，最高使用 512 个并发客户端。每组各跑 6 个场景。
+对话助手的持续高负载容量尚未完成验证。下表仅覆盖原站限时抢券与消息恢复，数据来自仓库已有的[单机 Docker 压测报告](docs/seckill-load.md)。测试使用合成账号、预建登录会话和免费限时券，保留用户及全站限流，最高使用 512 个并发客户端。每组各跑 6 个场景。
 
 | 运行条件 | 总请求 | HTTP 429 | 售罄 | 返回原单 | 唯一订单 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -268,6 +287,8 @@ sequenceDiagram
 在 10,000 个账号抢 256 张券的正常场景中，入口 P95 为 133.4 毫秒，包含 7,706 次限流响应。从最后一次 HTTP 请求结束算起，全部订单落库又用时 7.559 秒，Kafka 两类行为全部入库用时 14.109 秒。三项指标分别反映入口响应、订单完成和统计追平。结果仅覆盖该配置和负载，不能直接推算生产吞吐量。
 
 ## 构建与测试
+
+[1.0 发布版](https://github.com/miguelitomorales892-arch/citylens/releases/tag/agent-v1.0.0) 通过 743 项自动化测试（Java 218 项、前端 159 项、Python 366 项）。发布前还在独立 Docker 环境中验证了首次启动、匿名访问拦截、测试登录、多轮找店和笔记检索。
 
 使用 JDK 21、Maven 3.9 和 Node.js 18+。前端依赖在本地提供，无需先执行 `npm install`。[Python 离线测试](agent/README.md#离线测试)另需 Python 3.12 和 uv。
 
