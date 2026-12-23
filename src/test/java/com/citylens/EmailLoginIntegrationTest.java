@@ -1,15 +1,19 @@
 package com.citylens;
 
 import static com.citylens.utils.RedisConstants.LOGIN_USER_KEY;
+import static com.citylens.utils.RedisConstants.LOGIN_USER_TTL;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 
 import com.citylens.auth.VerificationSender;
+import com.citylens.config.LoginRedis;
+import com.citylens.config.LoginRedis.Step;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -45,6 +49,7 @@ class EmailLoginIntegrationTest {
   @Autowired private RestTestClient http;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private StringRedisTemplate redis;
+  @Autowired private LoginRedis loginRedis;
   @MockitoBean private VerificationSender sender;
 
   // 每次测试都使用保留域名和随机收件地址。只在发送边界收信，不从 Redis 取出或打印验证码。
@@ -111,10 +116,36 @@ class EmailLoginIntegrationTest {
     JsonNode signedIn = post("login", Map.of("email", email, "code", code), null);
     assertTrue(signedIn.path("success").asBoolean());
     String token = signedIn.path("data").asString();
+    // 首次读取会续期，必须在 /user/me 之前检查签发时的有效期。
+    String key = LOGIN_USER_KEY + token;
+    long ttl = redis.getExpire(key);
+    long expected = TimeUnit.MINUTES.toSeconds(LOGIN_USER_TTL);
+    assertTrue(ttl > expected - 10 && ttl <= expected);
+    assertEquals("1", redis.opsForHash().get(key, "id"));
+    assertFalse(redis.opsForHash().hasKey(key, "phone"));
+    assertFalse(redis.opsForHash().hasKey(key, "email"));
     JsonNode me = body(http.get().uri("/user/me").header("Authorization", token));
     assertTrue(me.path("success").asBoolean());
     assertEquals(1L, me.path("data").path("id").asLong());
     assertFalse(login(code));
+  }
+
+  @Test
+  void invalidExpiryAndCollisionDoNotLeaveOrOverwriteSessions() {
+    String key = LOGIN_USER_KEY + UUID.randomUUID();
+    keys.add(key);
+    List<String> target = List.of(key);
+    assertThrows(
+        LoginRedis.Unavailable.class,
+        () -> loginRedis.execute(Step.SESSION, target, "invalid", "id", "1"));
+    assertFalse(redis.hasKey(key));
+    assertEquals(1, loginRedis.execute(Step.SESSION, target, "60", "id", "1"));
+    assertThrows(
+        LoginRedis.Unavailable.class,
+        () -> loginRedis.execute(Step.SESSION, target, "120", "id", "2"));
+    assertEquals("1", redis.opsForHash().get(key, "id"));
+    long ttl = redis.getExpire(key);
+    assertTrue(ttl > 0 && ttl <= 60);
   }
 
   @Test

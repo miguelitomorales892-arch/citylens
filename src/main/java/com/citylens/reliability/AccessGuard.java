@@ -127,7 +127,7 @@ public class AccessGuard implements HandlerInterceptor {
     if (path.equals("/actuator/prometheus") && !admins.currentUserIsAdmin()) {
       return reject(res, 403, "当前账号没有管理权限");
     }
-    if (login && !limits.allow("auth-ip:" + req.getRemoteAddr(), 30, 60000)) {
+    if (login && !limits.allowLogin("auth-ip:" + req.getRemoteAddr(), 30, 60000)) {
       return reject(res, 429, "请求过于频繁");
     }
     // 只对发布和回复共用发言额度，避免加载评论和点赞消耗发言次数。

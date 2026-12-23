@@ -6,6 +6,7 @@ import com.citylens.entity.BusinessOutboxTask;
 import com.citylens.mapper.BehaviorMapper;
 import com.citylens.mapper.VoucherOrderMapper;
 import com.citylens.messaging.DeliveryRetryPolicy;
+import com.citylens.reliability.MySqlDeadlockRetry;
 import com.citylens.service.IBehaviorJournalService;
 import com.citylens.utils.FailureMessages;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -26,6 +27,7 @@ import tools.jackson.databind.ObjectMapper;
 
 @Service
 public class BehaviorJournalServiceImpl implements IBehaviorJournalService {
+  private static final int CLAIM_BATCH = 10;
 
   // Boot 4 采用 Jakarta 的 @Resource 注入两个 Mapper，保留按字段名称解析 Bean 的行为。
   // 订单快照查询和分析 Outbox 写入需要在同一个业务事务中使用这两个 Mapper。
@@ -159,16 +161,14 @@ public class BehaviorJournalServiceImpl implements IBehaviorJournalService {
     if (!enabled) {
       return;
     }
+    // 普通读只给出候选。认领事务重新核实到期条件和所有权，提交后才允许调用 Kafka。
+    List<String> candidates = behaviorMapper.selectClaimableEvents(2 * CLAIM_BATCH);
+    if (candidates.isEmpty()) {
+      return;
+    }
     String owner = UUID.randomUUID().toString();
     List<Map<String, Object>> rows =
-        transactions.execute(
-            tx -> {
-              List<Map<String, Object>> batch = behaviorMapper.selectClaimableEvents();
-              for (Map<String, Object> row : batch) {
-                behaviorMapper.claimEvent(owner, (String) row.get("event_id"));
-              }
-              return batch;
-            });
+        MySqlDeadlockRetry.execute(transactions, tx -> claimNextBatch(candidates, owner));
     for (Map<String, Object> row : rows) {
       try {
         if (behaviorMapper.renewLease((String) row.get("event_id"), owner) == 0) {
@@ -192,13 +192,39 @@ public class BehaviorJournalServiceImpl implements IBehaviorJournalService {
     }
   }
 
+  private List<Map<String, Object>> claimNextBatch(List<String> candidates, String owner) {
+    // 按创建时间排序可能先锁后排序。每次只交给数据库一批主键，首批全忙才尝试下一批。
+    for (int start = 0; start < candidates.size(); start += CLAIM_BATCH) {
+      List<String> page =
+          candidates.subList(start, Math.min(start + CLAIM_BATCH, candidates.size()));
+      List<Map<String, Object>> rows = behaviorMapper.lockClaimableEvents(page);
+      if (rows.isEmpty()) {
+        continue;
+      }
+      List<String> ids = rows.stream().map(row -> (String) row.get("event_id")).toList();
+      if (behaviorMapper.claimEvents(owner, ids) != ids.size()) {
+        throw new IllegalStateException("分析事件认领数量与已锁定记录不符");
+      }
+      return rows;
+    }
+    return List.of();
+  }
+
   @Scheduled(fixedDelay = 60000)
   @Override
   public void redriveMissingAnalyticsEvents() {
     if (!enabled) {
       return;
     }
-    behaviorMapper.redriveMissingEvents();
+    List<String> candidates = behaviorMapper.selectMissingEvents();
+    if (!candidates.isEmpty()) {
+      MySqlDeadlockRetry.execute(
+          transactions,
+          tx -> {
+            List<String> ids = behaviorMapper.lockMissingEvents(candidates);
+            return ids.isEmpty() ? 0 : behaviorMapper.redriveMissingEvents(ids);
+          });
+    }
   }
 
   @Scheduled(fixedDelay = 10000)

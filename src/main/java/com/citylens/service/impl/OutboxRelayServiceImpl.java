@@ -7,6 +7,7 @@ import com.citylens.mapper.SeckillReservationMapper;
 import com.citylens.messaging.BusinessEvent;
 import com.citylens.messaging.DeliveryRetryPolicy;
 import com.citylens.messaging.EventPublisher;
+import com.citylens.reliability.MySqlDeadlockRetry;
 import com.citylens.service.IBusinessEventService;
 import com.citylens.service.IOutboxRelayService;
 import com.citylens.utils.FailureMessages;
@@ -160,17 +161,29 @@ public class OutboxRelayServiceImpl implements IOutboxRelayService {
     return Math.max(10, leaseSeconds);
   }
 
-  @Scheduled(fixedDelay = 60000)
   /**
    * 重新排队已发送但超过观察窗口仍未消费的事件，沿用原事件号。
    *
    * <p>未来才到期的关单事件暂不重投；重投后的重复消费由 Inbox 与业务幂等规则处理。
    */
+  @Scheduled(fixedDelay = 60000)
   @Override
   public void redriveUnconsumedEvents() {
     int age = Math.max(30, redeliverySeconds);
-    // Future deadlines are expected to remain unconsumed. Redrive only after their due time.
-    businessOutboxMapper.redriveUnconsumedEvents(-age, -age);
+    List<Long> candidates = businessOutboxMapper.selectRedriveCandidates(age);
+    if (candidates.isEmpty()) {
+      return;
+    }
+    MySqlDeadlockRetry.execute(
+        transactions,
+        tx -> {
+          // 与消费方一样先锁主键，繁忙的记录留到下一轮。只有仍满足观察窗口的记录才可补投。
+          List<Long> locked = businessOutboxMapper.lockRedriveCandidates(candidates);
+          if (!locked.isEmpty()) {
+            businessOutboxMapper.redriveUnconsumedEvents(locked, age);
+          }
+          return null;
+        });
   }
 
   @Scheduled(fixedDelay = 10000)

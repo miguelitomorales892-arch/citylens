@@ -89,9 +89,11 @@ public interface BusinessOutboxMapper {
       @Param("eventId") Long eventId,
       @Param("leaseOwner") String leaseOwner);
 
-  int redriveUnconsumedEvents(
-      @Param("sentAgeSeconds") Integer sentAgeSeconds,
-      @Param("deadlineAgeSeconds") Integer deadlineAgeSeconds);
+  List<Long> selectRedriveCandidates(@Param("ageSeconds") int ageSeconds);
+
+  List<Long> lockRedriveCandidates(@Param("ids") List<Long> ids);
+
+  int redriveUnconsumedEvents(@Param("ids") List<Long> ids, @Param("ageSeconds") int ageSeconds);
 
   Long countPendingEvents();
 

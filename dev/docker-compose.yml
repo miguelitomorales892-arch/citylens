@@ -1,4 +1,4 @@
-name: citylens
+name: citylens-agent-demo
 services:
   kafka-volume-init:
     image: apache/kafka:3.9.1
@@ -136,12 +136,30 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
+  agent:
+    build:
+      context: ../agent
+      dockerfile: deploy/Dockerfile
+      target: runtime
+    networks: [assistant]
+    environment:
+      CITYLENS_AGENT_TOKEN: '${CITYLENS_AGENT_TOKEN:?Set CITYLENS_AGENT_TOKEN in the environment file}'
+      CITYLENS_AGENT_MODE: fixed
+      CITYLENS_RAG_MODE: keyword
+      CITYLENS_RAG_PROVIDER: test
+      CITYLENS_RAG_SNAPSHOT: /run/notes/notes.json
+    volumes:
+      - ../src/main/resources/agent/notes.json:/run/notes/notes.json:ro
   java:
     image: maven:3.9-eclipse-temurin-21
+    networks: [default, assistant]
     working_dir: /workspace
     command: [mvn, -B, -ntp, -DskipTests, spring-boot:run]
     environment:
       SERVER_ADDRESS: '0.0.0.0'
+      CITYLENS_AGENT_V2_ENABLED: 'true'
+      CITYLENS_AGENT_V2_URL: http://agent:8000
+      CITYLENS_AGENT_TOKEN: '${CITYLENS_AGENT_TOKEN:?Set CITYLENS_AGENT_TOKEN in the environment file}'
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/citylens?sslMode=DISABLED&connectionTimeZone=UTC&characterEncoding=UTF-8
       SPRING_DATASOURCE_USERNAME: citylens
       SPRING_DATASOURCE_PASSWORD: '${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in the environment file}'
@@ -216,6 +234,9 @@ services:
     volumes:
       - ./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
       - alertmanager-data:/alertmanager
+networks:
+  assistant:
+    internal: true
 volumes:
   kafka-data:
   rocketmq-data:

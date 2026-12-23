@@ -57,9 +57,11 @@ public interface BehaviorMapper {
       @Param("shopId") Long shopId,
       @Param("payload") String payload);
 
-  List<Map<String, Object>> selectClaimableEvents();
+  List<String> selectClaimableEvents(@Param("limit") int limit);
 
-  int claimEvent(@Param("leaseOwner") String leaseOwner, @Param("eventId") String eventId);
+  List<Map<String, Object>> lockClaimableEvents(@Param("ids") List<String> ids);
+
+  int claimEvents(@Param("leaseOwner") String leaseOwner, @Param("ids") List<String> ids);
 
   int renewLease(@Param("eventId") String eventId, @Param("leaseOwner") String leaseOwner);
 
@@ -73,7 +75,11 @@ public interface BehaviorMapper {
       @Param("eventId") String eventId,
       @Param("leaseOwner") String leaseOwner);
 
-  int redriveMissingEvents();
+  List<String> selectMissingEvents();
+
+  List<String> lockMissingEvents(@Param("ids") List<String> ids);
+
+  int redriveMissingEvents(@Param("ids") List<String> ids);
 
   Long countPendingEvents();
 

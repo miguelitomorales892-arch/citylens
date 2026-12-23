@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.redisson.api.RedissonClient;
@@ -27,6 +28,53 @@ class Boot4CompatibilityIntegrationTest {
   @Autowired private JdbcTemplate jdbc;
   @Autowired private StringRedisTemplate redis;
   @Autowired private RedissonClient redisson;
+
+  @Test
+  void onlyAValidSessionIsRenewedAndLogoutDoesNotRecreateIt() {
+    assertEquals(
+        "citylens_optimization_test", jdbc.queryForObject("SELECT DATABASE()", String.class));
+    String token = UUID.randomUUID().toString();
+    String key = com.citylens.utils.RedisConstants.LOGIN_USER_KEY + token;
+    var ttl = Duration.ofMinutes(com.citylens.utils.RedisConstants.LOGIN_USER_TTL);
+    try {
+      for (String invalid : new String[] {"0", "-1", "abc", "9223372036854775808"}) {
+        redis.opsForHash().put(key, "id", invalid);
+        redis.expire(key, Duration.ofSeconds(30));
+        http.get()
+            .uri("/user/me")
+            .header("authorization", token)
+            .exchange()
+            .expectStatus()
+            .isUnauthorized();
+        assertTrue(redis.getExpire(key) <= 30 && redis.getExpire(key) > 0);
+      }
+      redis.opsForHash().putAll(key, Map.of("id", "9007199254740993", "nickName", "测试用户"));
+      JsonNode result =
+          http.get()
+              .uri("/user/me")
+              .header("authorization", token)
+              .exchange()
+              .expectStatus()
+              .isOk()
+              .returnResult(JsonNode.class)
+              .getResponseBody();
+      assertNotNull(result);
+      assertEquals(9007199254740993L, result.path("data").path("id").asLong());
+      assertEquals("测试用户", result.path("data").path("nickName").asString());
+      long remaining = redis.getExpire(key);
+      assertTrue(remaining <= ttl.toSeconds() && remaining >= ttl.toSeconds() - 5);
+      redis.delete(key);
+      http.get()
+          .uri("/user/me")
+          .header("authorization", token)
+          .exchange()
+          .expectStatus()
+          .isUnauthorized();
+      assertFalse(redis.hasKey(key));
+    } finally {
+      redis.delete(key);
+    }
+  }
 
   @Test
   void commentWritesRequireLoginAndShareQuotaWithoutBlockingReads() {

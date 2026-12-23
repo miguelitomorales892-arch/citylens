@@ -1,0 +1,1322 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "CityLens Agent v2 · 内部意图解析",
+    "description": "公开分类、找店条件变更与独立样本回放。运行模式由部署配置，禁止客户端选择。",
+    "version": "2.0.0-phase3"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Health",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/agent/plan": {
+      "post": {
+        "summary": "Plan",
+        "description": "只返回公开意图与变更，或请求澄清。未提及的条件保留。",
+        "operationId": "plan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/PlanRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CategoryRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/DiscoveryRequest"
+                  }
+                ],
+                "title": "Request"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/ChangePlan"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Clarification"
+                        }
+                      ],
+                      "discriminator": {
+                        "propertyName": "intent",
+                        "mapping": {
+                          "find_shops": "#/components/schemas/ChangePlan",
+                          "list_vouchers": "#/components/schemas/ChangePlan",
+                          "compare_vouchers": "#/components/schemas/ChangePlan",
+                          "find_notes": "#/components/schemas/ChangePlan",
+                          "clarify": "#/components/schemas/Clarification"
+                        }
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/CategoryPlan"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DiscoveryPlan"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DiscoveryClarification"
+                    }
+                  ],
+                  "title": "Response Plan"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效请求、重复键、未授权的意图或错误的时限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要唯一有效的服务凭据",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "读取正文超时",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "正文超过 32768 字节",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "仅接受未压缩的 UTF-8 JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "内部服务并发已满",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "输出未通过关联校验",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "内部服务未配置、时限不足或解析失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "agentBearer": []
+          }
+        ]
+      }
+    },
+    "/v2/agent/retrieve": {
+      "post": {
+        "summary": "Retrieve",
+        "description": "限定范围的合成候选。按门店请求顺序返回片段定位、版本与核验进度。",
+        "operationId": "retrieve",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetrieveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetrieveResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效请求、重复键、未授权的意图或错误的时限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要唯一有效的服务凭据",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "读取正文超时",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "正文超过 32768 字节",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "仅接受未压缩的 UTF-8 JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "内部服务并发已满",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "输出未通过关联校验",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "内部服务未配置、时限不足或解析失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "agentBearer": []
+          }
+        ]
+      }
+    },
+    "/v2/agent/evidence": {
+      "post": {
+        "summary": "Evidence",
+        "description": "仅从已核实短摘录里选择匿名编号。禁止返回摘录原文和业务结论。",
+        "operationId": "evidence",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvidenceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "无效请求、重复键、未授权的意图或错误的时限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要唯一有效的服务凭据",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "读取正文超时",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "正文超过 32768 字节",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "仅接受未压缩的 UTF-8 JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "内部服务并发已满",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "输出未通过关联校验",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "内部服务未配置、时限不足或解析失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "agentBearer": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Candidate": {
+        "properties": {
+          "noteId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "title": "Noteid"
+          },
+          "version": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Version"
+          },
+          "segment": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Segment"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "noteId",
+          "version",
+          "segment"
+        ],
+        "title": "Candidate"
+      },
+      "CategoryPlan": {
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Requestid"
+          },
+          "intent": {
+            "type": "string",
+            "const": "list_categories",
+            "title": "Intent"
+          },
+          "set": {
+            "$ref": "#/components/schemas/EmptyConditions"
+          },
+          "clear": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 0,
+            "title": "Clear"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "requestId",
+          "intent",
+          "set",
+          "clear"
+        ],
+        "title": "CategoryPlan"
+      },
+      "CategoryRequest": {
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Requestid"
+          },
+          "question": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Question"
+          },
+          "allowedIntents": {
+            "items": {
+              "type": "string",
+              "const": "list_categories"
+            },
+            "type": "array",
+            "maxItems": 1,
+            "minItems": 1,
+            "title": "Allowedintents"
+          },
+          "conditions": {
+            "$ref": "#/components/schemas/EmptyConditions"
+          },
+          "remainingMs": {
+            "type": "integer",
+            "maximum": 7000.0,
+            "minimum": 1.0,
+            "title": "Remainingms"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "requestId",
+          "question",
+          "allowedIntents",
+          "remainingMs"
+        ],
+        "title": "CategoryRequest"
+      },
+      "ChangePlan": {
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Requestid"
+          },
+          "intent": {
+            "type": "string",
+            "enum": [
+              "find_shops",
+              "list_vouchers",
+              "compare_vouchers",
+              "find_notes"
+            ],
+            "title": "Intent"
+          },
+          "set": {
+            "$ref": "#/components/schemas/Conditions"
+          },
+          "clear": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "category",
+                "keyword",
+                "area",
+                "maxPrice",
+                "radiusMeters",
+                "minScore",
+                "voucherNeed",
+                "sort",
+                "preferences.quiet",
+                "preferences.privateRoom",
+                "people",
+                "billCents"
+              ]
+            },
+            "type": "array",
+            "maxItems": 12,
+            "title": "Clear"
+          },
+          "limit": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "description": "Omit on follow-ups to keep prior limit.",
+            "default": 3
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "requestId",
+          "intent",
+          "set",
+          "clear"
+        ],
+        "title": "ChangePlan"
+      },
+      "Clarification": {
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Requestid"
+          },
+          "intent": {
+            "type": "string",
+            "const": "clarify",
+            "title": "Intent"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "category_required",
+              "area_required",
+              "unsupported"
+            ],
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "requestId",
+          "intent",
+          "reason"
+        ],
+        "title": "Clarification"
+      },
+      "Conditions": {
+        "properties": {
+          "category": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Category"
+          },
+          "keyword": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Keyword"
+          },
+          "area": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Area"
+          },
+          "maxPrice": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Maxprice"
+          },
+          "radiusMeters": {
+            "type": "integer",
+            "maximum": 5000.0,
+            "minimum": 1.0,
+            "title": "Radiusmeters"
+          },
+          "minScore": {
+            "type": "integer",
+            "maximum": 50.0,
+            "minimum": 0.0,
+            "title": "Minscore"
+          },
+          "voucherNeed": {
+            "type": "string",
+            "enum": [
+              "listed",
+              "orderable",
+              "applicable"
+            ],
+            "title": "Voucherneed"
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "default",
+              "distance",
+              "score",
+              "price"
+            ],
+            "title": "Sort"
+          },
+          "preferences": {
+            "items": {
+              "$ref": "#/components/schemas/Preference"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 1,
+            "title": "Preferences"
+          },
+          "people": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "People"
+          },
+          "billCents": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Billcents"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Conditions",
+        "description": "Absence keeps the previous value. Only a clear entry removes a field."
+      },
+      "DiscoveryClarification": {
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Requestid"
+          },
+          "intent": {
+            "type": "string",
+            "const": "clarify",
+            "title": "Intent"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "unsupported",
+              "radius_limit"
+            ],
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "requestId",
+          "intent",
+          "reason"
+        ],
+        "title": "DiscoveryClarification"
+      },
+      "DiscoveryFields": {
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "美食",
+              "音乐",
+              "花艺",
+              "运动",
+              "咖啡",
+              "烘焙",
+              "亲子",
+              "茶饮",
+              "书店",
+              "手作"
+            ],
+            "title": "Category"
+          },
+          "keyword": {
+            "type": "string",
+            "enum": [
+              "火锅",
+              "烤肉",
+              "寿司",
+              "手打面",
+              "面馆",
+              "茶餐厅",
+              "雾屿",
+              "雾屿山椒火锅",
+              "薄荷舟",
+              "海盐方窗",
+              "青瓦",
+              "木港火锅",
+              "奶茶",
+              "KTV",
+              "黑胶",
+              "面包",
+              "槐影"
+            ],
+            "title": "Keyword"
+          },
+          "area": {
+            "type": "string",
+            "enum": [
+              "浮灯里",
+              "晚桨桥",
+              "桐叶市",
+              "石榴埠",
+              "栖云坡"
+            ],
+            "title": "Area"
+          },
+          "maxPrice": {
+            "type": "integer",
+            "maximum": 99999.0,
+            "minimum": 0.0,
+            "title": "Maxprice"
+          },
+          "radiusMeters": {
+            "type": "integer",
+            "maximum": 5000.0,
+            "minimum": 1.0,
+            "title": "Radiusmeters"
+          },
+          "minScore": {
+            "type": "integer",
+            "maximum": 50.0,
+            "minimum": 0.0,
+            "title": "Minscore"
+          },
+          "voucherNeed": {
+            "type": "string",
+            "enum": [
+              "listed",
+              "orderable",
+              "applicable"
+            ],
+            "title": "Voucherneed"
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "default",
+              "distance",
+              "score",
+              "price"
+            ],
+            "title": "Sort"
+          },
+          "preferences": {
+            "items": {
+              "$ref": "#/components/schemas/Preference"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 1,
+            "title": "Preferences"
+          },
+          "recommend": {
+            "type": "boolean",
+            "title": "Recommend"
+          },
+          "personalize": {
+            "type": "boolean",
+            "title": "Personalize"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "DiscoveryFields",
+        "description": "Closed per-turn patch. No identities, switches granting permission, coordinates or profiles."
+      },
+      "DiscoveryPlan": {
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Requestid"
+          },
+          "intent": {
+            "type": "string",
+            "const": "find_shops",
+            "title": "Intent"
+          },
+          "set": {
+            "$ref": "#/components/schemas/DiscoveryFields"
+          },
+          "clear": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "category",
+                "keyword",
+                "area",
+                "maxPrice",
+                "radiusMeters",
+                "minScore",
+                "voucherNeed",
+                "sort",
+                "preferences.quiet",
+                "preferences.privateRoom"
+              ]
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Clear"
+          },
+          "limit": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "description": "Only when explicitly requested.",
+            "default": 3
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "requestId",
+          "intent",
+          "set",
+          "clear"
+        ],
+        "title": "DiscoveryPlan"
+      },
+      "DiscoveryRequest": {
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Requestid"
+          },
+          "question": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Question"
+          },
+          "allowedIntents": {
+            "items": {
+              "type": "string",
+              "const": "find_shops"
+            },
+            "type": "array",
+            "maxItems": 1,
+            "minItems": 1,
+            "title": "Allowedintents"
+          },
+          "conditions": {
+            "$ref": "#/components/schemas/EmptyConditions"
+          },
+          "remainingMs": {
+            "type": "integer",
+            "maximum": 7000.0,
+            "minimum": 1.0,
+            "title": "Remainingms"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "requestId",
+          "question",
+          "allowedIntents",
+          "remainingMs"
+        ],
+        "title": "DiscoveryRequest"
+      },
+      "EmptyConditions": {
+        "properties": {},
+        "additionalProperties": false,
+        "type": "object",
+        "title": "EmptyConditions",
+        "description": "The public category lookup has no parameters."
+      },
+      "Error": {
+        "properties": {
+          "error": {
+            "type": "string",
+            "title": "Error"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "title": "Error"
+      },
+      "EvidenceRequest": {
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Requestid"
+          },
+          "feature": {
+            "type": "string",
+            "enum": [
+              "quiet",
+              "privateRoom"
+            ],
+            "title": "Feature"
+          },
+          "fragments": {
+            "items": {
+              "$ref": "#/components/schemas/Fragment"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Fragments"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "requestId",
+          "feature",
+          "fragments"
+        ],
+        "title": "EvidenceRequest"
+      },
+      "EvidenceResponse": {
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Requestid"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "supported",
+              "contradicted",
+              "conflict",
+              "unknown"
+            ],
+            "title": "Verdict"
+          },
+          "fragmentIds": {
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Fragmentids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "requestId",
+          "verdict",
+          "fragmentIds"
+        ],
+        "title": "EvidenceResponse"
+      },
+      "Fragment": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Id"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "text"
+        ],
+        "title": "Fragment"
+      },
+      "Health": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status",
+            "default": "ok"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "fixture",
+              "fixed",
+              "simulation",
+              "deepseek"
+            ],
+            "title": "Mode"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "mode"
+        ],
+        "title": "Health"
+      },
+      "PlanRequest": {
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Requestid"
+          },
+          "question": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Question"
+          },
+          "allowedIntents": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "find_shops",
+                "list_vouchers",
+                "compare_vouchers",
+                "find_notes"
+              ]
+            },
+            "type": "array",
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Allowedintents"
+          },
+          "conditions": {
+            "$ref": "#/components/schemas/Conditions"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "requestId",
+          "question",
+          "allowedIntents"
+        ],
+        "title": "PlanRequest"
+      },
+      "Preference": {
+        "properties": {
+          "feature": {
+            "type": "string",
+            "enum": [
+              "quiet",
+              "privateRoom"
+            ],
+            "title": "Feature"
+          },
+          "strength": {
+            "type": "string",
+            "enum": [
+              "prefer",
+              "priority",
+              "required"
+            ],
+            "title": "Strength"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "feature",
+          "strength"
+        ],
+        "title": "Preference"
+      },
+      "RetrieveRequest": {
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Requestid"
+          },
+          "snapshotVersion": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Snapshotversion"
+          },
+          "indexVersion": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Indexversion"
+          },
+          "shopIds": {
+            "items": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Shopids"
+          },
+          "query": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Query"
+          },
+          "perShopLimit": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Pershoplimit"
+          },
+          "remainingMs": {
+            "type": "integer",
+            "maximum": 7000.0,
+            "minimum": 1.0,
+            "title": "Remainingms",
+            "description": "Time available after reserving Java assembly."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "requestId",
+          "snapshotVersion",
+          "indexVersion",
+          "shopIds",
+          "query",
+          "perShopLimit",
+          "remainingMs"
+        ],
+        "title": "RetrieveRequest"
+      },
+      "RetrieveResponse": {
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Requestid"
+          },
+          "snapshotVersion": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Snapshotversion"
+          },
+          "indexVersion": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Indexversion"
+          },
+          "shops": {
+            "items": {
+              "$ref": "#/components/schemas/ShopNotes"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Shops"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "requestId",
+          "snapshotVersion",
+          "indexVersion",
+          "shops"
+        ],
+        "title": "RetrieveResponse"
+      },
+      "ShopNotes": {
+        "properties": {
+          "shopId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "title": "Shopid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "matched",
+              "empty",
+              "incomplete",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/Candidate"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Candidates"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "shopId",
+          "status",
+          "candidates"
+        ],
+        "title": "ShopNotes"
+      }
+    },
+    "securitySchemes": {
+      "agentBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}

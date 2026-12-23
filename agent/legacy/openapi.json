@@ -1,0 +1,99 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "CityLens 本机 Agent 联调接口",
+    "version": "1.0.0",
+    "description": "仅供 CityLens 服务端在本机调用。联调程序只校验契约并返回固定结果，不调用模型、不执行操作。"
+  },
+  "servers": [{ "url": "http://127.0.0.1:8765" }],
+  "paths": {
+    "/v1/agent/chat": {
+      "post": {
+        "operationId": "chat",
+        "summary": "从输入的候选门店中返回门店编号",
+        "security": [{ "agentBearer": [] }],
+        "requestBody": {
+          "required": true,
+          "description": "UTF-8 JSON 正文最多 32768 字节，需发送 Content-Length，不接受分块、压缩、重复字段或额外字段。",
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/ChatRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "原样返回请求编号。联调程序的回答以“联调”开头，仅返回第一家候选的编号，无候选则返回空数组。",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ChatResponse" } }
+            }
+          },
+          "400": { "description": "请求格式、长度声明或字段不符合约定。" },
+          "401": { "description": "缺少有效的服务端共享令牌。" },
+          "413": { "description": "请求正文超过 32 KiB。" },
+          "415": { "description": "不支持该媒体类型或编码。" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "agentBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "由两端服务通过 CITYLENS_AGENT_TOKEN 提供，禁止下发给浏览器。"
+      }
+    },
+    "schemas": {
+      "RequestId": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+      },
+      "ShopId": {
+        "type": "string",
+        "pattern": "^[1-9][0-9]{0,18}$"
+      },
+      "Shop": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "area"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/ShopId" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 100, "pattern": "\\S" },
+          "area": { "type": "string", "maxLength": 100 }
+        }
+      },
+      "ChatRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["requestId", "question", "shops"],
+        "properties": {
+          "requestId": { "$ref": "#/components/schemas/RequestId" },
+          "question": { "type": "string", "minLength": 1, "maxLength": 1000, "pattern": "\\S" },
+          "shops": {
+            "type": "array",
+            "description": "同一请求中不同门店的 id 不可重复，即使名称或商圈不同。",
+            "maxItems": 10,
+            "uniqueItems": true,
+            "items": { "$ref": "#/components/schemas/Shop" }
+          }
+        }
+      },
+      "ChatResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["requestId", "answer", "shopIds"],
+        "properties": {
+          "requestId": { "$ref": "#/components/schemas/RequestId" },
+          "answer": { "type": "string", "minLength": 1, "maxLength": 4000, "pattern": "\\S" },
+          "shopIds": {
+            "type": "array",
+            "description": "编号必须取自当前请求 shops 中的 id。",
+            "maxItems": 10,
+            "uniqueItems": true,
+            "items": { "$ref": "#/components/schemas/ShopId" }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,1 @@
+"""Deterministic phase-one fixtures."""
