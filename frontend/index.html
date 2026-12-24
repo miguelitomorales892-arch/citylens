@@ -63,7 +63,7 @@
             <a v-if="user" class="portrait" href="/info.html" :aria-label="'个人主页：' + user.nickName">
               <app-image :src="user.icon || '/assets/avatar.svg'" :author-id="user.id" alt=""></app-image>
             </a>
-            <a v-else-if="page !== 'login'" class="enter" :href="loginLink">
+            <a v-else-if="page !== 'login' && userReady" class="enter" :href="loginLink">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8.5 6 0 0 1 16 0v1"/></svg>登录
             </a>
           </div>
@@ -71,6 +71,12 @@
       </header>
 
       <main id="main" class="page-shell">
+        <div v-if="authIssue" class="error-state" role="alert">
+          <span>{{ authIssue }}</span>
+          <button type="button" class="text-button" :disabled="checkingIdentity" @click="boot">
+            {{ checkingIdentity ? "正在验证…" : "重新验证登录状态" }}
+          </button>
+        </div>
         <template v-if="page === 'home'">
           <guide-cover></guide-cover>
 
@@ -197,7 +203,7 @@
           </section>
         </template>
 
-        <template v-else-if="page === 'blog' && blog">
+        <template v-else-if="page === 'blog' && user && blog">
           <div class="breadcrumbs">
             <a href="/">发现</a
             ><i class="el-icon-arrow-right" aria-hidden="true"></i
@@ -365,7 +371,7 @@
         ></inbox-page>
         <favorites-page v-else-if="page === 'favorites' && user && !pageHidden"
           :key="user.id" :api="requestApi"></favorites-page>
-        <template v-else-if="page === 'profile' && profileUser">
+        <template v-else-if="page === 'profile' && user && profileUser">
           <section class="profile-banner">
             <div class="profile-identity">
               <app-image
@@ -496,7 +502,7 @@
           </div>
         </template>
 
-        <template v-else-if="page === 'orders'">
+        <template v-else-if="page === 'orders' && user">
           <div class="page-intro">
             <div>
               <span class="eyebrow">个人中心 · 优惠券</span>

@@ -9,6 +9,7 @@ async function fixture(t, path, replies = []) {
   let app;
   const browser = {
     location,
+    document: { title: "", hidden: false },
     window: { addEventListener() {} },
     history: { replaceState(_state, _title, url) { location.href = url; } },
     sessionStorage: { getItem: () => null },
@@ -27,7 +28,10 @@ async function fixture(t, path, replies = []) {
       }
       const { pathname, searchParams } = new URL(url, location);
       requests.push([method, pathname, Object.fromEntries(searchParams)]);
-      return Response.json({ success: true, ...replies.shift() });
+      const reply = replies.shift();
+      if (reply instanceof Error) throw reply;
+      if (reply instanceof Response) return reply;
+      return Response.json({ success: true, ...reply });
     },
   };
   if (!globalThis.navigator) browser.navigator = {};
@@ -43,6 +47,85 @@ async function fixture(t, path, replies = []) {
   await import("../scripts/app.js?flow=" + ++sequence);
   return { app, requests, location };
 }
+
+const unavailable = () => new Response("", {
+  status: 503, headers: { "X-CityLens-Auth": "unavailable" },
+});
+
+test("身份待确认时暂停受保护页面，手动重查只发一次，恢复后按原地址读取", async (t) => {
+  const { app, requests, location } = await fixture(t, "/orders.html?tab=held", [
+    unavailable(), { data: { id: 42 } }, { data: [{ order_id: "7" }], total: 1 },
+  ]);
+  sessionStorage.getItem = () => "same-user";
+  sessionStorage.removeItem = () => assert.fail("不能清除登录");
+  location.assign = () => assert.fail("不能误跳登录页");
+  app.checkAdminLink = app.refreshUnread = app.updateInboxConnection = () => {};
+  await app.boot();
+  assert.equal(app.user, null);
+  assert.equal(app.userReady, false);
+  assert.equal(app.loading, false);
+  assert.match(app.authIssue, /登录.*暂时/);
+  assert.equal(app.requireUser(), false);
+  assert.deepEqual(requests.map(([, path]) => path), ["/api/user/me"]);
+  await Promise.all([app.boot(), app.boot()]);
+  assert.equal(app.authIssue, "");
+  assert.equal(app.userReady, true);
+  assert.equal(app.user.id, 42);
+  assert.equal(app.orders[0].order_id, "7");
+  assert.deepEqual(requests.map(([method, path]) => [method, path]), [
+    ["GET", "/api/user/me"], ["GET", "/api/user/me"], ["GET", "/api/voucher-order/mine/vouchers"],
+  ]);
+});
+
+test("旧版业务失败、断网或空身份都不等于过期，公开页面复核时不重复加载详情", async (t) => {
+  const { app, location, requests } = await fixture(t, "/shop-detail.html?id=7", [
+    { success: false, errorMsg: "private-body" }, new Error("network"), { data: null }, { data: { id: 7 } },
+  ]);
+  sessionStorage.getItem = () => "current";
+  location.assign = () => assert.fail("不能误跳登录页");
+  app.checkAdminLink = app.refreshUnread = app.updateInboxConnection = app.loadTypes = () => {};
+  let visits = 0;
+  app.loadShop = () => { visits++; };
+  for (let i = 0; i < 3; i++) {
+    await app.boot();
+    assert.match(app.authIssue, /登录/);
+    assert.doesNotMatch(app.authIssue, /private-body/);
+    assert.equal(app.requireUser(), false);
+  }
+  await app.boot();
+  assert.equal(app.requireUser(), true);
+  assert.equal(visits, 1);
+  assert.equal(requests.length, 4);
+});
+
+test("重新验证确认 401 后才清理令牌并返回原订单地址", async (t) => {
+  const { app, location } = await fixture(t, "/orders.html?request=123#detail", [
+    unavailable(), new Response("", { status: 401 }),
+  ]);
+  let token = "current", redirect;
+  sessionStorage.getItem = () => token;
+  sessionStorage.removeItem = () => { token = null; };
+  location.assign = (path) => { redirect = new URL(path, location); };
+  await app.boot();
+  assert.equal(token, "current");
+  assert.equal(redirect, undefined);
+  await app.boot();
+  assert.equal(token, null);
+  assert.equal(redirect.pathname, "/login.html");
+  assert.equal(redirect.searchParams.get("return"), "/orders.html?request=123#detail");
+});
+
+test("领券遇到鉴权临时故障仅提示核对，不重发订单或拿旧单当成功", async (t) => {
+  const { app, requests, location } = await fixture(t, "/shop-detail.html?id=2", [unavailable()]);
+  sessionStorage.getItem = () => "current";
+  location.assign = () => assert.fail("不能跳转到登录或订单成功页");
+  app.dialog = { voucher: { id: 3, type: 0 } };
+  await app.confirmClaim();
+  assert.deepEqual(requests, [["POST", "/api/voucher-order/ordinary/3", {}]]);
+  assert.equal(app.toast.kind, "error");
+  assert.match(app.toast.message, /核对操作结果/);
+  assert.equal(app.claimBusy, "");
+});
 
 test("店铺笔记按提交的关键词翻页，清空搜索后重查全部笔记", async (t) => {
   const { app, requests } = await fixture(t, "/shop-detail.html?id=27", [

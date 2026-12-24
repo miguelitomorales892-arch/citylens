@@ -48,6 +48,7 @@ const api = createApi({
       // 令牌失效后旧请求不再重连，以免下一位登录用户看到上一个账号的履约进度。
       app.clearOrderSession();
       app.user = null;
+      app.authIssue = "";
     }
     if (!quiet) {
       location.assign(
@@ -74,6 +75,8 @@ app = new Vue({
     inboxOrderId: query.get("order") || "",
     inboxCommentId: query.get("comment") || "",
     userReady: false,
+    checkingIdentity: false,
+    authIssue: "",
     adminLink: false,
     types: [],
     typesError: false,
@@ -310,6 +313,10 @@ app = new Vue({
       }
     },
     requireUser(back = location.pathname + location.search + location.hash) {
+      if (this.authIssue || this.checkingIdentity) {
+        this.notify(this.authIssue || "正在验证登录状态，请稍候。", "error");
+        return false;
+      }
       if (this.user) {
         return true;
       }
@@ -317,21 +324,34 @@ app = new Vue({
       return false;
     },
     async boot() {
+      if (this.checkingIdentity) return;
+      const retrying = !!this.authIssue;
+      const privatePage = ["orders", "publish", "blog", "profile", "inbox", "favorites"].includes(this.page)
+        || (this.page === "home" && this.feed === "follow");
+      let issue = "";
       if (sessionStorage.getItem("token")) {
+        this.checkingIdentity = true;
         try {
-          this.user = (await api("/user/me", { quiet: true })).data;
+          const { data } = await api("/user/me", { quiet: true });
+          if (!data?.id) throw new Error("缺少用户编号");
+          this.user = data;
         } catch (error) {
+          // 兼容旧版 success=false、断网和鉴权超时。只有明确的 401 能判定登录失效。
+          this.user = null;
           if (error.status !== 401) {
-            this.showError(error);
+            issue = error.authUnavailable ? error.message : "暂时无法确认登录状态，请稍后重新验证。";
           }
+        } finally {
+          this.checkingIdentity = false;
         }
       }
+      this.authIssue = issue;
       this.favorites.reset(this.user?.id);
-      this.userReady = true;
-      if (["orders", "publish", "blog", "profile", "inbox", "favorites"].includes(this.page)) {
-        if (!this.requireUser()) {
-          return;
-        }
+      this.userReady = !issue;
+      if (privatePage && !this.user) {
+        this.loading = false;
+        if (!issue) this.requireUser();
+        return;
       }
       if (this.user) {
         // 仅在当前页面内记录通过身份校验的会话，不跨标签页保存消息游标。
@@ -340,6 +360,9 @@ app = new Vue({
         this.refreshUnread();
         this.updateInboxConnection();
       }
+      // 手动复核只续接尚未启动的私有页面，避免重载公开店铺再记一次浏览。
+      if (retrying && !privatePage) return;
+      this.loading = true;
       // 分类名可后补，不让分类服务延迟阻塞正文，也不在登录、订单等页面发起无用请求。
       if (["home", "shops", "shop", "profile"].includes(this.page)) this.loadTypes();
       try {
@@ -720,7 +743,9 @@ app = new Vue({
               : ""),
         );
       } catch (error) {
-        if (!error.status || error.status >= 500) {
+        if (error.authUnavailable) {
+          this.showError(error);
+        } else if (!error.status || error.status >= 500) {
           try {
             const existing = (
               await api("/voucher-order/of/voucher/" + voucher.id)
@@ -997,11 +1022,13 @@ app = new Vue({
       this.stopReservation();
       const controller = new AbortController();
       this.reservationController = controller;
+      const owner = this.inboxSession;
       // 将已显示版本交给新的查询，避免刷新或浏览器恢复时被滞后的快照覆盖。
       followReservation({
         id,
         api,
         signal: controller.signal,
+        active: () => this.user && owner === sessionStorage.getItem("token"),
         initial: this.pendingRequest,
         onChange: (next) => {
           this.pendingRequest = next;

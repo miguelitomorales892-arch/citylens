@@ -1,6 +1,7 @@
 package com.citylens.config;
 
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.citylens.utils.RefreshTokenInterceptor;
@@ -11,7 +12,6 @@ import java.util.ArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
-import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -35,8 +35,10 @@ class LoginRedisTest {
                     var request = new MockHttpServletRequest("GET", "/user/me");
                     request.addHeader("Authorization", "session");
                     var response = new MockHttpServletResponse();
-                    assertThrows(
-                        DataAccessException.class, () -> auth.preHandle(request, response, this));
+                    assertFalse(auth.preHandle(request, response, this));
+                    assertEquals(503, response.getStatus());
+                    assertEquals("unavailable", response.getHeader("X-CityLens-Auth"));
+                    return null;
                   }));
         }
         for (var result : results) {

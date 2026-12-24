@@ -75,6 +75,17 @@ test("零游标保留，消息头和正文编号不一致时从先前可靠位�
   assert.deepEqual(rows.map((row) => row.id), [next]);
 });
 
+test("站内信鉴权 503 不改游标，恢复后从原游标续读，明确 401 停止", async () => {
+  const { calls, cursor, rows } = await run([
+    new Response("private-body", { status: 503, headers: { "X-CityLens-Auth": "unavailable" } }),
+    stream(ready(first) + incoming(next)), new Response("", { status: 401 }),
+  ], { after: first });
+  assert.deepEqual(calls.map(({ url }) => url), [first, first, next].map(id => "/api/inbox/events?after=" + id));
+  assert.ok(calls.every(({ request }) => request.method === "GET"));
+  assert.deepEqual(cursor, [next]);
+  assert.deepEqual(rows.map(row => row.id), [next]);
+});
+
 test("离开页面或切换账号后，即使旧流还送来数据也不能推进游标、展示或重连", async () => {
   for (const changeAccount of [false, true]) {
     let active = true;

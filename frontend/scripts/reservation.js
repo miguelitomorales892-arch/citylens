@@ -31,15 +31,16 @@ export function readReservationEvents(body, accept) {
 
 export async function followReservation({
   id, api, signal, initial, onChange, onError,
-  streamTimeout = 25000, retryMs = 5000,
+  streamTimeout = 25000, retryMs = 5000, active = () => true,
 }) {
   if (!/^[1-9]\d{0,18}$/.test(id)) return;
   const path = "/voucher-order/requests/" + id;
   // 刷新复用已显示的版本时也先核对订单号，不能让上一笔订单的终态阻止新订阅。
   let current = isNewReservation(id, null, initial) ? initial : null;
   let retries = 0;
+  const running = () => !signal.aborted && active();
   function accept(next) {
-    if (signal.aborted) return true;
+    if (!running()) return true;
     if (isNewReservation(id, current, next)) {
       current = next;
       retries = 0;
@@ -49,14 +50,14 @@ export async function followReservation({
     return finished(current);
   }
 
-  while (!signal.aborted) {
+  while (running()) {
     let subscribed = false;
     try {
       // 页面首次打开、连接被服务端关闭、网络中断或长时间未返回时均先补查。
       // 查询只读本人请求状态，绝不自动重复发起抢购。
       const snapshot = await api(path, { signal });
       accept(snapshot.data);
-      if (signal.aborted || finished(current)) return;
+      if (!running() || finished(current)) return;
       if (!current) {
         onError("暂时无法确认本次请求，请刷新订单。");
         return;
@@ -64,7 +65,7 @@ export async function followReservation({
       if (retries) {
         // 订阅服务繁忙时不立刻反复建连。先读到最新状态，再逐步增加等待时间。
         await waitForRetry(Math.min(retryMs * retries, 20000), signal);
-        if (signal.aborted) return;
+        if (!running()) return;
       }
       subscribed = true;
       await api(path + "/events", {
@@ -75,16 +76,16 @@ export async function followReservation({
       if (finished(current)) return;
       retries++;
     } catch (error) {
-      if (signal.aborted) return;
+      if (!running()) return;
       // 本人查询被拒绝或登录失效时终止，避免重连反复访问无权查看的订单。
       if (error.status === 200 || [400, 401, 403, 404].includes(error.status)) {
         onError(error.message);
         return;
       }
       retries++;
-      // 流断开时优先补查，若连普通查询也失败或触发限流，等待后再试。
-      if (!subscribed || error.status === 429) {
-        if (!current) onError("暂时无法连接，正在重新确认抢购结果。");
+      // 鉴权通道暂时不可用时，立即补查也会再次访问同一通道。只退避后读取状态。
+      if (!subscribed || error.status === 429 || error.authUnavailable) {
+        if (!current) onError(error.authUnavailable ? error.message : "暂时无法连接，正在重新确认抢购结果。");
         await waitForRetry(Math.min(retryMs * retries, 20000), signal);
       }
     }

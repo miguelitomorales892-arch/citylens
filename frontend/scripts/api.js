@@ -78,6 +78,10 @@ export function createApi({
     // fetch 封装承载普通请求和 SSE，登录令牌只放在请求头，避免出现在 URL 中。
     const headers = { Accept: readEvents ? "text/event-stream" : "application/json" };
     const token = tokenProvider();
+    // 请求发出后可能已经换号。旧身份的成功回包和 401 均不能交给新会话。
+    function checkSession() {
+      if (token !== tokenProvider()) throw new ApiError("登录身份已变更，请刷新页面", 403);
+    }
     if (token) {
       headers.authorization = token;
     }
@@ -104,9 +108,19 @@ export function createApi({
         body:
           body == null ? undefined : multipart ? body : JSON.stringify(body),
       });
+      checkSession();
       if (response.status === 401) {
-        onUnauthorized(quiet);
+        if (!controller.signal.aborted) onUnauthorized(quiet);
         throw new ApiError("登录已过期，请重新登录", 401);
+      }
+      if (response.status === 503 && response.headers.get("X-CityLens-Auth") === "unavailable") {
+        // 错误正文、凭据和请求地址都不回显。发码、登录等写请求可能已生效，不能自动重发。
+        const id = response.headers.get("X-CityLens-Event");
+        const reference = id !== token && /^[a-f0-9]{32}$/.test(id) ? " 事件编号 " + id : "";
+        const notice = method === "GET" ? "请稍后再试。" : "请先核对操作结果，勿重复提交。";
+        const error = new ApiError("登录服务暂时不可用，" + notice + reference, 503);
+        error.authUnavailable = true;
+        throw error;
       }
       if (!response.ok) {
         throw new ApiError(
@@ -125,6 +139,7 @@ export function createApi({
         return await readEvents(response.body);
       }
       const result = parseResponseText(await response.text());
+      checkSession();
       if (!result.success) {
         throw new ApiError(
           result.errorMsg || "操作未完成，请重试",

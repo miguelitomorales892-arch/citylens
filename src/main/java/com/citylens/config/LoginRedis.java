@@ -4,12 +4,14 @@ import com.citylens.reliability.RedisScripts;
 import io.lettuce.core.ClientOptions;
 import io.lettuce.core.TimeoutOptions;
 import io.micrometer.core.instrument.MeterRegistry;
+import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import jakarta.annotation.Resource;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import org.springframework.dao.DataAccessException;
@@ -24,6 +26,8 @@ import org.springframework.stereotype.Component;
 @Component
 public final class LoginRedis implements AutoCloseable {
   private static final Duration TIMEOUT = Duration.ofMillis(400);
+  private static final int MAX_WRITES = 16;
+  private final Semaphore permits = new Semaphore(MAX_WRITES);
   private final LettuceConnectionFactory factory;
   private final LettuceConnectionFactory alternate;
   private final LettuceConnectionFactory writes;
@@ -35,6 +39,11 @@ public final class LoginRedis implements AutoCloseable {
 
   @Resource
   private MeterRegistry metrics;
+
+  @PostConstruct
+  void observeWrites() {
+    metrics.gauge("citylens.auth.write.active", permits, p -> MAX_WRITES - p.availablePermits());
+  }
 
   // 已发出的写命令即使客户端超时也可能在 Redis 恢复后抵达。与续期一样，两端使用同一宿主时钟。
   // 截止时间作为最后一个参数附加，原脚本仍使用原来的参数序号。
@@ -72,8 +81,15 @@ public final class LoginRedis implements AutoCloseable {
   }
 
   public static final class Unavailable extends RuntimeException {
-    Unavailable(Step step, String reason) {
+    final Step step;
+    final String reason;
+    final long elapsedNanos;
+
+    Unavailable(Step step, String reason, long started) {
       super(step.name() + " " + reason);
+      this.step = step;
+      this.reason = reason;
+      elapsedNanos = System.nanoTime() - started;
     }
   }
 
@@ -132,7 +148,13 @@ public final class LoginRedis implements AutoCloseable {
     long started = System.nanoTime();
     String outcome = "failure";
     boolean locked = false;
+    // 给发码与会话签发单独留出并发额度。拥塞时不排队，不发出结果不明的写命令。
+    boolean admitted = permits.tryAcquire();
     try {
+      if (!admitted) {
+        outcome = "busy";
+        throw new Unavailable(step, outcome, started);
+      }
       // 冷连接握手在工厂内串行进行。限制首次进入的等待，避免故障时排成长队。
       if (!connected) {
         locked = handshake.tryLock(TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
@@ -153,20 +175,23 @@ public final class LoginRedis implements AutoCloseable {
         throw new QueryTimeoutException("login command expired");
       }
       if (result == null || result < -1 || (step == Step.SESSION && result != 1)) {
-        throw new Unavailable(step, outcome);
+        throw new Unavailable(step, outcome, started);
       }
       outcome = result == 1 ? "success" : "rejected";
       return result;
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
       outcome = "interrupted";
-      throw new Unavailable(step, outcome);
-    } catch (DataAccessException e) {
+      throw new Unavailable(step, outcome, started);
+    } catch (DataAccessException | IllegalStateException e) {
       outcome = e instanceof QueryTimeoutException ? "timeout" : "failure";
-      throw new Unavailable(step, outcome);
+      throw new Unavailable(step, outcome, started);
     } finally {
       if (locked) {
         handshake.unlock();
+      }
+      if (admitted) {
+        permits.release();
       }
       metrics
           .timer(

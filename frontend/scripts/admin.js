@@ -76,8 +76,8 @@ async function enter() {
     view = mount(workspace, api, userId);
     workspace.hidden = false;
     gate.hidden = true;
-  } catch {
-    if (!session.signal.aborted) closeWorkspace("无法确认访问权限，请稍后再试。", true);
+  } catch (error) {
+    if (!session.signal.aborted) closeWorkspace(error.authUnavailable ? error.message : "无法确认访问权限，请稍后再试。", true);
   }
 }
 
@@ -98,8 +98,8 @@ document.addEventListener("visibilitychange", async () => {
     if (session.signal.aborted) return;
     if (!allowed || allowed !== view.userId) return deny();
     workspace.hidden = document.hidden;
-  } catch {
-    if (!session.signal.aborted) closeWorkspace("访问权限需要重新确认", true);
+  } catch (error) {
+    if (!session.signal.aborted) closeWorkspace(error.authUnavailable ? error.message : "访问权限需要重新确认", true);
   }
 });
 enter();

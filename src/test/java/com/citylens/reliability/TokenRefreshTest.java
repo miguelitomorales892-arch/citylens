@@ -2,8 +2,8 @@ package com.citylens.reliability;
 
 import static com.citylens.utils.RedisConstants.LOGIN_USER_KEY;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -52,7 +52,7 @@ class TokenRefreshTest {
   }
 
   @Test
-  void interruptedRequestDoesNotRereadOrInstallIdentity() {
+  void interruptedRequestDoesNotRereadOrInstallIdentity() throws Exception {
     session()
         .thenAnswer(
             call -> {
@@ -60,7 +60,7 @@ class TokenRefreshTest {
               throw new QueryTimeoutException("cancelled");
             });
     try {
-      assertThrows(QueryTimeoutException.class, this::refresh);
+      unavailable(interceptor);
       assertTrue(Thread.currentThread().isInterrupted());
       assertNull(UserHolder.getUser());
       verify(redis).execute(script(), eq(KEYS), anyString(), anyString());
@@ -93,6 +93,20 @@ class TokenRefreshTest {
     return auth.preHandle(request, new MockHttpServletResponse(), new Object());
   }
 
+  private void unavailable(RefreshTokenInterceptor auth) throws Exception {
+    var request = new MockHttpServletRequest("GET", "/user/me");
+    request.addHeader("Authorization", "session");
+    var response = new MockHttpServletResponse();
+    assertFalse(auth.preHandle(request, response, new Object()));
+    assertEquals(503, response.getStatus());
+    assertEquals("unavailable", response.getHeader("X-CityLens-Auth"));
+    assertTrue(response.getHeader("X-CityLens-Event").matches("[0-9a-f]{32}"));
+    assertEquals("private, no-store", response.getHeader("Cache-Control"));
+    assertTrue(response.getContentAsString().contains("登录服务暂不可用，请稍后再试"));
+    assertFalse(response.getContentAsString().contains("session"));
+    assertNull(UserHolder.getUser());
+  }
+
   @Test
   void otherConnectionMustRecheckLogoutWithTheSameDeadlineAndExpiry() throws Exception {
     var other = mock(StringRedisTemplate.class);
@@ -110,13 +124,13 @@ class TokenRefreshTest {
   }
 
   @Test
-  void bothConnectionsTimingOutCannotStartAThirdAttempt() {
+  void bothConnectionsTimingOutCannotStartAThirdAttempt() throws Exception {
     var other = mock(StringRedisTemplate.class);
     var auth = new RefreshTokenInterceptor(redis, other);
     session().thenThrow(new QueryTimeoutException("stalled"));
     when(other.execute(script(), eq(KEYS), anyString(), anyString()))
         .thenThrow(new QueryTimeoutException("still stalled"));
-    assertThrows(QueryTimeoutException.class, () -> refresh(auth));
+    unavailable(auth);
     assertNull(UserHolder.getUser());
     verify(redis).execute(script(), eq(KEYS), anyString(), anyString());
     verify(other).execute(script(), eq(KEYS), anyString(), anyString());
@@ -129,7 +143,7 @@ class TokenRefreshTest {
     session().thenReturn(List.of()).thenThrow(new RedisConnectionFailureException("offline"));
     assertTrue(refresh(new RefreshTokenInterceptor(redis, other)));
     var auth = new RefreshTokenInterceptor(redis, other);
-    assertThrows(RedisConnectionFailureException.class, () -> refresh(auth));
+    unavailable(auth);
     assertNull(UserHolder.getUser());
     verifyNoInteractions(other);
   }
@@ -152,10 +166,10 @@ class TokenRefreshTest {
   }
 
   @Test
-  void failedRenewalNeverInstallsAnIdentityOnTheServletThread() {
+  void failedRenewalNeverInstallsAnIdentityOnTheServletThread() throws Exception {
     UserHolder.saveUser(new UserDTO());
     session().thenThrow(new QueryTimeoutException("renewal unavailable"));
-    assertThrows(QueryTimeoutException.class, this::refresh);
+    unavailable(interceptor);
     verify(redis, times(2)).execute(script(), eq(KEYS), anyString(), anyString());
     assertNull(UserHolder.getUser());
   }
@@ -169,17 +183,17 @@ class TokenRefreshTest {
   }
 
   @Test
-  void disconnectedRedisDoesNotStartAnotherConnection() {
+  void disconnectedRedisDoesNotStartAnotherConnection() throws Exception {
     session().thenThrow(new RedisConnectionFailureException("offline"));
-    assertThrows(RedisConnectionFailureException.class, this::refresh);
+    unavailable(interceptor);
     verify(redis).execute(script(), eq(KEYS), anyString(), anyString());
     assertNull(UserHolder.getUser());
   }
 
   @Test
-  void commandErrorsAreNotRetriedOrTreatedAsAnonymous() {
+  void commandErrorsAreNotRetriedOrTreatedAsAnonymous() throws Exception {
     session().thenThrow(new RedisSystemException("bad type", null));
-    assertThrows(RedisSystemException.class, this::refresh);
+    unavailable(interceptor);
     verify(redis).execute(script(), eq(KEYS), anyString(), anyString());
     assertNull(UserHolder.getUser());
   }

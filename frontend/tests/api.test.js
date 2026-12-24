@@ -114,6 +114,59 @@ test("401 clears login through the callback and retains quiet/redirect intent", 
   assert.equal(quietValue, true);
 });
 
+test("登录服务临时失败只显示受控事件编号，不读取错误正文或重放写请求", async () => {
+  const event = "0123456789abcdef".repeat(2);
+  for (const [path, id] of [["/user/code", event], ["/user/login", "bad-private-value"],
+    ["/voucher-order/ordinary/7", ""]]) {
+    let sent = 0;
+    const request = createApi({
+      tokenProvider: () => "current-user",
+      onUnauthorized: () => assert.fail("临时故障不能清除会话"),
+      fetchImpl: async () => {
+        sent++;
+        return new Response("private-body", { status: 503, headers: {
+          "X-CityLens-Auth": "unavailable", "X-CityLens-Event": id,
+        } });
+      },
+    });
+    await assert.rejects(request(path, { method: "POST" }), (error) => {
+      assert.equal(error.status, 503);
+      assert.equal(error.authUnavailable, true);
+      assert.match(error.message, /登录.*暂时.*重复提交/);
+      assert.doesNotMatch(error.message, /private|current-user/);
+      assert.equal(error.message.includes(event), id === event);
+      return true;
+    });
+    assert.equal(sent, 1);
+  }
+});
+
+test("普通 503 保持原错误分类，不显示无关响应头", async () => {
+  const request = createApi({
+    tokenProvider: () => "current-user",
+    onUnauthorized: () => assert.fail(),
+    fetchImpl: async () => new Response("", { status: 503,
+      headers: { "X-CityLens-Event": "a".repeat(32) } }),
+  });
+  await assert.rejects(request("/shop/catalog"), (error) =>
+    error.status === 503 && !error.authUnavailable && error.message === "服务暂时不可用，请稍后重试");
+});
+
+test("切换账号后，旧请求的 401 和个人数据都不能影响新登录", async () => {
+  for (const status of [401, 200]) {
+    let token = "first";
+    const request = createApi({
+      tokenProvider: () => token,
+      onUnauthorized: () => assert.fail("迟到的 401 不能清理新令牌"),
+      fetchImpl: async () => {
+        token = "second";
+        return Response.json({ success: true, data: { id: 1 } }, { status });
+      },
+    });
+    await assert.rejects(request("/user/me"), /身份已变更/);
+  }
+});
+
 test("timeout and throttling show actionable messages rather than reporting success", async () => {
   const timeoutRequest = createApi({
     tokenProvider: () => null,

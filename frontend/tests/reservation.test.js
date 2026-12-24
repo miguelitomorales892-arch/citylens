@@ -143,3 +143,31 @@ test("查询不到本人订单时不建连，订阅被明确拒绝时也不反�
     assert.equal(tracker.errors.length, 1);
   }
 });
+
+test("鉴权暂时不可用时先退避，恢复后只读原请求，不重复抢购", async () => {
+  const outage = () => new Response("", { status: 503, headers: { "X-CityLens-Auth": "unavailable" } });
+  const pending = run([snapshot("PROCESSING", 0), outage()], { retryMs: 30000 });
+  await new Promise(resolve => setImmediate(resolve));
+  pending.controller.abort();
+  await pending.completed;
+  assert.deepEqual(pending.calls.map(({ url }) => url), [path, path + "/events"]);
+
+  const recovered = run([outage(), snapshot("PROCESSING", 0), outage(), snapshot("SUCCESS", 1)],
+    { retryMs: 0 });
+  await recovered.completed;
+  assert.match(recovered.errors[0], /登录服务暂时不可用/);
+  assert.deepEqual(recovered.calls.map(({ url }) => url), [path, path, path + "/events", path]);
+  assert.ok(recovered.calls.every(({ request }) => request.method === "GET"));
+  assert.deepEqual(recovered.changes.map(({ state }) => state), ["PROCESSING", "SUCCESS"]);
+});
+
+test("换号后旧抢券订阅的事件不更新订单，也不再使用新令牌重连", async () => {
+  let sameUser = true;
+  const result = run([snapshot("PROCESSING", 0), () => {
+    sameUser = false;
+    return events("event:reservation\ndata:" + status("SUCCESS", 1) + "\n\n");
+  }], { active: () => sameUser, retryMs: 0 });
+  await result.completed;
+  assert.equal(result.calls.length, 2);
+  assert.deepEqual(result.changes.map(({ state }) => state), ["PROCESSING"]);
+});

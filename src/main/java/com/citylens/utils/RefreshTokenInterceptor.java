@@ -4,14 +4,19 @@ import static com.citylens.utils.RedisConstants.LOGIN_USER_KEY;
 import static com.citylens.utils.RedisConstants.LOGIN_USER_TTL;
 
 import cn.hutool.core.util.StrUtil;
+import com.citylens.config.LoginIncident;
 import com.citylens.dto.UserDTO;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.util.List;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.ReentrantLock;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -25,6 +30,8 @@ public class RefreshTokenInterceptor implements AsyncHandlerInterceptor {
   private static final long RETRY_DELAY_MS = 350;
   private static final long LATEST_RETRY_MS = 800;
   private static final long REFRESH_BUDGET_MS = LATEST_RETRY_MS + 400;
+  private static final int MAX_REFRESHES = 64;
+  private static final long ADMISSION_MS = 200;
 
   // 单机部署的 Java 和 Redis 共用宿主时钟。Redis 暂停时已发送的脚本仍可能在恢复后执行，
   // 因此在服务端检查期限。两次尝试共用绝对到期时间，既不重复延长，也不覆盖并发的新续期。
@@ -55,14 +62,26 @@ public class RefreshTokenInterceptor implements AsyncHandlerInterceptor {
   private final Channel primary;
   private final Channel alternate;
   private final AtomicInteger next = new AtomicInteger();
+  private final Semaphore permits = new Semaphore(MAX_REFRESHES, true);
+  private final MeterRegistry metrics;
 
   public RefreshTokenInterceptor(StringRedisTemplate stringRedisTemplate) {
     this(stringRedisTemplate, stringRedisTemplate);
   }
 
   public RefreshTokenInterceptor(StringRedisTemplate first, StringRedisTemplate second) {
+    this(first, second, null);
+  }
+
+  public RefreshTokenInterceptor(
+      StringRedisTemplate first, StringRedisTemplate second, MeterRegistry metrics) {
     primary = new Channel(first);
     alternate = first == second ? primary : new Channel(second);
+    this.metrics = metrics;
+    if (metrics != null) {
+      metrics.gauge(
+          "citylens.auth.refresh.active", permits, p -> MAX_REFRESHES - p.availablePermits());
+    }
   }
 
   @Override
@@ -79,26 +98,76 @@ public class RefreshTokenInterceptor implements AsyncHandlerInterceptor {
     if (StrUtil.isBlank(token)) {
       return true;
     }
-    // 只有服务端确认登录仍有效且续期已完成时才写入线程身份。
-    List<?> fields = readSession(LOGIN_USER_KEY + token);
-    if (!fields.isEmpty()) {
+    // 抢券瞬时并发可能超过 64。只在发出首条 Redis 命令前短暂排队，计入原续期预算。
+    long start = System.currentTimeMillis();
+    long started = System.nanoTime();
+    boolean admitted = false;
+    String reason;
+    try {
+      admitted = permits.tryAcquire(ADMISSION_MS, TimeUnit.MILLISECONDS);
+      if (!admitted) {
+        return unavailable(response, "busy", started);
+      }
+      List<?> fields = readSession(LOGIN_USER_KEY + token, start, started);
+      if (fields == null) {
+        throw new IllegalStateException("missing session reply");
+      }
+      if (fields.isEmpty()) {
+        // 只有 Redis 确认无有效会话时才交给原权限规则决定匿名放行或返回 401。
+        record("invalid", started);
+        return true;
+      }
+      if (fields.size() != 3) {
+        throw new IllegalStateException("invalid session reply");
+      }
       UserDTO user = new UserDTO();
       user.setId(Long.valueOf((String) fields.get(0)));
       user.setNickName((String) fields.get(1));
       user.setIcon((String) fields.get(2));
-      if (user.getId() > 0) {
-        UserHolder.saveUser(user);
+      if (user.getId() <= 0) {
+        throw new IllegalStateException("invalid session identity");
+      }
+      record("success", started);
+      UserHolder.saveUser(user);
+      return true;
+    } catch (InterruptedException cancelled) {
+      Thread.currentThread().interrupt();
+      reason = "interrupted";
+    } catch (QueryTimeoutException timeout) {
+      reason = Thread.currentThread().isInterrupted() ? "interrupted" : "timeout";
+    } catch (RedisConnectionFailureException disconnected) {
+      reason = "connection";
+    } catch (DataAccessException | IllegalStateException | ClassCastException
+        | NumberFormatException failure) {
+      reason = "failure";
+    } finally {
+      if (admitted) {
+        permits.release();
       }
     }
-    return true;
+    return unavailable(response, reason, started);
   }
 
-  private List<?> readSession(String key) throws InterruptedException {
+  private long record(String outcome, long started) {
+    long elapsed = System.nanoTime() - started;
+    if (metrics != null) {
+      metrics
+          .timer("citylens.auth.refresh", "outcome", outcome)
+          .record(elapsed, TimeUnit.NANOSECONDS);
+    }
+    return elapsed;
+  }
+
+  private boolean unavailable(HttpServletResponse response, String reason, long started)
+      throws IOException {
+    // 在控制器之前拒绝，防止不同业务的局部异常处理器改写故障状态或记录敏感异常正文。
+    return LoginIncident.reject(response, "refresh", reason, record(reason, started));
+  }
+
+  private List<?> readSession(String key, long start, long started) throws InterruptedException {
     // 两条连接轮流承接正常请求。Redis 同一连接按顺序回包，超时后不能把唯一一次重读
     // 排在同一条停滞的 TCP 流上。两个请求仍指向同一库，沿用相同截止点和续期时间。
     boolean first = (next.getAndIncrement() & 1) == 0;
-    long start = System.currentTimeMillis();
-    long started = System.nanoTime();
     String deadline = Long.toString(start + REFRESH_BUDGET_MS);
     String expiry = Long.toString(start + TimeUnit.MINUTES.toMillis(LOGIN_USER_TTL));
     try {
