@@ -1,4 +1,4 @@
-# CityLens Agent 1.1 开发分支 · 问问觅城
+# CityLens Agent 1.1 · 问问觅城
 
 [上一版 v1.0.1 说明](https://github.com/miguelitomorales892-arch/citylens/releases/tag/agent-v1.0.1) · [上一版源码](https://github.com/miguelitomorales892-arch/citylens/archive/refs/tags/agent-v1.0.1.zip) · [整站快速开始](../README.md#快速开始)
 
@@ -10,7 +10,7 @@
 
 ## 启动与登录
 
-准备好 Git、Node.js 18 或更高版本、已启动的 Docker 和 Compose v2。可用[1.1 分支源码压缩包](https://github.com/miguelitomorales892-arch/citylens/archive/refs/heads/feature/agent-1.1-sse.zip)跳过 Git。下文命令均从含 `pom.xml` 的仓库根目录执行，只有离线测试需要切换到 `agent` 目录。
+准备好 Git、Node.js 18 或更高版本、已启动的 Docker 和 Compose v2。可用[主分支源码压缩包](https://github.com/miguelitomorales892-arch/citylens/archive/refs/heads/main.zip)跳过 Git。下文命令均从含 `pom.xml` 的仓库根目录执行，只有离线测试需要切换到 `agent` 目录。
 
 ```bash
 node dev/start.mjs
