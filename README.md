@@ -1,8 +1,10 @@
+<div align="center">
 <a id="citylens"></a>
 <picture>
   <source media="(max-width: 650px)" srcset="docs/readme/citylens-mobile.svg">
   <img src="docs/readme/citylens.svg" width="100%" alt="CityLens 觅城 · 地图找店、探店笔记与到店用券。杭州西湖的山影、石桥与小船。">
 </picture>
+</div>
 
 <div align="center">
 

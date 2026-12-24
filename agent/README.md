@@ -1,8 +1,10 @@
+<div align="center">
 <a id="citylens-agent"></a>
 <picture>
   <source media="(max-width: 650px)" srcset="../docs/readme/agent-guide-mobile.svg">
   <img src="../docs/readme/agent-guide.svg" width="100%" alt="CityLens Agent · 问问觅城。在对话里找店、比较优惠、核对笔记。">
 </picture>
+</div>
 
 <div align="center">
 
