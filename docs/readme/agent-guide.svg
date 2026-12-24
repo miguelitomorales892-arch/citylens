@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1440" height="356" viewBox="0 0 1440 356" role="img" aria-labelledby="title desc">
+ <title id="title">CityLens Agent · 问问觅城</title>
+ <desc id="desc">在对话里找店、比较优惠、核对笔记。地图上的 2 号标记对应当前列表里的第二家。</desc>
+ <style>:root{--ink:white;--brand:white;--pin:#3163ee}</style>
+ <defs><clipPath id="frame"><rect width="1440" height="356" rx="32"/></clipPath>
+ <linearGradient id="ground" x2="1" y2=".4"><stop stop-color="#101f4a"/><stop offset=".6" stop-color="#234dc0"/><stop offset="1" stop-color="#153789"/></linearGradient>
+ <linearGradient id="edge" x2="1" y2="0"><stop stop-color="white" stop-opacity="0"/><stop offset="0.18" stop-color="white"/></linearGradient>
+ <linearGradient id="mist" x2="0" y2="1"><stop stop-color="white" stop-opacity="0"/><stop offset=".17" stop-color="white"/></linearGradient><mask id="top"><path fill="white" d="M780 0H1440V356H780Z"/></mask>
+ <mask id="fade"><path fill="url(#edge)" d="M786 0H1440V356H786Z"/></mask>
+ <g id="mark"><path fill="white" d="M39.7 32.7 27 45a4.4 4.4 0 0 1-6 0L8.3 32.7A19.7 19.7 0 0 1 3 19.8C3 8.9 12.3 1.1 24 1.1s21 7.8 21 18.7a19.7 19.7 0 0 1-5.3 12.9Z"/>
+  <circle cx="24" cy="20.5" r="12" fill="var(--pin)"/>
+  <circle cx="24" cy="20.5" r="7.4" fill="white"/>
+  <path d="M29 10c0 4 1.7 6.6 6 7-4.3.5-6 2.7-6 7-.7-4.5-2.2-6.5-6.5-7 4.3-.5 5.8-2.9 6.5-7Z" fill="var(--pin)"/></g></defs>
+ <g clip-path="url(#frame)">
+ <rect width="1440" height="356" fill="url(#ground)"/>
+ <g transform="translate(0 0)"><g mask="url(#top)"><g mask="url(#fade)"><g fill="none" stroke-linecap="round" stroke-linejoin="round">
+ <path fill="#4296bd" opacity=".4" d="M1084 -13L1115 40L1070 89L971 112L944 155L956 202L937 251L879 271L834 264L782 237L745 246L712 219L700 91L794 0Z"/>
+ <path fill="#2365ae" d="M865 99L945 69L979 96L909 111L858 118Z"/>
+ <path fill="#24718f" d="M1084 233L1086 198L1117 157L1141 184L1188 208L1169 239L1119 259Z M1282 0L1239 94L1351 132L1404 8ZM1024 322L1009 370H1102L1075 310Z"/>
+ <path fill="#3da8c8" opacity=".46" d="M1440 118L1427 150L1418 194L1384 224L1296 259L1240 294L1189 318L1102 338L1053 365H1130L1280 330L1392 274L1440 267Z"/>
+ <g stroke="#a9c6ff" stroke-width="4" opacity=".27">
+ <path d="M920 362L955 280L983 223L1014 142L1044 87L1091 31L1110 -2M968 384L1000 314L1049 188L1076 135L1137 63L1164 2M1008 369L1057 253L1102 145L1165 85L1212 -5M1069 362L1168 113L1216 64L1238 4M1133 326L1225 99L1299 -2M1201 340L1268 153L1354 -2M1244 302L1376 -5M1319 276L1445 11M1359 343L1409 232L1450 185"/>
+ <path d="M893 239L1122 327L1286 405M974 203L1170 280L1251 305M965 177L1286 293M967 138L1234 245L1326 267M965 91L1117 155L1212 183L1354 235L1459 284M1043 16L1237 110L1472 204M1117 -1L1217 49L1451 125M1241 -20L1451 47M850 273L981 328L1062 352"/>
+ </g>
+ <path stroke="#9dbbff" opacity=".4" stroke-width="9" d="M896 364L970 203L974 176L995 136L1064 107L1142 -4M1013 362L1075 240L1122 131L1228 -13M933 230L1156 319L1213 342L1256 331L1406 252L1461 206M1011 102L1138 151L1301 204L1459 279M1201 386L1352 -9"/>
+ <path d="M850 338L969 298L1011 245L1049 178L1090 135L1172 154L1258 181" stroke="#07195c" stroke-width="14" opacity=".36"/>
+ <path d="M850 338L969 298L1011 245L1049 178L1090 135L1172 154L1258 181" stroke="#ffda63" stroke-width="8"/>
+ <g fill="#ffe677" stroke="#fffded" stroke-width="3"><circle cx="1049" cy="178" r="8"/><circle cx="1172" cy="154" r="8"/></g>
+ <g fill="#65caff"><circle cx="1258" cy="181" r="86" opacity=".17"/><circle cx="1258" cy="181" r="52" opacity=".26"/></g>
+ <circle cx="1258" cy="181" r="17" fill="#fff"/><circle cx="1258" cy="181" r="10" fill="#3c65fa"/>
+ </g>
+ <g fill="#fff" font-family="Segoe UI,Arial,sans-serif" font-weight="700" text-anchor="middle">
+ <path fill="#0e2474" opacity=".55" d="M1011 245C1007 241 975 217 975 194A36 36 0 1 1 1047 194C1047 216 1019 238 1011 245Z"/>
+ <path d="M1011 236C1007 232 977 210 977 186A34 34 0 1 1 1045 186C1045 211 1019 229 1011 236Z"/>
+ <text x="1011" y="198" fill="#183786" font-size="37">1</text>
+ <path d="M1258 171C1250 162 1202 121 1202 89A56 56 0 0 1 1314 89C1314 122 1265 162 1258 171Z"/>
+ <circle cx="1258" cy="89" r="44" fill="#2954ed"/><text x="1258" y="108" font-size="54">2</text>
+ </g>
+ <g transform="translate(1030 235)">
+ <rect y="6" width="347" height="76" rx="35" fill="#041545" opacity=".32"/>
+ <path fill="#fff" d="M38 0H213L242 -22L239 0H309A38 38 0 1 1 309 76H38A38 38 0 1 1 38 0Z"/>
+ <path fill="#2954ed" d="M50 14Q53 34 72 38Q53 40 50 61Q47 42 27 38Q46 35 50 14Z"/>
+ <text x="86" y="51" font-size="34" font-weight="700" font-family="PingFang SC,Microsoft YaHei,Noto Sans CJK SC,sans-serif" fill="#142852">第二家在哪里？</text></g></g></g></g>
+ <g fill="#fff" font-family="Inter,Segoe UI,PingFang SC,Microsoft YaHei,Arial,sans-serif">
+ <use xlink:href="#mark" transform="translate(82 49) scale(.96)"/>
+ <text x="140" y="85" font-size="34" font-weight="700" letter-spacing="3">问问觅城</text><g transform="translate(82 207) scale(.74)" fill="var(--ink)" aria-label="CityLens">
+  <path d="M91 -73 73 -63C68 -73 60 -78 49 -78C32 -78 22 -66 22 -48S32 -18 49 -18C60 -18 69 -24 74 -34L92 -24C84 -7 69 2 48 2C20 2 0 -18 0 -48S20 -98 49 -98Q79 -98 91 -73Z"/>
+  <circle cx="112" cy="-90" r="11.8"/>
+  <path d="M101.5 -69H122.5V0H101.5ZM143 -87H164V-69H182V-52H164V-25Q164 -14 181 -18V-1C156 5 143 -1 143 -21V-52H132V-69H143Z"/>
+  <path d="M187 -69H210L227 -24L243 -69H265L236 5Q227 32 195 28V10Q213 13 217 0Z"/>
+  <g fill="var(--brand)">
+    <path d="M276 -96H298V-19H338V0H276Z"/>
+    <path fill-rule="evenodd" d="M414 -28H365C367 -19 373 -15 383 -15Q394 -15 399 -22L414 -13Q405 2 382 2C359 2 344 -12 344 -34S359 -71 381 -71C403 -71 417 -55 414 -28ZM365 -42H395Q393 -55 381 -55Q368 -55 365 -42Z"/>
+    <path d="M425 -69H445V-60Q452 -71 467 -71Q493 -71 493 -42V0H472V-38Q472 -52 460 -52Q446 -52 446 -36V0H425Z"/>
+    <path d="M559 -55 543 -47Q539 -56 530 -56Q522 -56 522 -51Q522 -47 535 -44C553 -40 560 -34 560 -22Q560 2 530 2Q507 2 500 -15L517 -24Q521 -14 531 -14Q540 -14 540 -20Q540 -24 527 -27Q502 -33 502 -49Q502 -71 531 -71Q551 -71 559 -55Z"/>
+  </g>
+</g><text x="517" y="207" fill="#a5e4ff" font-size="99" font-weight="700" letter-spacing="-5" textLength="263" lengthAdjust="spacingAndGlyphs">Agent</text>
+ <text x="85" y="289" fill="#c5dbff" font-size="30" font-weight="600" letter-spacing="3">对话找店　·　比较优惠　·　核对笔记</text>
+ </g></g></svg>

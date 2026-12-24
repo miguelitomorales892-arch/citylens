@@ -1,10 +1,26 @@
-# CityLens Agent
+<a id="citylens-agent"></a>
+<picture>
+  <source media="(max-width: 650px)" srcset="../docs/readme/agent-guide-mobile.svg">
+  <img src="../docs/readme/agent-guide.svg" width="100%" alt="CityLens Agent · 问问觅城。在对话里找店、比较优惠、核对笔记。">
+</picture>
 
-[整站快速开始](../README.md#快速开始) · [保留数据升级](../README.md#upgrade) · [试一轮对话](#tour) · [笔记授权](#permission) · [确认普通券](#checkout) · [接口与源码](#protocol) · [验证与排错](#checks)
+<div align="center">
 
-告诉「问问觅城」你想去哪、几点到、人均预算多少。它可以在没有结果时建议只改一项条件，按场景筛选门店，并排比较同页的两三家店。较慢的查询会显示[处理进度](#等待时能看到什么)。
+**[项目首页](../README.md)** · **[对话示例](#tour)** · **[接口源码](#protocol)** · **[验证排错](#checks)**
 
-**作者逐篇授权后，助手才能引用相应的笔记。** 领取或购买普通券时，你需要登录并在券卡上逐单确认。仅发送聊天消息不会授权、领券、建单或扣款。
+</div>
+
+**CityLens Agent** 是觅城里的对话助手。告诉它预算、到店时间和用餐偏好，它会按条件列出门店。你可以接着问「第二家在哪里？」或「哪家用券更省？」等待回答时，可以查看[处理进度](#等待时能看到什么)。
+
+<p align="center">
+  <a href="../docs/readme/agent-search-mobile.png"><img src="../docs/readme/agent-search-mobile.png" width="32%" alt="按评分和预算找店，返回三家门店的评分、人均和地址。"></a>
+  <a href="../docs/readme/agent-map-mobile.png"><img src="../docs/readme/agent-map-mobile.png" width="32%" alt="追问第二家在哪里，地图高亮青瓦寿司屋。"></a>
+  <a href="../docs/readme/agent-notes-mobile.png"><img src="../docs/readme/agent-notes-mobile.png" width="32%" alt="核对薄荷舟清汤火锅的包厢笔记，已复核的片段显示店内有独立包厢。"></a>
+</p>
+
+从左到右依次是按条件找店、追问位置和核对笔记原文。点击图片可放大，也可以[查看桌面端演示](../README.md#agent-demo)。截图时未配置模型密钥。第三张图使用模拟笔记展示引用样式，首次启动时还没有获准引用的站内笔记。
+
+[笔记授权](#permission) · [普通券确认](#checkout) · [模型选择](#models) · [保留数据升级](../README.md#upgrade)
 
 <a id="start"></a>
 
@@ -18,7 +34,12 @@ node dev/start.mjs
 
 [启动脚本](../dev/start.mjs)会[初始化本地配置](../dev/init-env.mjs)，然后按 [Compose 配置](../dev/docker-compose.yml)启动整套应用。首次运行需要下载镜像、Maven 和 Python 依赖。**不填模型密钥也能使用**，本地规则负责理解支持的问法，Milvus 保存示例笔记的本地向量。示例索引和[作者授权的站内笔记](#notes)相互独立。新环境没有获准引用的站内笔记。
 
+<details>
+<summary><strong>检查助手模式与示例索引</strong></summary>
+
 启动输出会分别显示 Java 状态、助手模式、向量来源和索引状态。两个密钥文件都为空时，预期看到 `fixed`、`local` 和最终的「示例索引 ready」。若脚本报告整套服务尚未就绪，容器会保留。先按[排错步骤](#checks)确认具体服务，无需删除数据重新安装。
+
+</details>
 
 1. 打开[首页](http://127.0.0.1:8080/)。如果 Java 还在启动，等[健康检查](http://127.0.0.1:8081/actuator/health)返回 `UP` 再刷新。端口已修改时以本地配置为准。
 2. 到[登录页](http://127.0.0.1:8080/login.html)，输入符合手机号格式的测试号码，点击「获取验证码」。演示环境不发送短信。把下面命令里的 `TEST_PHONE` 换成刚才的测试号码，在本机读取验证码。
@@ -34,15 +55,9 @@ docker compose --env-file .env -f dev/docker-compose.yml exec -T redis redis-cli
 
 ## 试一轮对话
 
+**作者逐篇授权后，助手才能引用相应的笔记。** 领取或购买普通券时，你需要登录并在券卡上逐单确认。仅发送聊天消息不会授权、领券、建单或扣款。
+
 先按预算和评分找店，再追问「第二家在哪里」，切到地图查看 2 号标记。想核对包厢等设施时，留意卡片上的证据来源和已核对的门店数。
-
-<p align="center">
-  <a href="../docs/readme/agent-search-mobile.png"><img src="../docs/readme/agent-search-mobile.png" width="32%" alt="按评分和预算找店，返回三家门店的评分、人均和地址。"></a>
-  <a href="../docs/readme/agent-map-mobile.png"><img src="../docs/readme/agent-map-mobile.png" width="32%" alt="追问第二家在哪里，地图高亮青瓦寿司屋。"></a>
-  <a href="../docs/readme/agent-notes-mobile.png"><img src="../docs/readme/agent-notes-mobile.png" width="32%" alt="核对薄荷舟清汤火锅的包厢笔记，已复核的片段显示店内有独立包厢。"></a>
-</p>
-
-点击图片可查看手机端原图，也可以[查看桌面端演示](../README.md#agent-demo)。截图时未配置模型密钥。第三张图用模拟笔记展示引用样式。CityLens Agent 只引用作者已授权的站内笔记，因此首次启动时看不到图中的示例引用。
 
 这些问题不需要定位。「第一家」「第二家」始终指**当前列表**中的编号。筛选或翻页后，请对照新的卡片和地图。
 
@@ -279,3 +294,9 @@ uv run --no-sync python -B -m pytest -q -p no:cacheprovider tests/contract tests
 [启动测试](tests/model/test_startup.py)验证密钥选择、集合隔离、初始化重试和失败回退。[规划测试](tests/model/test_category.py)覆盖输入限制、超时和本地回退。[笔记测试](tests/model/test_notes.py)覆盖引用范围、集合复用与降级。[并发测试](tests/model/test_rag_capacity.py)检查请求合并、缓存、超时和资源释放。HTTP 回放需另启模拟服务，不在上面的命令中。真实 Milvus 接入可按前面的三步核对。[Java 与前端测试](../README.md#构建与测试)从仓库根目录运行。上述检查不提供持续高负载下的容量结论。
 
 按功能可分别阅读[场景与条件解析](tests/model/test_discovery_v12.py)、[条件调整交互](tests/ui/choices.test.mjs)、[多店对比](tests/ui/compare.test.mjs)、[笔记授权交互](tests/ui/notes.test.mjs)、[增量索引](tests/model/test_note_delta.py)和[普通券确认交互](tests/ui/checkout.test.mjs)的测试用例。
+
+<div align="center">
+
+[返回顶部](#citylens-agent)　·　[整站快速开始](../README.md#快速开始)　·　[接口索引](../docs/api.md)
+
+</div>
