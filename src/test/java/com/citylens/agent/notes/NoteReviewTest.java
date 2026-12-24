@@ -143,6 +143,27 @@ class NoteReviewTest {
   }
 
   @Test
+  void withdrawnSnapshotRemovesCoverageWithoutChangingTheRetrievalHealth() {
+    var hit = new Shop("830101", "matched", List.of(QUIET));
+    when(client.retrieve(
+            eq("r"), eq("s6"), eq("i6"), anyString(), eq(List.of("830101")), anyLong()))
+        .thenReturn(
+            new Batch(List.of(hit), "hybrid", false), new Batch(List.of(hit), "keyword", true));
+    originals.observe(new Document("830101", QUIET.noteId(), 2, false, ""));
+    originals.observe(new Document("830101", QUIET.noteId(), 1, true, "工作日晚餐很安静"));
+    for (boolean degraded : List.of(false, true)) {
+      Result result = review.check(selected("830101", "quiet", "工作日晚餐"));
+      assertEquals(0, result.coverage().checked());
+      assertEquals(1, result.coverage().planned());
+      assertEquals(degraded, result.coverage().degraded());
+      Evidence evidence = result.byShop().get("830101").getFirst();
+      assertEquals("incomplete", evidence.verdict());
+      assertTrue(evidence.citations().isEmpty());
+    }
+    verify(client, never()).evidence(anyString(), anyString(), anyList(), anyString(), anyLong());
+  }
+
+  @Test
   void n06DeletionAndStaleEventCannotRestoreEvenAnAlreadyRetrievedExcerpt() {
     assertEquals("supported", inspect("830101", "工作日晚餐安静吗", QUIET).verdict());
     originals.observe(new Document("830101", QUIET.noteId(), 2, false, ""));

@@ -192,7 +192,8 @@ public class NoteReview {
     }
     // 绝不复用交给整理器时的原文。撤回后不展示，也不继续用于排序或硬条件。
     var current = registry == null ? snapshot.read(keys) : registry.read(keys);
-    degraded |= current.size() != keys.size();
+    // 快照撤回只减少已核验数。增量回读无法区分撤权与读取失败，缺项时同时提示降级。
+    degraded |= registry != null && current.size() != keys.size();
     var results = new LinkedHashMap<String, List<Evidence>>();
     int checked = 0;
     for (Shop row : batch.shops()) {
