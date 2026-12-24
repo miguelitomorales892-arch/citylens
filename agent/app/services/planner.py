@@ -87,6 +87,10 @@ async def lifespan(app):
         provider = DeepSeek(key, simulated=mode == "simulation") if key or mode == "simulation" else None
         try:
             app.state.planner = Planner(mode, provider)
+            if os.getenv("CITYLENS_NOTE_DAILY") == "true" and os.getenv("CITYLENS_NOTE_DELTA") == "true":
+                from app.consumers.note_index import prepare_index
+
+                prepare_index()
             if os.getenv("CITYLENS_RAG_SNAPSHOT"):
                 from app.rag.index import initialize
                 from app.rag.service import Notes

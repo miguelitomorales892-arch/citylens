@@ -132,7 +132,8 @@ function noteSummary(data) {
     throw Error("Invalid notes coverage");
   }
   const label = scope === "prefer" && planned === 3 ? "先查前三家" : scopes[scope];
-  return { date, label, delta: snapshotVersion === "delta14", progress: checked + "/" + planned, eligible,
+  const daily = snapshotVersion === "daily14" && indexVersion === "i14";
+  return { date, label, daily, delta: snapshotVersion === "delta14", progress: checked + "/" + planned, eligible,
     method: methods[method], degraded: degraded === true, unfinished: checked < planned };
 }
 
@@ -310,7 +311,7 @@ const GuideComparison = {
       <p v-if="comparison.summary">{{ comparison.summary }}</p>
       <p v-if="comparison.people">按 {{ comparison.people }} 人和门店人均估算，不含优惠。</p>
       <p v-if="comparison.bill" data-private>同一整单 {{ comparison.bill }}，按新购单张券估算，不叠加，未核实本人资格。</p>
-      <p v-if="comparison.notes">依据 {{ comparison.notes.date }} {{ comparison.notes.delta ? "合成增量笔记" : "合成笔记" }}，已核对 {{ comparison.notes.progress }} 家。
+      <p v-if="comparison.notes">依据 {{ comparison.notes.date }} {{ comparison.notes.daily ? "作者授权的站内笔记" : comparison.notes.delta ? "合成增量笔记" : "合成笔记" }}，已核对 {{ comparison.notes.progress }} 家。
         <template v-if="comparison.notes.degraded">检索已降级。</template>
       </p>
       <article v-for="row in comparison.rows" :key="row.shop.id" class="cl-guide-comparison-shop"
@@ -370,7 +371,7 @@ export const GuideShops = {
       <section class="cl-guide-notes" v-if="result.notes" aria-label="笔记核验范围">
         <b>{{ result.notes.label }} · 已核对 {{ result.notes.progress }} 家</b>
         <span>本页候选 {{ result.notes.eligible }} 家{{ result.hasMore ? '，不含下一页' : '' }}</span>
-        <p>{{ result.notes.delta ? "依据合成增量笔记" : "依据合成笔记快照" }} · {{ result.notes.date }}</p>
+        <p>{{ result.notes.daily ? "依据作者授权的站内笔记" : result.notes.delta ? "依据合成增量笔记" : "依据合成笔记快照" }} · {{ result.notes.date }}</p>
         <p>{{ result.notes.degraded ? '已降级 · ' : '' }}{{ result.notes.method }}<template v-if="result.notes.unfinished">，部分核验未完成</template></p>
         <p>缺少依据不表示没有。设施和环境仅供参考，实时空位请向商家确认。</p>
       </section>

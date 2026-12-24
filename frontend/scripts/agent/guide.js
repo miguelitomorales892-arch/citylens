@@ -3,6 +3,7 @@ import { readLocation } from "../shop-recommendations.js";
 import { GuideShops, readShops } from "./shops.js";
 import { GuideDiagnosis, readDiagnosis } from "./diagnosis.js";
 import { createCheckout, GuideCheckout } from "./checkout.js";
+import { createNotes, GuideNotes } from "./notes.js";
 
 const suggestion = "看看有哪些店铺分类";
 const food = "找美食，评分至少4.5，人均100以内";
@@ -51,6 +52,7 @@ function state() {
     grants: emptyGrants(), canClear: false, canCheck: false, shops: null,
     search: false, locateFailed: false, listVersion: null, needsPoint: false,
     diagnosis: null, checking: false, selectedOrder: false, checkout: null, hasReceipt: false,
+    noteAccess: false, notePage: null,
   };
 }
 
@@ -65,6 +67,7 @@ function mount(progressEnabled) {
   let context = null, pending = null, generation = 0;
   const api = createApi({ tokenProvider: session, onUnauthorized: () => {} });
   const checkout = createCheckout(session, vm => vm.logged && visible(vm));
+  const notes = createNotes(session, vm => vm.logged && visible(vm));
   const host = document.createElement("div");
   document.body.append(host);
 
@@ -75,6 +78,7 @@ function mount(progressEnabled) {
   }
   function forget(vm, keepReceipt = false) {
     stop();
+    notes.reset(vm);
     checkout.reset(vm, !keepReceipt);
     if (!vm.hasReceipt) owner = null;
     context = null;
@@ -178,7 +182,7 @@ function mount(progressEnabled) {
   async function submit(vm, payload, source) {
     const action = payload?.action;
     const interrupt = action?.type === "clear" || action?.type === "revoke";
-    if (!vm.logged || changed(vm) || vm.checkout || (!interrupt && vm.busy) || (!payload && !pending)) return;
+    if (!vm.logged || changed(vm) || vm.checkout || vm.notePage || (!interrupt && vm.busy) || (!payload && !pending)) return;
     const clearing = action?.type === "clear";
     if (clearing && pending?.type === "clear" && vm.busy) return;
     const interrupted = clearing ? pending : null;
@@ -309,11 +313,11 @@ function mount(progressEnabled) {
 
   const guide = new Vue({
     el: host,
-    components: { GuideShops, GuideDiagnosis, GuideCheckout },
+    components: { GuideShops, GuideDiagnosis, GuideCheckout, GuideNotes },
     data: state,
     computed: {
       label() { return labels[this.view] || ""; },
-      locked() { return this.busy || this.canCheck || !!this.checkout; },
+      locked() { return this.busy || this.canCheck || !!this.checkout || !!this.notePage; },
       mayAsk() { return !this.locked && !!this.draft.trim(); },
     },
     methods: {
@@ -329,6 +333,7 @@ function mount(progressEnabled) {
       },
       close() {
         stop();
+        notes.reset(this);
         checkout.reset(this);
         clearInterval(monitor);
         hideReplies(this);
@@ -339,6 +344,30 @@ function mount(progressEnabled) {
         this.$refs.launch.focus({ preventScroll: true });
       },
       ask() { if (this.mayAsk) submit(this, { message: this.draft.trim() }); },
+      permissions() {
+        if (!this.logged || changed(this)) return;
+        this.settings = !this.settings;
+        if (this.settings) notes.probe(this);
+        else notes.reset(this);
+      },
+      manageNotes() {
+        if (this.locked || !this.noteAccess || !this.settings || changed(this)) return;
+        this.settings = false;
+        notes.open(this);
+      },
+      noteList(before) { notes.list(this, before); },
+      noteChange(item) {
+        if (item?.approved && this.notePage?.items.includes(item) && this.shops?.notes) {
+          hideReplies(this);
+          this.view = "welcome";
+          this.listVersion = null;
+        }
+        notes.change(this, item);
+      },
+      noteBack() {
+        notes.reset(this);
+        this.$nextTick(() => this.$refs.permissions?.focus());
+      },
       reviewVoucher(selection) { checkout.begin(this, context, selection); },
       confirmVoucher(card) { checkout.confirm(this, card); },
       lookupVoucher() { checkout.lookup(this); },
@@ -403,9 +432,9 @@ function mount(progressEnabled) {
             <header>
               <img src="/assets/favicon.svg" alt="" width="29" height="29">
               <h2 id="cl-guide-title">觅城助手</h2>
-              <button v-if="logged && !checkout" class="cl-guide-settings" aria-label="授权设置"
+              <button v-if="logged && !checkout && !notePage" ref="permissions" class="cl-guide-settings" aria-label="授权设置"
                 aria-controls="cl-guide-permissions" :aria-expanded="String(settings)"
-                @click="settings = !settings">
+                @click="permissions">
                 <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor"
                   stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
                   <path d="M10 2 3 5v4q0 6 7 9 7-3 7-9V5Z"/><path d="m7 10 2 2 4-4"/>
@@ -418,17 +447,21 @@ function mount(progressEnabled) {
               </button>
             </header>
             <section v-if="logged" v-show="settings" id="cl-guide-permissions">
-              <p>授权仅用于本次对话。允许定位后，附近找店和门店对比会将本次位置发给本站。允许个性化后可参考你的兴趣推荐。</p>
+              <p>定位和个性化授权仅用于本次对话。允许定位后，附近找店和门店对比会将本次位置发给本站。允许个性化后可参考你的兴趣推荐。</p>
               <button v-for="(name, scope) in {profile:'个性化', location:'定位'}"
                 :key="scope" :disabled="locked && !grants[scope]" @click="toggle(scope)">
                 {{ grants[scope] ? '撤销' : '允许' }}{{ name }}
               </button>
+              <button v-if="noteAccess" :disabled="locked" @click="manageNotes">笔记授权</button>
             </section>
+            <div v-if="notePage" ref="notes" tabindex="-1" class="cl-guide-body">
+              <guide-notes :page="notePage" @back="noteBack" @list="noteList" @change="noteChange"></guide-notes>
+            </div>
             <div v-if="checkout" ref="checkout" tabindex="-1" class="cl-guide-body" :data-state="checkout.state">
               <guide-checkout :card="checkout" @confirm="confirmVoucher" @lookup="lookupVoucher"
                 @back="dismissVoucher"></guide-checkout>
             </div>
-            <div v-show="!checkout" class="cl-guide-body" ref="body" :data-state="view">
+            <div v-show="!checkout && !notePage" class="cl-guide-body" ref="body" :data-state="view">
               <template v-if="view === 'welcome'">
                 <div class="cl-guide-scene">
                   <p>杭州 · 探店指南</p>
@@ -529,7 +562,7 @@ function mount(progressEnabled) {
                 </div>
               </template>
             </div>
-            <footer v-if="logged && !checkout">
+            <footer v-if="logged && !checkout && !notePage">
               <button v-if="hasReceipt" type="button" class="cl-guide-refresh" :disabled="busy"
                 @click="lookupVoucher">普通券结果待核实 · 查询本次结果</button>
               <div class="cl-guide-toolbar">

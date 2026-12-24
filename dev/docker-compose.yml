@@ -38,7 +38,13 @@ services:
   kafka-init:
     image: apache/kafka:3.9.1
     entrypoint: [/bin/sh, -c]
-    command: ['exec /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic CityLensShopBehavior --partitions 3 --replication-factor 1 --config retention.ms=259200000']
+    command:
+      - |
+        set -e
+        for topic in CityLensShopBehavior citylens.agent.note.v1; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists \
+            --topic "$$topic" --partitions 3 --replication-factor 1 --config retention.ms=259200000
+        done
     depends_on:
       kafka:
         condition: service_healthy
@@ -104,6 +110,22 @@ services:
       interval: 5s
       timeout: 3s
       retries: 60
+  # Also runs on upgrades from a pre-1.5 data volume. Retain existing grants and orders.
+  agent-schema:
+    image: mysql:8.0
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        mysql -h mysql -u citylens citylens < /schema/note-sync.sql
+        mysql -h mysql -u citylens citylens < /schema/checkout.sql
+    environment:
+      MYSQL_PWD: '${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in the environment file}'
+    volumes:
+      - ../agent/deploy/note-sync.sql:/schema/note-sync.sql:ro
+      - ../agent/deploy/checkout.sql:/schema/checkout.sql:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
   # Redis is reachable only on this Compose network. Do not publish its port.
   redis:
     image: redis:7-alpine
@@ -175,6 +197,9 @@ services:
       CITYLENS_RAG_MODE: hybrid
       CITYLENS_RAG_PROVIDER: auto
       CITYLENS_RAG_AUTO_INIT: "true"
+      CITYLENS_NOTE_DAILY: "true"
+      CITYLENS_NOTE_SYNC: "true"
+      CITYLENS_NOTE_DELTA: "true"
       MILVUS_URI: http://milvus:19530
       DASHSCOPE_API_KEY_FILE: /run/secrets/bailian
       DASHSCOPE_WORKSPACE_ID: '${CITYLENS_BAILIAN_WORKSPACE_ID:-}'
@@ -183,6 +208,7 @@ services:
       CITYLENS_RAG_SNAPSHOT: /run/notes/notes.json
     volumes:
       - ../src/main/resources/agent/notes.json:/run/notes/notes.json:ro
+      - agent-note-index:/var/lib/citylens-notes
   java:
     image: maven:3.9-eclipse-temurin-21
     networks: [default, assistant]
@@ -191,6 +217,11 @@ services:
     environment:
       SERVER_ADDRESS: '0.0.0.0'
       CITYLENS_AGENT_V2_ENABLED: 'true'
+      CITYLENS_AGENT_NOTEDAILYENABLED: 'true'
+      CITYLENS_AGENT_NOTESYNCENABLED: 'true'
+      CITYLENS_AGENT_NOTEDELTAENABLED: 'true'
+      CITYLENS_AGENT_CHECKOUTDAILYENABLED: 'true'
+      CITYLENS_AGENT_CHECKOUTMODE: paid
       CITYLENS_AGENT_PROGRESS_ENABLED: '${CITYLENS_AGENT_PROGRESS_ENABLED:-true}'
       CITYLENS_AGENT_V2_URL: http://agent:8000
       CITYLENS_AGENT_TOKEN: '${CITYLENS_AGENT_TOKEN:?Set CITYLENS_AGENT_TOKEN in the environment file}'
@@ -223,6 +254,8 @@ services:
       - maven-cache:/root/.m2
       - uploads:/uploads
     depends_on:
+      agent-schema:
+        condition: service_completed_successfully
       mysql:
         condition: service_healthy
       redis:
@@ -280,6 +313,7 @@ networks:
     internal: true
   egress: {}
 volumes:
+  agent-note-index:
   milvus-data:
   kafka-data:
   rocketmq-data:

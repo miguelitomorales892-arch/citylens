@@ -2,6 +2,7 @@ package com.citylens.service;
 
 import com.citylens.agent.checkout.CheckoutInput.Keys;
 import com.citylens.agent.checkout.CheckoutInput.Selection;
+import com.fasterxml.jackson.annotation.JsonInclude;
 
 /** 专用于组合版独立确认卡，不注册成对话工具。 */
 public interface IAgentCheckoutService {
@@ -13,6 +14,7 @@ public interface IAgentCheckoutService {
       String shopName,
       String voucherId,
       String title,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String subTitle,
       String rules,
       long payCents,
       long faceCents,

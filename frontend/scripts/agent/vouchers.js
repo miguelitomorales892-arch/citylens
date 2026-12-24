@@ -39,7 +39,7 @@ export function vouchersFor(card) {
       && v.faceCents > 0 && v.faceCents >= v.payCents && !!text(v.title) && Number.isFinite(time);
     const priced = v.applicability === "yes" && v.spendCents != null && v.topUpCents != null;
     return {
-      id: String(v.id), title: text(v.title) || "优惠券", kind: label(kinds, v.kind),
+      id: String(v.id), title: text(v.title) || "优惠券", subTitle: text(v.subTitle), kind: label(kinds, v.kind),
       checkoutEnabled, payCents: v.payCents, faceCents: v.faceCents,
       rules: text(v.rules), version: text(v.rulesVersion), time: Number.isFinite(time) ? checkedAt.format(time) : "",
       price: v.payCents === 0 ? "免费领" : yuan(v.payCents), face: yuan(v.faceCents),
@@ -119,6 +119,7 @@ export const GuideVouchers = {
             <span v-if="v.face">面额 {{ v.face }}</span>
             <span>{{ v.kind }}</span>
           </p>
+          <p v-if="v.subTitle">{{ v.subTitle }}</p>
           <p>{{ v.gate }}<template v-if="v.gateNote"> · {{ v.gateNote }}</template></p>
           <p>{{ v.use }}<template v-if="v.useNote"> · {{ v.useNote }}</template></p>
           <p v-if="v.owned" data-private>{{ v.owned }}<template v-if="v.historical"> · 原购券成本 {{ v.historical }}</template></p>
@@ -139,7 +140,7 @@ export const GuideVouchers = {
             {{ v.payCents ? '核对购买' : '核对免费领取' }}
           </button>
         </article>
-        <p v-if="hasCheckout" class="cl-guide-source">仅限测试账号。请在独立卡片上确认普通券，付款请到原站。</p>
+        <p v-if="hasCheckout" class="cl-guide-source">请在确认卡上核对普通券的使用条件。付费券需另到原站付款。</p>
         <p v-else class="cl-guide-source">仅提供查询和估算，领取与购买请到原页确认。</p>
         <div class="cl-guide-pages">
           <button @click="ask('现在能抢吗')">现在能抢吗</button>

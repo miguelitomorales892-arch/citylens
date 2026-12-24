@@ -8,11 +8,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.citylens.agent.checkout.CheckoutMapper.Saved;
 import com.citylens.agent.dto.TurnFailure;
+import com.citylens.dto.UserDTO;
 import com.citylens.entity.Voucher;
 import com.citylens.service.IAgentCheckoutService;
+import com.citylens.utils.UserHolder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -22,6 +25,17 @@ class CheckoutTest {
   private final String proof = "c".repeat(32);
   private final JsonMapper json = JsonMapper.builder().build();
 
+  private static void login(long id) {
+    var user = new UserDTO();
+    user.setId(id);
+    UserHolder.saveUser(user);
+  }
+
+  @AfterEach
+  void logout() {
+    UserHolder.removeUser();
+  }
+
   @Test
   void confirmationHasItsOwnStrictBodyAndRedactedRepresentations() {
     var input = Map.of("draftId", id, "idempotencyKey", key, "proof", proof);
@@ -30,7 +44,7 @@ class CheckoutTest {
     assertEquals(proof, keys.proof());
     assertFalse(keys.toString().contains(id));
     assertFalse(
-        new IAgentCheckoutService.Draft(id, key, proof, "1", "店", "2", "券", "规则", 0, 10, 1)
+        new IAgentCheckoutService.Draft(id, key, proof, "1", "店", "2", "券", null, "规则", 0, 10, 1)
             .toString()
             .contains(proof));
     assertThrows(TurnFailure.class, () -> CheckoutInput.keys(json.writeValueAsBytes(input), false));
@@ -114,6 +128,76 @@ class CheckoutTest {
   }
 
   @Test
+  void dailyNeedsTheLoggedInBuyerAndCannotMixWithTheLabOrPaymentChannels() {
+    var paid = new CheckoutPolicy("", "paid", true, false, false, true);
+    assertFalse(paid.visible("99", 0));
+    login(99);
+    assertTrue(paid.visible("99", 1600));
+    assertFalse(paid.visible("1", 0));
+    assertEquals(403, assertThrows(TurnFailure.class, () -> paid.access("1", "result")).status());
+    paid.access("99", "draft");
+    paid.access("99", "confirm");
+    var free = new CheckoutPolicy("", "free", true, false, false, true);
+    assertTrue(free.visible("99", 0));
+    assertFalse(free.visible("99", 1600));
+    var off = new CheckoutPolicy("", "off", true, false, false, true);
+    off.access("99", "result");
+    assertThrows(TurnFailure.class, () -> off.access("99", "confirm"));
+    for (var gate :
+        new CheckoutPolicy[] {
+          new CheckoutPolicy("", "paid", true, false, false, false),
+          new CheckoutPolicy("", "paid", false, false, false, true),
+          new CheckoutPolicy("", "paid", true, true, false, true),
+          new CheckoutPolicy("", "paid", true, false, true, true),
+          new CheckoutPolicy("99", "paid", true, false, false, true),
+          new CheckoutPolicy("", "draft", true, false, false, true),
+          off
+        }) {
+      assertFalse(gate.visible("99", 0));
+      assertEquals(403, assertThrows(TurnFailure.class, () -> gate.access("99", "draft")).status());
+    }
+    login(0);
+    assertFalse(paid.visible("0", 0));
+  }
+
+  @Test
+  void dailyLimitsAreBoundedAndKeepSeparateCapacityForLookups() {
+    var paid = new CheckoutPolicy("", "paid", true, false, false, true);
+    for (int i = 1; i <= 512; i++) {
+      login(i);
+      paid.access(String.valueOf(i), "draft");
+    }
+    login(513);
+    assertEquals(429, assertThrows(TurnFailure.class, () -> paid.access("513", "draft")).status());
+    paid.access("513", "confirm");
+    paid.access("513", "result");
+  }
+
+  @Test
+  void dailyApprovalIsBoundToTheLockedSubtitle() {
+    Instant now = Instant.parse("2026-12-24T00:00:00Z");
+    var saved =
+        new Saved(
+            id, 1, "login", "key", "proof", "boot", "turn", "session", 1, "list", 10, "店",
+            4, "欢唱两小时", "限小包间，请提前预约。", "daily-1", 5900, 8900, 0, now.toEpochMilli() + 1, null);
+    var voucher =
+        new Voucher()
+            .setId(4L)
+            .setShopId(10L)
+            .setTitle(saved.title())
+            .setSubTitle("工作日下午场")
+            .setRules(saved.rules())
+            .setPayValue(saved.pay())
+            .setActualValue(saved.face())
+            .setType(0)
+            .setStatus(1);
+    assertTrue(CheckoutService.valid(saved, voucher, now, true));
+    assertFalse(CheckoutService.valid(saved, voucher, now, false));
+    voucher.setSubTitle("工作日全天");
+    assertFalse(CheckoutService.valid(saved, voucher, now, true));
+  }
+
+  @Test
   void firstPurchaseMatchesTheEntireLockedVoucherAndExpiry() {
     long now = Instant.parse("2026-12-24T00:00:00Z").toEpochMilli();
     String rule = "V1：全时段全单抵扣，单张使用，不叠加，可补差，无附加费";
@@ -130,16 +214,17 @@ class CheckoutTest {
     voucher.setRules(rule);
     voucher.setPayValue(8900L);
     voucher.setActualValue(10000L);
-    assertTrue(CheckoutService.valid(saved, voucher, Instant.ofEpochMilli(now)));
-    assertFalse(CheckoutService.valid(saved, voucher, Instant.ofEpochMilli(now + 1)));
+    assertTrue(CheckoutService.valid(saved, voucher, Instant.ofEpochMilli(now), false));
+    assertFalse(CheckoutService.valid(saved, voucher, Instant.ofEpochMilli(now), true));
+    assertFalse(CheckoutService.valid(saved, voucher, Instant.ofEpochMilli(now + 1), false));
     voucher.setPayValue(9000L);
-    assertFalse(CheckoutService.valid(saved, voucher, Instant.ofEpochMilli(now)));
+    assertFalse(CheckoutService.valid(saved, voucher, Instant.ofEpochMilli(now), false));
     voucher.setPayValue(8900L);
     voucher.setType(1);
-    assertFalse(CheckoutService.valid(saved, voucher, Instant.ofEpochMilli(now)));
+    assertFalse(CheckoutService.valid(saved, voucher, Instant.ofEpochMilli(now), false));
     voucher.setType(0);
     voucher.setRules(rule + "改");
-    assertFalse(CheckoutService.valid(saved, voucher, Instant.ofEpochMilli(now)));
+    assertFalse(CheckoutService.valid(saved, voucher, Instant.ofEpochMilli(now), false));
     assertNotEquals(saved.selection().toString(), id);
   }
 }

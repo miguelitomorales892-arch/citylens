@@ -1,5 +1,5 @@
--- Disposable combined site only. Do not install via Flyway or on the daily site.
-CREATE TABLE cl_agent_checkout (
+-- Combined sites only. Separate Agent ledger, never part of the Java Flyway baseline.
+CREATE TABLE IF NOT EXISTS cl_agent_checkout (
     draft_id CHAR(32) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
     user_id BIGINT NOT NULL,
     login_hash CHAR(64) CHARACTER SET ascii NOT NULL,

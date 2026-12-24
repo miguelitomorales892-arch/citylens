@@ -117,7 +117,7 @@ public class CheckoutService implements IAgentCheckoutService {
                     && "ordinary".equals(o.kind())
                     && "open".equals(o.admission())
                     && Boolean.TRUE.equals(o.checkoutEnabled())
-                    && o.rulesVersion() != null)
+                    && o.checkoutVersion() != null)
         .findFirst()
         .orElseThrow(() -> new TurnFailure(409));
   }
@@ -150,7 +150,7 @@ public class CheckoutService implements IAgentCheckoutService {
             input.voucherId(),
             offer.title(),
             offer.rules(),
-            offer.rulesVersion(),
+            offer.checkoutVersion(),
             offer.payCents(),
             offer.faceCents(),
             cancellations,
@@ -165,6 +165,7 @@ public class CheckoutService implements IAgentCheckoutService {
         shop,
         offer.id(),
         offer.title(),
+        offer.subTitle(),
         offer.rules(),
         offer.payCents(),
         offer.faceCents(),
@@ -229,11 +230,12 @@ public class CheckoutService implements IAgentCheckoutService {
             require(before.equals(current) && matches(current.proofHash(), keys.proof()), 409);
             active(current);
             checkCancellations(current);
-            quote(user, current.selection());
+            Offer fresh = quote(user, current.selection());
+            require(current.ruleVersion().equals(fresh.checkoutVersion()), 409);
             require(current.shopName().equals(drafts.name(current.shop())), 409);
             var placed =
                 orders.placeOrdinaryInSlot(
-                    current.voucher(), v -> valid(current, v, Instant.now()));
+                    current.voucher(), v -> valid(current, v, Instant.now(), policy.daily()));
             require(placed != null, 409);
             var result =
                 outcome(current, placed.orderId(), placed.created() ? "created" : "existing");
@@ -249,9 +251,9 @@ public class CheckoutService implements IAgentCheckoutService {
     }
   }
 
-  static boolean valid(Saved saved, Voucher voucher, Instant now) {
+  static boolean valid(Saved saved, Voucher voucher, Instant now, boolean daily) {
     return saved.expires() > now.toEpochMilli()
-        && saved.ruleVersion().equals(VoucherRules.checkoutVersion(voucher, now))
+        && saved.ruleVersion().equals(VoucherRules.checkoutVersion(voucher, now, daily))
         && Objects.equals(saved.shop(), voucher.getShopId())
         && Objects.equals(saved.voucher(), voucher.getId())
         && Objects.equals(saved.pay(), voucher.getPayValue())

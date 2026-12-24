@@ -118,6 +118,7 @@ export function createCheckout(session, active) {
       const matches = () => belongs() && source.listVersion === body.listVersion
         && source.clientTurnId === body.clientTurnId && shop.id === data.shopId && voucher.id === data.voucherId
         && shop.name === data.shopName?.trim() && voucher.title === data.title?.trim()
+        && voucher.subTitle === (data.subTitle ?? "").trim()
         && voucher.rules === (data.rules ?? "").trim() && data.payCents === voucher.payCents
         && data.faceCents === voucher.faceCents;
       if (!key(data?.draftId) || !key(data?.idempotencyKey) || !key(data?.proof)
@@ -127,7 +128,8 @@ export function createCheckout(session, active) {
       const { draftId, idempotencyKey, proof, expiresAtMs } = data;
       draft = { draftId, idempotencyKey, proof, expiresAtMs, matches };
       show(vm, { state: "review", heading: "请核对普通券", free: data.payCents === 0,
-        title: voucher.title, shop: shop.name, price: yuan(data.payCents), face: yuan(data.faceCents),
+        title: voucher.title, subTitle: voucher.subTitle, shop: shop.name,
+        price: yuan(data.payCents), face: yuan(data.faceCents),
         rules: voucher.rules, deadline: expiry.format(expiresAtMs) });
       timer = setTimeout(() => unavailable(vm, changedOffer), expiresAtMs - Date.now());
     });
@@ -167,12 +169,13 @@ export const GuideCheckout = {
   props: { card: { type: Object, required: true } },
   template: `
     <section class="cl-guide-checkout" data-private aria-labelledby="cl-checkout-heading">
-      <p class="cl-guide-muted">普通券 · 隔离试验</p>
+      <p class="cl-guide-muted">普通券 · 本人确认</p>
       <h3 id="cl-checkout-heading" aria-live="polite">{{ card.heading }}</h3>
       <template v-if="card.state === 'review'">
         <div class="cl-guide-ticket">
           <p>{{ card.shop }}</p>
           <h4>{{ card.title }}</h4>
+          <p v-if="card.subTitle">{{ card.subTitle }}</p>
           <p class="cl-guide-price">
             <strong>{{ card.free ? '免费领取' : '售价 ' + card.price }}</strong>
             <span>面额 {{ card.face }}</span>

@@ -115,6 +115,24 @@ def setup(tmp_path, monkeypatch):
         yield client, db, store
 
 
+def test_daily_startup_without_grants_and_restart(tmp_path, monkeypatch):
+    db = tmp_path / "author.db"
+    for key, value in dict(CITYLENS_AGENT_MODE="fixed", CITYLENS_AGENT_TOKEN="synthetic-only",
+                           CITYLENS_NOTE_DB=str(db), CITYLENS_NOTE_DAILY="true",
+                           CITYLENS_NOTE_DELTA="true").items():
+        monkeypatch.setenv(key, value)
+    with TestClient(app, headers=AUTH) as client:
+        result = client.post(RETRIEVE, json=QUERY)
+        assert result.status_code == 200
+        assert [s["status"] for s in result.json()["shops"]] == ["empty", "empty"]
+    connection = sqlite3.connect(db)
+    with connection:
+        connection.execute("INSERT INTO notes_i14 VALUES('1','1',2,'withdrawn',NULL)")
+    with TestClient(app, headers=AUTH):
+        assert connection.execute("SELECT revision, payload FROM notes_i14").fetchall() == [(2, None)]
+    connection.close()
+
+
 def test_disabled_and_admission(setup, monkeypatch):
     client, db, store = setup
     monkeypatch.delenv("CITYLENS_NOTE_SYNC")

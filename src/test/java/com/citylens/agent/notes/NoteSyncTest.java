@@ -109,6 +109,31 @@ class NoteSyncTest {
   }
 
   @Test
+  void dailyReferencesAreLocalAndCannotReplaySyntheticEvidence() {
+    when(db.daily()).thenReturn(true);
+    var review = new NoteReview(client, "i6", db, true);
+    var key = new Candidate("7", "1", 0);
+    var batch = new Batch(List.of(new Shop("1", "matched", List.of(key))), "hybrid", false);
+    when(client.retrieve(
+            eq("r"), eq("delta14"), eq("i14"), anyString(), eq(List.of("1")), anyLong()))
+        .thenReturn(batch);
+    when(db.read(List.of(key)))
+        .thenReturn(Map.of(key, new Excerpt("1", "7", "1", 0, source.text())));
+    var items = List.of(new Item("1", "门店", "1", null, null, 80L, 48, null, null, 100d, ""));
+    var pref = Map.of("quiet", "prefer");
+    var query =
+        new Query("r", Long.MAX_VALUE, items, pref, "晚餐", null, 0, 3, "1", false, null);
+    var result = review.check(query);
+    assertEquals("daily14", result.references().snapshotVersion());
+    assertTrue(result.summary().contains("作者授权"));
+    var synthetic = new NoteReview.References("delta14", "i14", batch);
+    var replay =
+        new Query("r", Long.MAX_VALUE, items, pref, "晚餐", null, 0, 3, "1", true, synthetic);
+    assertTrue(review.check(replay).byShop().get("1").getFirst().citations().isEmpty());
+    verify(client, never()).evidence(anyString(), anyString(), anyList(), any(), anyLong());
+  }
+
+  @Test
   void replayReadsLivePermissionsAndNeverCallsTheEvidenceModel() {
     var review = new NoteReview(client, "i6", db, true);
     var key = new Candidate("7", "1", 0);

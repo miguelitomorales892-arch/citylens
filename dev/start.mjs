@@ -56,11 +56,12 @@ while (Date.now() < end) {
   }
   const status = [
     java ? "Java 已就绪" : "等待 Java，首次启动需下载 Maven 依赖",
-    agent ? `助手 ${agent.mode}，向量来源 ${agent.provider ?? "未配置"}，索引 ${agent.index ?? "未配置"}` : "等待助手",
+    agent ? `助手 ${agent.mode}，示例快照向量来源 ${agent.provider ?? "未配置"}，示例索引 ${agent.index ?? "未配置"}` : "等待助手",
   ].join(" · ");
   if (status !== last) console.log(status);
   last = status;
   if (java && agent && agent.index !== "pending") {
+    console.log("找店只引用作者逐篇授权的笔记，授权前没有可引用的正文。");
     console.log("打开 " + origin + "/ ，登录后使用「问问觅城」。");
     if (agent.index === "ready") process.exit(0);
     console.error("主站已就绪，向量索引未就绪。请检查 Milvus、笔记快照和百炼配置。");

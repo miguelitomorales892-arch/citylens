@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.apache.ibatis.annotations.Mapper;
 import org.mybatis.spring.annotation.MapperScan;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -26,11 +27,20 @@ import org.springframework.transaction.support.TransactionTemplate;
 class NoteRegistry {
   private final NoteMapper db;
   private final TransactionTemplate tx;
+  private final boolean daily;
 
-  NoteRegistry(NoteMapper db, TransactionTemplate transactions) {
+  NoteRegistry(
+      NoteMapper db,
+      TransactionTemplate transactions,
+      @Value("${citylens.agent.note-daily-enabled:false}") boolean daily) {
     this.db = db;
+    this.daily = daily;
     tx = new TransactionTemplate(transactions.getTransactionManager());
     tx.setTimeout(3);
+  }
+
+  boolean daily() {
+    return daily;
   }
 
   private Map<Long, Row> catalog(List<Long> ids) {
@@ -41,7 +51,7 @@ class NoteRegistry {
 
   private Map<Long, Source> sources(List<Long> ids) {
     var result = new HashMap<Long, Source>();
-    db.sources(ids).forEach(row -> result.put(row.id(), row));
+    db.sources(ids, !daily).forEach(row -> result.put(row.id(), row));
     return result;
   }
 

@@ -18,6 +18,7 @@ FROM python AS base
 ENV PATH="/opt/venv/bin:${PATH}"
 COPY pyproject.toml uv.lock ./
 COPY app/ ./app/
+RUN install -d -o 10001 -g 10001 -m 0700 /var/lib/citylens-notes
 USER 10001:10001
 
 FROM base AS test

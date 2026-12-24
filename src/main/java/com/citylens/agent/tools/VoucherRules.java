@@ -124,14 +124,42 @@ public final class VoucherRules {
         && bill >= rule.minimum();
   }
 
+  // 仅核准日常站六张券的购买条款，不参加整单估价。条款变动后须重新核对并升级报价版本。
+  private record Terms(
+      Long shop, String title, String subTitle, Long pay, Long face, String rules) {}
+
+  private static final Map<Long, Terms> DAILY =
+      Map.of(
+          1L, new Terms(1L, "双人火锅抵用券", "80 元抵 100 元", 8000L, 10000L, "堂食使用，每桌限用一张。"),
+          2L,
+              new Terms(
+                  1L, "小食立减券", "免费领 10 元券", 0L, 1000L, "堂食购买任意锅底可抵扣一份小食，最高抵扣 10 元。"),
+          3L, new Terms(2L, "午后茶点券", "16 元抵 25 元", 1600L, 2500L, "下午两点至五点可用，限茶点组合。"),
+          4L, new Terms(10L, "欢唱两小时", "工作日下午场", 5900L, 8900L, "限小包间，请提前预约。"),
+          5L, new Terms(17L, "咖啡尝鲜券", "任意咖啡减 5 元", 0L, 500L, "每杯限用一张，手冲系列除外。"),
+          6L,
+              new Terms(
+                  18L, "面包分享券", "30 元抵 40 元", 3000L, 4000L, "仅限当日现烤面包，不能与店内其他优惠同时使用。"));
+
   /** 只允许准确命中已核对的普通券，购买不代表满足某笔消费的使用门槛。 */
-  public static String checkoutVersion(Voucher voucher, Instant now) {
+  public static String checkoutVersion(Voucher voucher, Instant now, boolean daily) {
     if (voucher == null
         || voucher.getId() == null
         || voucher.getShopId() == null
         || !Integer.valueOf(0).equals(voucher.getType())
         || !Integer.valueOf(1).equals(voucher.getStatus())) {
       return null;
+    }
+    if (daily) {
+      var current =
+          new Terms(
+              voucher.getShopId(),
+              voucher.getTitle(),
+              voucher.getSubTitle(),
+              voucher.getPayValue(),
+              voucher.getActualValue(),
+              voucher.getRules());
+      return current.equals(DAILY.get(voucher.getId())) ? "daily-1" : null;
     }
     Rule rule = RULES.get(voucher.getId().toString());
     return rule != null

@@ -60,14 +60,14 @@ public interface NoteMapper {
       <script>
       SELECT s.note_id,s.shop_id,SHA2(CONCAT_WS(':',s.shop_id,s.author_id,s.content_sha),256),
         s.content_version,s.visibility_version,
-        CASE WHEN s.synthetic=1 AND s.approved=1 AND s.visible=1 AND s.withdrawn=0
+        CASE WHEN s.synthetic=#{synthetic} AND s.approved=1 AND s.visible=1 AND s.withdrawn=0
           AND b.user_id=s.author_id AND b.shop_id=s.shop_id AND SHA2(b.content,256)=s.content_sha
         THEN b.content END
       FROM cl_agent_note_source s LEFT JOIN tb_blog b ON s.note_id=b.id
       WHERE s.note_id IN
       """ + IDS + "</script>")
   @Options(timeout = 2)
-  List<Source> sources(@Param("ids") List<Long> ids);
+  List<Source> sources(@Param("ids") List<Long> ids, @Param("synthetic") boolean synthetic);
 
   @Select({"<script>", CATALOG, "WHERE note_id IN", IDS, "</script>"})
   @Options(timeout = 2)

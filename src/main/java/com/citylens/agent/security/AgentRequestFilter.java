@@ -32,7 +32,7 @@ public class AgentRequestFilter extends OncePerRequestFilter {
   @Bean
   FilterRegistrationBean<AgentRequestFilter> agentRegistration() {
     FilterRegistrationBean<AgentRequestFilter> registration = new FilterRegistrationBean<>(this);
-    registration.addUrlPatterns("/agent/turns", "/agent/turns/*");
+    registration.addUrlPatterns("/agent/turns", "/agent/turns/*", "/agent/notes");
     return registration;
   }
 

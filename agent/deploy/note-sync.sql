@@ -1,6 +1,6 @@
--- MySQL 8, isolated synthetic lab only. Deliberately outside Flyway.
+-- MySQL 8, combined sites only. Deliberately outside Flyway.
 -- No foreign keys, triggers, or writes on any business table.
-CREATE TABLE cl_agent_note_source (
+CREATE TABLE IF NOT EXISTS cl_agent_note_source (
     note_id BIGINT PRIMARY KEY,
     shop_id BIGINT NOT NULL,
     author_id BIGINT NOT NULL,
@@ -15,7 +15,7 @@ CREATE TABLE cl_agent_note_source (
     CHECK (content_version > 0 AND visibility_version > 0)
 ) ENGINE=InnoDB;
 
-CREATE TABLE cl_agent_note_control (
+CREATE TABLE IF NOT EXISTS cl_agent_note_control (
     id TINYINT PRIMARY KEY CHECK (id=1),
     running BOOLEAN NOT NULL DEFAULT FALSE,
     budget_ok BOOLEAN NOT NULL DEFAULT FALSE,
@@ -27,11 +27,9 @@ CREATE TABLE cl_agent_note_control (
     review_next BOOLEAN NOT NULL DEFAULT FALSE
 ) ENGINE=InnoDB;
 
-INSERT INTO cl_agent_note_control(id) VALUES (1);
-
 -- The catalog row doubles as a compacting transactional outbox.
 -- Superseding an event invalidates the old identifier, even after Kafka replay.
-CREATE TABLE cl_agent_note_catalog (
+CREATE TABLE IF NOT EXISTS cl_agent_note_catalog (
     note_id BIGINT PRIMARY KEY,
     shop_id BIGINT NOT NULL,
     binding_sha CHAR(64) CHARACTER SET ascii NOT NULL,
@@ -46,3 +44,7 @@ CREATE TABLE cl_agent_note_catalog (
     next_attempt DATETIME(3) NULL,
     INDEX due (verified, next_attempt, note_id)
 ) ENGINE=InnoDB;
+
+-- Initialize a new demo only. Never resume a paused worker on restart.
+INSERT INTO cl_agent_note_control(id, running, budget_ok, batch_size)
+VALUES (1, TRUE, TRUE, 4) ON DUPLICATE KEY UPDATE id = 1;

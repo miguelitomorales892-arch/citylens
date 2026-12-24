@@ -109,6 +109,27 @@ test("付费只创建待支付订单，不会自动进入支付", async t => {
   assert.equal(requests.length, 3);
 });
 
+test("确认卡显示完整副标题，核对前后条件改变均不提交", async t => {
+  const subTitle = "工作日下午场";
+  const { vm, requests } = await offers(t, { ...first, subTitle });
+  for (const change of [undefined, "工作日全天"]) {
+    vm.reviewVoucher(selection(vm));
+    requests.at(-1).finish(quote({ subTitle: change }));
+    await setImmediate();
+    assert.equal(vm.checkout.state, "unavailable");
+    vm.dismissVoucher();
+  }
+  vm.reviewVoucher(selection(vm));
+  requests.at(-1).finish(quote({ subTitle }));
+  await setImmediate();
+  assert.equal(vm.checkout.state, "review");
+  assert.equal(vm.checkout.subTitle, subTitle);
+  selection(vm).voucher.subTitle = "工作日全天";
+  vm.confirmVoucher(vm.checkout);
+  assert.equal(vm.checkout.state, "unavailable");
+  assert.ok(requests.slice(1).every(r => r.url.endsWith("/draft")));
+});
+
 test("历史订单读快照和当前状态，不将已核销或已退款凭据说成新领取", async t => {
   const { vm, requests } = await offers(t);
   for (const [status, label] of [[3, "已核销"], [6, "已退款"]]) {

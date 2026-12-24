@@ -42,3 +42,11 @@ logs/
 .DS_Store
 Thumbs.db
 docs/cache-benchmark.json
+# Private study progress and local acceptance evidence
+/学习资料/
+/AGENTS.md
+/agent/学习资料/
+/agent/验证/
+/agent/历史证据/
+/agent/方案/
+/agent/.runs/

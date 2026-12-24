@@ -12,6 +12,7 @@ import com.citylens.enums.OrderStatus;
 import com.citylens.service.IVoucherOrderService;
 import com.citylens.service.IVoucherService;
 import com.citylens.utils.UserHolder;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Clock;
 import java.time.Instant;
@@ -80,7 +81,9 @@ public class VoucherTools {
       Long savingCents,
       String rulesVersion,
       Instant asOf,
-      Boolean checkoutEnabled) {
+      Boolean checkoutEnabled,
+      String subTitle,
+      @JsonIgnore String checkoutVersion) {
     public Offer(
         String id,
         String shopId,
@@ -119,6 +122,8 @@ public class VoucherTools {
           savingCents,
           rulesVersion,
           asOf,
+          null,
+          null,
           null);
     }
   }
@@ -250,6 +255,10 @@ public class VoucherTools {
       Admission gate = VoucherRules.admission(v, start, asOf, clock.getZone());
       Usage use = VoucherRules.usage(v, gate, holding.state(), holding.order(), bill, asOf);
       incomplete |= holding == UNKNOWN || v.getOrderable() == null;
+      String checkoutVersion =
+          checkout != null && checkout.visible(user, v.getPayValue()) && "open".equals(gate.state())
+              ? VoucherRules.checkoutVersion(v, asOf, checkout.daily())
+              : null;
       Offer offer =
           new Offer(
               v.getId().toString(),
@@ -270,12 +279,9 @@ public class VoucherTools {
               use.saving(),
               use.version(),
               asOf,
-              checkout != null
-                      && checkout.visible(user, v.getPayValue())
-                      && "open".equals(gate.state())
-                      && VoucherRules.checkoutVersion(v, asOf) != null
-                  ? Boolean.TRUE
-                  : null);
+              checkoutVersion != null ? Boolean.TRUE : null,
+              checkoutVersion != null && checkout.daily() ? v.getSubTitle() : null,
+              checkoutVersion);
       byShop.get(v.getShopId()).add(offer);
     }
     return new Batch(byShop, incomplete);

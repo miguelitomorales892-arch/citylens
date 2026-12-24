@@ -1,4 +1,4 @@
-"""One dedicated Milvus collection for the synthetic, locally encoded corpus."""
+"""Disjoint Milvus collections for local, opt-in and synthetic note indexes."""
 from contextlib import contextmanager
 import json
 import math
@@ -9,7 +9,8 @@ from app.rag.embedding import DIMENSION, offline
 from app.rag.index import connect
 from app.rag.snapshot import TERMS
 
-COLLECTION = "citylens_notes_test_delta14_i14"
+COLLECTION = ("citylens_notes_daily_delta14_i14" if os.getenv("CITYLENS_NOTE_DAILY") == "true"
+              else "citylens_notes_test_delta14_i14")
 FIELDS = ("id", "noteId", "shopId", "version", "digest")
 
 

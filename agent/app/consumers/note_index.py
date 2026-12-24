@@ -1,4 +1,4 @@
-"""Single-worker, opt-in synchronization of Java-approved synthetic excerpts."""
+"""Single-worker, opt-in synchronization of Java-approved excerpts."""
 import asyncio
 from contextlib import closing
 import hashlib
@@ -104,6 +104,12 @@ def _reserve(db, notes):
                            (note.noteId, note.shopId, revision, digest))
 
 
+def prepare_index():
+    """Make an empty author index readable before the first permission grant."""
+    with closing(sqlite3.connect(_database(), timeout=1)) as db:
+        _reserve(db, [])
+
+
 def _synchronize(delivery, end):
     _check(end)
     with closing(sqlite3.connect(_database(), timeout=.1)) as db:
@@ -145,7 +151,7 @@ def _load(shop_ids, end):
                 raise ValueError("inconsistent local index")
             count += len(note.fragments)
             if count > 512:
-                raise ValueError("synthetic corpus limit")
+                raise ValueError("local corpus limit")
             for part in note.parts():
                 shops[shop][part.key] = (part, digest)
     return shops

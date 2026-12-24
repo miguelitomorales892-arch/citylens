@@ -20,7 +20,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
-/** 按批次回读合成原文。检索命中不代表支持，查无命中也不能推断设施不存在。 */
+/** 按批次回读当前来源的原文。检索命中不代表支持，查无命中也不能推断设施不存在。 */
 @Component
 @ConditionalOnProperty(name = "citylens.agent.v2.enabled", havingValue = "true")
 public class NoteReview {
@@ -54,7 +54,8 @@ public class NoteReview {
     this.snapshot = snapshot;
     this.registry = registry;
     this.index = registry == null ? ("i5".equals(index) ? "i5" : "i6") : "i14";
-    this.scopeVersion = registry == null ? NoteSnapshot.VERSION : "delta14";
+    this.scopeVersion =
+        registry == null ? NoteSnapshot.VERSION : registry.daily() ? "daily14" : "delta14";
   }
 
   public record Citation(
@@ -93,9 +94,11 @@ public class NoteReview {
         return "";
       }
       String text =
-          "delta14".equals(coverage.snapshotVersion())
-              ? "依据合成增量笔记，"
-              : "依据 " + coverage.date() + " 合成笔记快照，";
+          switch (coverage.snapshotVersion()) {
+            case "daily14" -> "依据作者授权的站内笔记，";
+            case "delta14" -> "依据合成增量笔记，";
+            default -> "依据 " + coverage.date() + " 合成笔记快照，";
+          };
       String mode =
           switch (coverage.scope()) {
             case "prefer" -> "优先核对前三家，";
@@ -246,8 +249,14 @@ public class NoteReview {
       }
     } else {
       try {
+        // 内网检索沿用增量协议。Java 回执区分日常和合成来源，禁止跨来源重放。
         return client.retrieve(
-            request.requestId(), scopeVersion, index, phrase, planned, request.deadline());
+            request.requestId(),
+            registry == null ? scopeVersion : "delta14",
+            index,
+            phrase,
+            planned,
+            request.deadline());
       } catch (RuntimeException unavailable) {
         // 下游不可用不影响已核实的门店、券和本人查询。
       }

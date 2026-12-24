@@ -2,11 +2,11 @@
 
 [项目首页](../README.md) · [后端接口定义](api.md) · [用户前台](../frontend/index.html) · [管理后台](../frontend/admin.html)
 
-按 HTTP 方法和路径去重，覆盖 110 条业务路由及 2 个运行状态入口。点击“页面直连”可打开对应的前端源文件。一个接口在多个页面复用时只列一次。
+按 HTTP 方法和路径去重，覆盖 112 条业务路由及 2 个运行状态入口。点击“页面直连”可打开对应的前端源文件。一个接口在多个页面复用时只列一次。
 
 | 页面直连 | 仅后端 | 替代路径 | 渠道回调 | 后台观察 | 运行状态 |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 99 | 1 | 4 | 1 | 5 | 2 |
+| 101 | 1 | 4 | 1 | 5 | 2 |
 
 页面直连包括登录、授权或开启支付渠道后才会发起的请求。替代路径表示同一需求由另一接口处理。门店维护、发券与运营操作在[独立管理后台](../README.md#管理后台)中完成，仅对平台管理员开放。后台观察接口默认关闭，网页不提供观察入口。
 
@@ -166,9 +166,11 @@
 
 | 方法 | 路径 | 接入方式 | 页面行为或用途 |
 | --- | --- | --- | --- |
-| POST | `/agent/turns` | [页面直连](../frontend/scripts/agent/guide.js) | 登录后发送消息、多轮找店、按名单版本翻页或指代、查券与单券比较、变更授权、清空、选择本人订单或核对抢券与付款进度 |
+| POST | `/agent/turns` | [页面直连](../frontend/scripts/agent/guide.js) | 登录后按场景找店、调整条件、按名单版本翻页或对比、查券、变更定位与偏好授权、清空对话、核对本人订单与抢券进度 |
 | GET | `/agent/turns/{clientTurnId}` | [页面直连](../frontend/scripts/agent/guide.js) | 首页对话入口只读补查进度，断线不重发消息 |
 | GET | `/agent/turns/{clientTurnId}/events` | [页面直连](../frontend/scripts/agent/progress.js) | 一秒后仍在等待时订阅，流不可用时等待原答复 |
-| POST | `/agent/checkout/draft` | [页面直连](../frontend/scripts/agent/checkout.js) | 仅隔离试验的普通券核对卡 |
-| POST | `/agent/checkout/confirm` | [页面直连](../frontend/scripts/agent/checkout.js) | 本人明确点击才提交，禁止自动支付 |
+| GET | `/agent/notes` | [页面直连](../frontend/scripts/agent/notes.js) | 在「授权」→「笔记授权」分页查看本人笔记及当前授权状态 |
+| POST | `/agent/notes` | [页面直连](../frontend/scripts/agent/notes.js) | 预览正文后按版本逐篇授权，或撤回已授权笔记。清空对话不影响笔记授权 |
+| POST | `/agent/checkout/draft` | [页面直连](../frontend/scripts/agent/checkout.js) | 点击普通券核对按钮后显示两分钟有效的确认卡，不占库存 |
+| POST | `/agent/checkout/confirm` | [页面直连](../frontend/scripts/agent/checkout.js) | 本人明确点击才提交。免费券领取，付费券创建待支付订单，不自动支付 |
 | POST | `/agent/checkout/result` | [页面直连](../frontend/scripts/agent/checkout.js) | 结果不明时只读回查，禁止自动重提 |

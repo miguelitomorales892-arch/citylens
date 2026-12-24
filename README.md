@@ -2,12 +2,12 @@
 
 <h1><img src="frontend/assets/favicon.svg" width="32" alt=""> 觅城 · CityLens Agent 1.5</h1>
 
-**从一篇探店笔记找到街角小店，或告诉「问问觅城」你的预算，再追问「第二家在哪里」。**
+**告诉「问问觅城」你的预算与到店时间，比较同一页的门店，再决定领哪张券。**
 
 <img src="docs/readme/stack.svg" width="100%" alt="Java 21、Spring Boot 4、MySQL、Redis、RocketMQ、Kafka、Vue"><br>
 <img src="docs/readme/agent-stack.svg" width="100%" alt="Python 3.12、FastAPI、LangGraph、Milvus 2.6.10">
 
-[**一键启动**](#快速开始)　·　[**助手使用指南**](agent/README.md)　·　[**模型密钥**](#模型密钥与自动降级)　·　[**界面演示**](#界面演示)　·　[**v1.0.1 说明**](https://github.com/miguelitomorales892-arch/citylens/releases/tag/agent-v1.0.1)　·　[**下载主分支源码**](https://github.com/miguelitomorales892-arch/citylens/archive/refs/heads/main.zip)
+[**一键启动**](#快速开始)　·　[**助手使用指南**](agent/README.md)　·　[**模型密钥**](#模型密钥与自动降级)　·　[**界面演示**](#界面演示)　·　[**下载主分支源码**](https://github.com/miguelitomorales892-arch/citylens/archive/refs/heads/main.zip)
 
 [项目功能](#项目功能) · [系统架构](#系统架构) · [管理后台](#管理后台) · [抢券与履约](#抢券与履约) · [缓存与消息](#缓存与消息) · [压测与故障恢复](#压测与故障恢复) · [构建与测试](#构建与测试)
 
@@ -17,23 +17,24 @@
 
 **在仓库根目录运行 `node dev/start.mjs` 即可启动整套应用。** 网页、Java 业务服务、Python 助手、Milvus 和业务中间件一起部署，示例数据和向量索引自动初始化。没有模型密钥也能运行。你可以直接逛店、领券和查订单，想对话找店时再打开首页的「问问觅城」。
 
-**想找一家适合聚餐的店？** 试问「多人聚餐，必须有包厢」，再从当前页选两三家比较。助手会列出门店信息和能核实的笔记依据。等候超过一秒时可查看[对话进度](agent/README.md#等待时能看到什么)。
+## 组合版里的六项助手能力
 
-| 版本 | 问问觅城能做什么 | 默认启动时 |
+| 你想做什么 | 怎样操作 | 助手会核对什么 |
 | --- | --- | --- |
-| 1.2 | 找不到符合条件的店时，试查单独放宽距离或人均上限的效果。由你选择是否调整 | 可用 |
-| 1.2 | 按吃饭、聚餐、聊天或办公场景找店，结合到店时间核对登记营业时段 | 可用 |
-| 1.3 | 对比当前页的 2～3 家店，按相同整单金额估算可核实的单券优惠 | 可用 |
-| 1.4 | 增量同步经批准的合成笔记，修改、移店、删除或撤权后复核引用 | 关闭，仅限隔离试验 |
-| 1.5 | 核对普通券后由本人点击确认，免费券领取，付费券仅创建待支付订单 | 关闭，仅限隔离试验 |
+| 看对话进度 | 提问后等待超过一秒 | [SSE](agent/README.md#等待时能看到什么)只显示本轮实际阶段，断流不会重发问题 |
+| 放宽一个条件 | 没有匹配时查看「只改一项，重新找店」 | 分别试查距离或人均上限，保留锁定条件，点击后才更改 |
+| 按场景找店 | 问「今晚九点还能吃饭，最好安静」 | 门店登记的营业时段和笔记里的环境描述分开判断 |
+| 比较门店 | 在同一页勾选 2～3 家，点「对比已选门店」 | 对照评分、人均、优惠、已授权定位下的距离及笔记依据 |
+| 让自己的笔记可被引用 | [预览正文，逐篇授权](agent/README.md#permission) | 发布不会自动授权。授权后其他人可能看到片段，撤回后不再用于新的引用 |
+| 领取或购买普通券 | 在支持的券卡上[核对条款并点击确认](agent/README.md#checkout) | 免费券直接领取，付费券只创建待支付订单。付款要到订单页另行操作 |
 
-默认使用[合成笔记快照](agent/README.md#notes)做关键词和向量混合检索。普通券领取、下单和付款仍在原站页面办理。两项[隔离试验](agent/README.md#isolated)只使用合成数据，原站 Java 业务无需部署它们。
+**默认仅供本机演示。** 新生成的配置开启模拟付款。助手可核对六张示例普通券，不代抢限时券、支付、核销或退款。已有环境请先看[保留数据升级](#upgrade)。
 
 <a id="agent-demo"></a>
 
 ## 体验「问问觅城」
 
-先按评分和预算找店，再追问「第二家在哪里」。切到「地图」，就能看到助手标出的青瓦寿司屋。下面是 v1.0.1 使用演示数据、未配置模型密钥时的实际界面。
+先按评分和预算找店，再追问「第二家在哪里」。下图是使用示例数据、未配置模型密钥时的历史实拍。地图上高亮了当时列表里的第二家店，实际编号以当前结果为准。
 
 <picture>
   <source media="(max-width: 650px)" srcset="docs/readme/agent-map-mobile.png">
@@ -48,22 +49,23 @@
 | --- | --- |
 | 输入「找美食，评分至少4.5，人均100以内」 | 查看符合条件的门店，可切到地图查看位置 |
 | 至少有两家时，追问「第二家在哪里」 | 沿用当前页的编号，核对店名和地址 |
-| 追问「对比第1家和第2家，整单200元，哪家用券更省」 | 按同一笔账单核对两店报价。规则不完整时会说明无法估价的原因 |
+| 追问「对比第1家和第2家，整单200元，哪家用券更省」 | 用同一笔账单比较。示例券仅核准购买条款，无法确定整单适用性时不计算节省金额 |
 | 点击「清空对话」，再问「今晚九点还能吃饭，最好安静」 | 核对登记营业时段，查看笔记对环境的描述 |
-| 清空后再问「美食，必须有包厢」 | 查看有明确笔记依据的门店，点击「核对原文」查看相关片段 |
-| 打开「授权」 | 可分别允许或撤销定位和个性化。授权只在本次对话生效 |
+| 清空后再问「美食，必须有包厢」 | 只有明确支持的授权笔记才能作为依据。新环境尚无授权时，可能没有符合要求的结果 |
+| 打开「授权」→「笔记授权」 | 选一篇本人发布的简短中文笔记，预览后再决定是否授权。清空对话不会撤回笔记授权 |
+| 清空后问「浮灯里美食」，按编号查雾屿山椒火锅的券，点「核对免费领取」 | 查看小食立减券的门店、面额和使用条件。仅查看确认卡不会领券 |
 | 有领券记录后，点击「查抢券进度」或「选择我的订单」 | 查看本人记录，核对抢券是否受理、是否建单、付款状态与订单流水 |
 
 助手会区分在售券、抢券入口是否开放和本人持有情况。登记营业时间和探店笔记无法证明门店此刻接单或有空位。
 
-[助手设计与测试](agent/README.md) · [对话界面](frontend/scripts/agent/guide.js) · [Java 对话入口](src/main/java/com/citylens/controller/AgentTurnController.java) · [意图解析](agent/app/services/planner.py) · [笔记检索](agent/app/rag/service.py)
+[助手设计与测试](agent/README.md) · [对话界面](frontend/scripts/agent/guide.js) · [Java 对话入口](src/main/java/com/citylens/controller/AgentTurnController.java) · [意图解析](agent/app/services/planner.py) · [授权笔记检索](agent/app/consumers/note_index.py)
 
 ### 一次追问如何得到答案
 
 1. **保留筛选条件。** Java 验证会话，按轮次记录条件和用户看到的列表。「第二家在哪里」沿用那一页的编号。新一轮改预算时，其他已确认条件可以继续使用。
 2. **核对门店事实。** 需要解析的问题由 Python 返回结构化意图。Java 在本站查询门店、券和本人订单，校验权限、时效和数据范围。定位与个性化授权只在本次对话中有效。
 3. **找出笔记依据。** 例如问「美食，必须有包厢」时，系统先筛选门店，再将关键词结果与 Milvus 向量结果按店铺合并。Java 回读对应原文，核对门店、时段和支持或反对的描述。相似度高的片段仍可能说的是「没有包厢」。
-4. **展示可核对的结果。** 点击「核对原文」查看片段。遇到说法冲突、证据不足或本轮未查完，页面会说明范围。订单类问题可通过「选择我的订单」核对本站记录，助手不会代用户交易。
+4. **展示可核对的结果。** 点击「核对原文」查看片段。遇到说法冲突、证据不足或本轮未查完，页面会说明范围。订单类问题可通过「选择我的订单」核对本站记录，输入「确认」不会触发领取或建单。
 
 详细过程见[对话时序和源码](agent/README.md#protocol)、[笔记与检索规则](agent/README.md#notes)、[验证和排错](agent/README.md#checks)。
 
@@ -111,9 +113,10 @@ flowchart LR
     NG -->|"去掉 /api 前缀"| APP["Java 21 · Spring Boot 4"]
     APP -->|"意图解析与笔记检索"| AG["Python 3.12 · FastAPI · LangGraph"]
     AG -->|"建库与向量召回"| MV[("Milvus 2.6.10")]
-    AG -->|"关键词与原文范围"| SNAP["合成笔记快照"]
+    AG -->|"授权片段与版本"| IDX[("SQLite · 本机增量索引")]
+    AG -.->|"启动校验"| SNAP["合成笔记快照"]
     AG -.->|"有密钥时解析公开问句"| DS["DeepSeek"]
-    AG -.->|"有密钥时编码笔记和检索短语"| BL["百炼"]
+    AG -.->|"有密钥时编码示例快照"| BL["百炼"]
     APP -->|"MyBatis-Plus"| DB[("MySQL 8")]
     APP -->|"共享缓存"| MC[("Memcached")]
     APP <-->|"会话、GEO、Lua、Stream"| RD[("Redis")]
@@ -121,22 +124,20 @@ flowchart LR
     CDC -->|"通知缓存失效"| APP
     APP -->|"履约与延迟任务"| MQ["RocketMQ"]
     MQ -->|"消费、去重"| APP
-    APP -->|"行为事件"| KF["Kafka"]
-    KF -->|"统计、热榜"| APP
+    APP -->|"行为事件与笔记变更分主题投递"| KF["Kafka"]
+    KF -->|"统计、热榜与笔记同步"| APP
 ```
 
 以分类查询为例，浏览器请求 `GET /api/shop-type/list`。[Nginx](dev/nginx.conf) 将它转发为 Java 端的 `GET /shop-type/list`。查店详情时，应用还会尝试复用请求内缓存和进程内的 Caffeine，再访问共享缓存与数据库。网页上的抢券进度和站内消息使用 SSE，经同一个代理转发。
 
-| 运行方式 | 包含的能力 | 适合做什么 |
-| --- | --- | --- |
-| [开发 Compose](dev/docker-compose.yml) | 网页、Java、Python 助手、Milvus、MySQL、Redis、Memcached、Canal、RocketMQ 和 Kafka | 验证多轮找店、混合检索、缓存失效、抢券与热榜 |
-| [单独运行 Java](src/main/resources/application.yaml) | 需自行准备 MySQL、Redis 和连接配置。Memcached、Canal、RocketMQ 与行为分析默认关闭 | 在 IDE 调试控制器和业务方法 |
-| [测试 Compose](dev/docker-compose.test.yml) | 独立测试库、缓存和消息服务，测试进程将源码复制到临时目录执行 | 复现集成用例与压测，避免改动演示数据 |
+[组合版 Compose](dev/docker-compose.yml)包含应用和依赖服务。[测试 Compose](dev/docker-compose.test.yml)使用独立数据库与消息服务，只用于集成测试和压测。日常体验请使用[一键启动](#快速开始)。
 
 ### 源码导航
 
 | 要跟踪的行为 | 网页入口 | 服务端关键位置 | 可对照的测试 |
 | --- | --- | --- | --- |
+| 逐篇授权与撤回 | [我的笔记授权](frontend/scripts/agent/notes.js) | [作者与版本检查](src/main/java/com/citylens/agent/notes/NotePermissionService.java) · [同步任务](src/main/java/com/citylens/agent/notes/NoteSyncJob.java) | [授权冲突](src/test/java/com/citylens/agent/notes/NotePermissionTest.java) |
+| 核对普通券并确认 | [普通券确认卡](frontend/scripts/agent/checkout.js) | [报价范围](src/main/java/com/citylens/agent/tools/VoucherRules.java) · [确认与回查](src/main/java/com/citylens/agent/checkout/CheckoutService.java) | [六张示例券](src/test/java/com/citylens/agent/tools/CheckoutOffersTest.java) |
 | 在地图上筛选附近门店 | [列表与筛选](frontend/scripts/shop-explorer.js) · [地图](frontend/scripts/shop-map.js) | [ShopController](src/main/java/com/citylens/controller/ShopController.java) · [ShopServiceImpl](src/main/java/com/citylens/service/impl/ShopServiceImpl.java) | [筛选边界](src/test/java/com/citylens/ShopSearchBoundaryTest.java) |
 | 一次查出本页门店的券 | [门店分页与批量查券](frontend/scripts/app.js#L654) | [VoucherController](src/main/java/com/citylens/controller/VoucherController.java) · [VoucherServiceImpl](src/main/java/com/citylens/service/impl/VoucherServiceImpl.java) | [批量查券](src/test/java/com/citylens/VoucherBatchIntegrationTest.java) |
 | 查询抢券进度、追踪订单状态 | [预约进度](frontend/scripts/reservation.js) · [状态流水](frontend/scripts/order-history.js) | [SeckillServiceImpl](src/main/java/com/citylens/service/impl/SeckillServiceImpl.java) · [OrderTransitionServiceImpl](src/main/java/com/citylens/service/impl/OrderTransitionServiceImpl.java) | [交易全程](src/test/java/com/citylens/JourneyIntegrationTest.java) |
@@ -157,9 +158,19 @@ cd citylens
 node dev/start.mjs
 ```
 
-[启动脚本](dev/start.mjs)会准备配置、执行 `docker compose --env-file .env -f dev/docker-compose.yml up -d --build`，再检查网页代理后的 Java 健康状态和助手的索引状态。首次运行可能需要几分钟。看到「Java 已就绪」和「索引 ready」后打开[觅城首页](http://127.0.0.1:8080/)。使用了自定义端口时，请打开脚本输出的地址。
+[启动脚本](dev/start.mjs)会准备配置、执行 `docker compose --env-file .env -f dev/docker-compose.yml up -d --build`，再检查网页代理后的 Java 健康状态和助手的索引状态。首次运行可能需要几分钟。看到「Java 已就绪」和「示例索引 ready」后打开[觅城首页](http://127.0.0.1:8080/)。使用了自定义端口时，请打开脚本输出的地址。
 
-首次启动时，MySQL 导入[建表脚本与示例数据](src/main/resources/db/citylens.sql)，应用再执行 [Flyway 迁移](src/main/resources/db/migration)。助手会从[合成笔记](src/main/resources/agent/notes.json)自动创建或校验 Milvus 集合。再次执行启动命令时，助手会重新读取密钥并复核已有索引，当前对话请求可能短暂中断。
+新数据卷首次启动时，MySQL 导入[业务表与示例数据](src/main/resources/db/citylens.sql)，Java 执行 [Flyway 迁移](src/main/resources/db/migration)。Compose 自动准备[三张笔记表](agent/deploy/note-sync.sql)、[普通券确认表](agent/deploy/checkout.sql)、Kafka 主题 `citylens.agent.note.v1` 和持久卷 `agent-note-index`。
+
+**示例索引就绪后，新环境仍然没有授权笔记。** 助手只引用作者逐篇授权、当前仍有效的站内笔记。启动时校验的[合成快照](src/main/resources/agent/notes.json)用于独立验证检索流程，不会填补缺少的授权内容。
+
+<a id="upgrade"></a>
+
+### 保留数据升级
+
+1. 保留原项目的 `.env`、`secrets/` 和 Docker 数据卷。更新源码前备份重要数据，沿用原 Compose 项目名和数据库凭据。不要运行带 `-v` 的 `down`。
+2. 现有 `.env` 会保留原值。如果需要普通券确认卡，在本机设置 `CITYLENS_PAYMENT_MOCK_ENABLED=true`，保持沙箱和真实支付渠道关闭。缺少此变量或值为 `false` 时无法在助手内确认领券或建单。
+3. 从项目根目录再次执行 `node dev/start.mjs`。启动流程补齐缺少的助手表和主题，保留已有笔记同步控制行，重新读取助手密钥并核对示例索引。重启期间正在处理的对话可能短暂中断。
 
 > [!NOTE]
 > [初始化脚本](dev/init-env.mjs)在本机生成五个独立的随机值，写入已忽略的 `.env`。已有文件不会被覆盖。旧环境请检查 `CITYLENS_AGENT_TOKEN` 已设置为独立随机值。已有 MySQL 数据卷的口令不会随文件自动更新。项目名为 `citylens-agent-demo`，默认只向本机映射网页和 Java API 端口。
@@ -170,7 +181,7 @@ node dev/start.mjs
 
 两个密钥相互独立。首次运行会生成两个空文件，也可以先执行 `node dev/init-env.mjs` 再填写。用文本编辑器打开对应文件，**每个文件只填一行 Key**，不加引号、变量名或 `Bearer`。保存后运行 `node dev/start.mjs`。
 
-| `secrets/deepseek.key` | `secrets/bailian.key` | 意图解析 | 笔记检索 |
+| `secrets/deepseek.key` | `secrets/bailian.key` | 意图解析 | 示例快照的检索方式 |
 | --- | --- | --- | --- |
 | 空 | 空 | 本地规则 `fixed` | 关键词 + Milvus 本地特征向量 |
 | 已填 | 空 | DeepSeek | 关键词 + Milvus 本地特征向量 |
@@ -179,9 +190,9 @@ node dev/start.mjs
 
 DeepSeek 使用 `deepseek-flash`，百炼使用 `qwen3.7-text-embedding-flash`。百炼默认连接北京地域，接入地址要求工作空间时可在 `.env` 中填写 `CITYLENS_BAILIAN_WORKSPACE_ID`。密钥文件只挂载给 Python 助手。请不要将它们或 `.env` 上传到 Git、贴在日志里或发到浏览器。
 
-**启用在线模型可能产生费用。** DeepSeek 处理受支持的公开问句。百炼首次建库会编码允许入库的合成片段，后续检索会编码限定范围内的短语。留空时不请求相应云服务。本地向量来自词项与相邻字符的特征哈希，语义能力与百炼不同。
+**启用在线模型可能产生费用。** DeepSeek 处理受支持的公开问句。百炼首次建库会编码允许入库的合成片段。留空时不请求相应云服务。作者授权的站内笔记始终在本机处理，使用独立集合和本地特征向量，正文不会发给外部模型。
 
-模型超时或返回无效结果时，规划器会尝试本地规则。索引正在准备、百炼不可用或 Milvus 故障时，检索会尝试同一份快照的关键词匹配。若建库失败，启动脚本会报告未就绪并保留正在运行的服务。请按[助手排错指南](agent/README.md#checks)检查后重新启动。只看到 Java 正常或有分类结果，无法证明已命中向量索引。
+模型超时或返回无效结果时，规划器会尝试本地规则。授权笔记的向量检索失败时，只在同一批已获授权的内容中尝试关键词匹配。若建库失败，启动脚本会报告未就绪并保留正在运行的服务。请按[助手排错指南](agent/README.md#checks)检查后重新启动。只看到 Java 正常或有分类结果，无法证明已命中向量索引。
 
 ### 验证向量索引
 
@@ -192,7 +203,7 @@ docker compose --env-file .env -f dev/docker-compose.yml exec -T agent python -B
 docker compose --env-file .env -f dev/docker-compose.yml logs --tail=40 agent
 ```
 
-第一条命令只校验，不调用模型。预期看到 `passed=true`、`count=15`。本地和百炼分别使用 `citylens_notes_local_s6_i6` 和 `citylens_notes_bailian_s6_i6`。切换提供方时，已有匹配集合会复用，缺少的集合会自动创建。登录后问「美食，必须有包厢」，再看第二条命令的日志。检索事件中的 `mode=hybrid`、`degraded=false` 和 `milvusRuns` 大于零表示本轮实际使用了向量检索。
+第一条命令只校验，不调用模型。预期看到 `passed=true`、`count=15`。本地和百炼分别使用 `citylens_notes_local_s6_i6` 和 `citylens_notes_bailian_s6_i6`。切换提供方时，已有匹配集合会复用，缺少的集合会自动创建。第二条命令可查看示例索引的启动日志。要确认网页实际使用了作者授权的内容，请完成[授权、引用、撤回验证](agent/README.md#permission)。
 
 ### 停止与再次启动
 
@@ -205,7 +216,7 @@ docker compose --env-file .env -f dev/docker-compose.yml logs --tail=40 agent
 | 检查 | 正常结果 | 出现偏差时先查什么 |
 | --- | --- | --- |
 | 首页「问问觅城」 | 登录后问「看看有哪些店铺分类」，显示分类卡片 | 若普通找店正常，先检查 `agent` 的健康状态、Java 到助手的连接和共享令牌 |
-| `docker compose --env-file .env -f dev/docker-compose.yml ps -a` | 数据库和消息服务正常运行。名称带 `init` 的一次性初始化容器成功后会以 0 退出 | 查看退出码非 0 的初始化容器日志，确认镜像、依赖和数据卷可用 |
+| `docker compose --env-file .env -f dev/docker-compose.yml ps -a` | 数据库和消息服务正常运行。`agent-schema` 和名称带 `init` 的一次性初始化容器成功后会以 0 退出 | 查看退出码非 0 的初始化容器日志，确认镜像、依赖和数据卷可用 |
 | [Java 健康检查](http://127.0.0.1:8081/actuator/health) | 返回 `status: UP` | 检查 Java 日志中的第一条启动错误、数据库连接和迁移结果 |
 | [直连分类列表](http://127.0.0.1:8081/shop-type/list) 与 [代理分类列表](http://127.0.0.1:8080/api/shop-type/list) | 两边的 `success` 都为 `true`，分类 ID 和名称一致 | 仅代理失败时检查网页端口和 `/api` 转发。两边都失败时先查 Java 服务 |
 | [后台会话](http://127.0.0.1:8080/api/admin/session) | 未附带登录令牌时返回 HTTP 401 | 登录后仍需由后台页面在请求中携带令牌。普通账号会收到 HTTP 403 |
@@ -229,8 +240,8 @@ docker compose --env-file .env -f dev/docker-compose.yml logs --tail=40 agent
    docker compose --env-file .env -f dev/docker-compose.yml exec -T redis redis-cli GET login:code:TEST_PHONE
    ```
 
-3. 登录后领取小食券，在「我的订单」切换至「可用券」，点击「出示核销凭证」。凭证仅向店员当面出示。
-4. 如需测试付费券，先开启下方的本地模拟付款，再创建双人抵用券订单。在订单页确认模拟付款后可以查看支付流水，未核销时可申请模拟退款。默认不开启模拟付款。
+3. 登录后领取小食立减券，在「我的订单」切换至「可用券」，点击「出示核销凭证」。凭证仅向店员当面出示。
+4. 如需测试付费券，可通过助手确认创建双人抵用券订单。先在「我的订单」核对状态为待支付，再另行确认模拟付款并查看支付流水。未核销时可申请模拟退款。
 
 ### 常用设置
 
@@ -238,9 +249,9 @@ docker compose --env-file .env -f dev/docker-compose.yml logs --tail=40 agent
 | --- | --- | --- |
 | `CITYLENS_WEB_PORT` / `CITYLENS_API_PORT` | 8080 / 8081 | 网页和 API 端口 |
 | `CITYLENS_ADMIN_IDS` | 空 | 管理员 ID，多个用逗号隔开。通过登录后的 `GET /user/me` 获取本人 ID |
-| `CITYLENS_PAYMENT_MOCK_ENABLED` | false | 开启本地模拟付款 |
+| `CITYLENS_PAYMENT_MOCK_ENABLED` | 新生成的配置为 `true` | 本地模拟付款及助手普通券确认。已有配置按原值执行 |
 
-修改后重新执行 `up -d`。邮箱验证码需自行配置 SMTP，支付宝沙箱需要单独的沙箱账号、密钥和回调地址。默认环境仅供本地演示，无真实收款或短信服务。
+修改后重新执行 `node dev/start.mjs`。邮箱验证码需自行配置 SMTP，支付宝沙箱需要单独的沙箱账号、密钥和回调地址。默认环境仅供本地演示，无真实收款或短信服务。
 
 ```bash
 # 启用本地 Prometheus 与 Alertmanager
@@ -277,8 +288,8 @@ docker compose --env-file .env -f dev/docker-compose.yml up -d canal
 ### 配置管理员
 
 1. 先用准备授权的账号登录。在浏览器开发者工具的网络面板中查看 `GET /api/user/me` 的响应，确认 `data.id` 对应本人。
-2. 在本机 `.env` 的 `CITYLENS_ADMIN_IDS` 中填入已存在的账号 ID。多个 ID 用英文逗号分隔。直接运行 Java 时使用环境变量 `CITYLENS_CATALOG_ADMIN_IDS`。
-3. 在项目根目录执行 `docker compose --env-file .env -f dev/docker-compose.yml up -d java`。服务就绪后刷新页面，从桌面顶部导航或手机端「我的」进入「管理后台」。撤权时移除对应 ID，再执行同一命令。
+2. 在本机 `.env` 的 `CITYLENS_ADMIN_IDS` 中填入已存在的账号 ID。多个 ID 用英文逗号分隔。
+3. 在项目根目录执行 `node dev/start.mjs`。服务就绪后刷新页面，从桌面顶部导航或手机端「我的」进入「管理后台」。撤权时移除对应 ID，再执行同一命令。
 
 <picture>
   <source media="(max-width: 650px)" srcset="docs/readme/admin-mobile.png">
@@ -329,7 +340,7 @@ sequenceDiagram
 | 发送成功后未及时消费 | [超期任务](src/main/resources/mapper/BusinessOutboxMapper.xml)保留原事件编号重新排队，[消费端](src/main/java/com/citylens/service/impl/BusinessEventServiceImpl.java)按消费者组和事件编号去重 | 对照 `tb_message_inbox` 消费回执和订单状态流水，检查业务结果是否只生效一次 |
 | 库存对账刚好遇到订单提交 | [库存对账查询](src/main/resources/mapper/SeckillVoucherMapper.xml)在同一数据库快照中读取库存与订单。Redis 预占和 MySQL 落库之间可能存在短时差额 | 用 `GET /ops/seckill/{id}/reconcile` 核对活动，结合待处理预约判断差额来源 |
 
-上表按开发 Compose 默认配置说明。只有同时开启 RocketMQ 和抢券消息履约，Stream 消费端才会把任务交给业务 Outbox。关闭其中任一开关时，消费端直接调用建单逻辑。两条路径都需要处理重复投递。
+上表按组合版 Compose 默认配置说明。只有同时开启 RocketMQ 和抢券消息履约，Stream 消费端才会把任务交给业务 Outbox。关闭其中任一开关时，消费端直接调用建单逻辑。两条路径都需要处理重复投递。
 
 ## 缓存与消息
 
@@ -344,9 +355,9 @@ sequenceDiagram
 
 [门店详情浏览](src/main/java/com/citylens/service/impl/BehaviorJournalServiceImpl.java)采用尽力投递。消息服务不可用时，这类访问统计可能缺失。[评论、点赞和关注](src/main/java/com/citylens/service/impl/ActivityServiceImpl.java)等行为有持久化发件记录，可继续跟踪投递进度。
 
-[110 个业务接口与 2 个运行状态入口](docs/api.md)按功能分组，可直接跳转到源码。访问网页代理时路径加 `/api`，直连 Java 服务时使用原路径。登录请求返回的令牌放在 `authorization` 请求头中。
+[112 个业务接口与 2 个运行状态入口](docs/api.md)按功能分组，可直接跳转到源码。访问网页代理时路径加 `/api`，直连 Java 服务时使用原路径。登录请求返回的令牌放在 `authorization` 请求头中。
 
-[前后端接口对照表](docs/frontend-coverage.md)列出页面直连的 99 个业务接口，包括[助手的 6 个接口](agent/README.md#web-api)。其中 3 个普通券接口仅供隔离试验。内部笔记同步接口由 Java 调用，不计入网页接口。
+[前后端接口对照表](docs/frontend-coverage.md)列出页面直连的 101 个业务接口，包括[助手的 8 个接口](agent/README.md#web-api)。其中 3 个处理对话和进度，2 个管理笔记授权，3 个处理普通券确认和结果回查。内部笔记同步接口由 Java 调用，不计入网页接口。
 
 ## 压测与故障恢复
 
@@ -363,9 +374,7 @@ sequenceDiagram
 
 ## 构建与测试
 
-**Agent 1.1 的历史测试记录**包括 Java 构建 226 项、原有前端 169 项、对话进度前端 22 项和 Python 373 项。这些数字仅对应 1.1。
-
-当前源码还包含[找店条件与场景](src/test/java/com/citylens/agent/ShopPlan12Test.java)、[多店对比](src/test/java/com/citylens/agent/orchestration/ShopComparisonTest.java)、[笔记增量同步](src/test/java/com/citylens/agent/notes/NoteSyncTest.java)和[普通券确认](src/test/java/com/citylens/agent/checkout/CheckoutTest.java)用例。[启动测试](agent/tests/model/test_startup.py)覆盖密钥组合、冷启动重试、关键词回退和向量接口异常。离线测试使用模拟响应。
+当前源码包含[找店条件与场景](src/test/java/com/citylens/agent/ShopPlan12Test.java)、[多店对比](src/test/java/com/citylens/agent/orchestration/ShopComparisonTest.java)、[作者授权](src/test/java/com/citylens/agent/notes/NotePermissionTest.java)、[笔记增量同步](src/test/java/com/citylens/agent/notes/NoteSyncTest.java)和[普通券确认](src/test/java/com/citylens/agent/checkout/CheckoutTest.java)用例。[启动测试](agent/tests/model/test_startup.py)覆盖密钥组合、冷启动重试、关键词回退和向量接口异常。离线测试使用模拟响应。
 
 使用 JDK 21、Maven 3.9 和 Node.js 18+。前端依赖在本地提供，无需先执行 `npm install`。[Python 离线测试](agent/README.md#离线测试)另需 Python 3.12 和 uv。
 
@@ -374,7 +383,7 @@ mvn clean package
 npm --prefix frontend run check
 npm --prefix frontend test
 node dev/check-frontend-api.mjs
-node --test agent/tests/ui/progress.test.mjs agent/tests/ui/choices.test.mjs agent/tests/ui/compare.test.mjs agent/tests/ui/checkout.test.mjs
+node --test agent/tests/ui/progress.test.mjs agent/tests/ui/choices.test.mjs agent/tests/ui/compare.test.mjs agent/tests/ui/notes.test.mjs agent/tests/ui/checkout.test.mjs
 ```
 
 默认 Maven 构建执行 Checkstyle 和独立测试。集成测试会清理专用库中的测试数据，使用单独的 [Compose 测试环境](dev/docker-compose.test.yml) 运行。

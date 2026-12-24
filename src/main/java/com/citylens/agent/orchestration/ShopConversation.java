@@ -154,7 +154,8 @@ public class ShopConversation {
         digest.update(
             JSON.writeValueAsBytes(
                 new Object[] {
-                  o.id(), o.shopId(), o.title(), o.kind(), o.rules(), o.payCents(), o.faceCents()
+                  o.id(), o.shopId(), o.title(), o.subTitle(), o.kind(), o.rules(), o.payCents(),
+                  o.faceCents()
                 }));
       }
       return HexFormat.of().formatHex(digest.digest());

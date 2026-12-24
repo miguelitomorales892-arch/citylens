@@ -2,7 +2,7 @@
 
 [返回项目首页](../README.md)
 
-表中路径供 Java 服务直连使用。经过网页代理时加 `/api`。点击用途可跳到接口定义，查看请求参数与返回类型。
+组合版共有 112 个业务接口和 2 个运行状态入口，其中 [101 个由网页直接调用](frontend-coverage.md)。表中路径供 Java 服务直连使用，经过网页代理时加 `/api`。点击用途可跳到接口定义，查看请求参数与返回类型。Java 与 Python 的[内部调用](../agent/README.md#protocol)不计入此表。
 
 登录后将原始令牌放在 `authorization` 请求头。门店授权只适用于店员业务。管理会话、门店与优惠券写入及全部 `/ops/` 请求均要求[平台管理员权限](../README.md#管理后台)。未登录返回 401，权限不足返回 403。浏览器请以字符串保存长整型订单号。
 
@@ -151,13 +151,15 @@
 
 ## 对话助手
 
-登录后使用本人会话，关闭时入口不可用。GET 仅回查结果或订阅已有轮次，禁止缓存或自动重发问题。
+以下 8 个接口均须登录。对话轮次、笔记授权和普通券确认各自校验身份与版本。请勿缓存个人响应、自动重发消息或重复提交确认。详细交互见[助手指南](../agent/README.md#web-api)。
 
 | 方法 | 路径 | 用途 |
 | --- | --- | --- |
 | POST | `/agent/turns` | [提交一轮消息或页面动作](../src/main/java/com/citylens/controller/AgentTurnController.java) |
 | GET | `/agent/turns/{clientTurnId}` | [查询本人轮次进度或最新结果](../src/main/java/com/citylens/controller/AgentTurnController.java) |
 | GET | `/agent/turns/{clientTurnId}/events` | [订阅本人正在执行的轮次，仅推送阶段与候选数量](../src/main/java/com/citylens/controller/AgentTurnController.java) |
-| POST | `/agent/checkout/draft` | [隔离试验，核对本人当前名单上的普通券，生成不占库存的草稿](../src/main/java/com/citylens/controller/AgentCheckoutController.java) |
-| POST | `/agent/checkout/confirm` | [本人点击确认，免费领取或创建待支付订单，默认关闭](../src/main/java/com/citylens/controller/AgentCheckoutController.java) |
+| GET | `/agent/notes` | [分页读取本人笔记、当前版本及授权状态，可传 before](../src/main/java/com/citylens/controller/AgentNoteController.java) |
+| POST | `/agent/notes` | [作者授权当前版本或撤回授权](../src/main/java/com/citylens/controller/AgentNoteController.java) |
+| POST | `/agent/checkout/draft` | [核对本人当前名单上的普通券，生成不占库存的草稿](../src/main/java/com/citylens/controller/AgentCheckoutController.java) |
+| POST | `/agent/checkout/confirm` | [本人点击确认，免费领取或创建待支付订单，不发起支付](../src/main/java/com/citylens/controller/AgentCheckoutController.java) |
 | POST | `/agent/checkout/result` | [按原键查询本人提交结果和当前订单状态](../src/main/java/com/citylens/controller/AgentCheckoutController.java) |
