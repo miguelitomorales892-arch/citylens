@@ -2,7 +2,9 @@ package com.citylens.service;
 
 import com.baomidou.mybatisplus.spring.service.IService;
 import com.citylens.dto.Result;
+import com.citylens.entity.Voucher;
 import com.citylens.entity.VoucherOrder;
+import java.util.function.Predicate;
 
 // MyBatis-Plus 3.5.17 将 IService 移到 spring.service 包，继续复用原有的增删改查契约。
 /**
@@ -19,6 +21,11 @@ public interface IVoucherOrderService extends IService<VoucherOrder> {
   Result seckillVoucher(Long voucherId);
 
   Result orderOrdinaryVoucher(Long voucherId);
+
+  record Placement(Long orderId, boolean created) {}
+
+  /** 仅供已持有本人普通券锁和占位行的事务使用。当前读不符合条件时不建单。 */
+  Placement placeOrdinaryInSlot(Long voucherId, Predicate<Voucher> eligible);
 
   Result queryMyOrder(Long orderId);
 

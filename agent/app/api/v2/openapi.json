@@ -748,7 +748,9 @@
             "type": "string",
             "enum": [
               "unsupported",
-              "radius_limit"
+              "radius_limit",
+              "budget_scope",
+              "time_scope"
             ],
             "title": "Reason"
           }
@@ -867,6 +869,51 @@
           "personalize": {
             "type": "boolean",
             "title": "Personalize"
+          },
+          "lockPrice": {
+            "type": "boolean",
+            "title": "Lockprice"
+          },
+          "lockRadius": {
+            "type": "boolean",
+            "title": "Lockradius"
+          },
+          "scene": {
+            "type": "string",
+            "enum": [
+              "dinner",
+              "chat",
+              "work",
+              "group"
+            ],
+            "title": "Scene"
+          },
+          "visitDay": {
+            "type": "string",
+            "enum": [
+              "today",
+              "tomorrow",
+              "special"
+            ],
+            "title": "Visitday"
+          },
+          "visitTime": {
+            "type": "string",
+            "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$",
+            "title": "Visittime"
+          },
+          "facility": {
+            "type": "string",
+            "enum": [
+              "socket",
+              "wifi",
+              "both"
+            ],
+            "title": "Facility"
+          },
+          "facilityRequired": {
+            "type": "boolean",
+            "title": "Facilityrequired"
           }
         },
         "additionalProperties": false,
@@ -902,11 +949,19 @@
                 "voucherNeed",
                 "sort",
                 "preferences.quiet",
-                "preferences.privateRoom"
+                "preferences.privateRoom",
+                "lockPrice",
+                "lockRadius",
+                "scene",
+                "visitDay",
+                "visitTime",
+                "facility",
+                "facility.socket",
+                "facility.wifi"
               ]
             },
             "type": "array",
-            "maxItems": 10,
+            "maxItems": 18,
             "title": "Clear"
           },
           "limit": {

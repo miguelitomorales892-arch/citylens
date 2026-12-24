@@ -2,6 +2,7 @@
 from fastapi import APIRouter, Depends, Request
 from fastapi.security import HTTPBearer
 
+from app.consumers import note_index
 from app.core.http import Error, InternalRoute, error
 from app.schemas.protocol import (
     CategoryPlan, CategoryRequest, DiscoveryClarification, DiscoveryPlan, DiscoveryRequest,
@@ -54,9 +55,19 @@ async def plan(request: PlanRequest | CategoryRequest | DiscoveryRequest, http: 
     return reply(request, fixtures.plan)
 
 
+@router.post("/index-notes", include_in_schema=False)
+async def index_notes(request: note_index.Delivery):
+    return await note_index.index_notes(request)
+
+
 @router.post("/retrieve", response_model=RetrieveResponse, operation_id="retrieve")
 async def retrieve(request: RetrieveRequest, http: Request):
     """限定范围的合成候选。按门店请求顺序返回片段定位、版本与核验进度。"""
+    version = request.snapshotVersion, request.indexVersion
+    if version == note_index.SCOPE:
+        return await note_index.retrieve(request, http.state.received_at)
+    if request.snapshotVersion == note_index.SCOPE[0] or request.indexVersion == note_index.SCOPE[1]:
+        return error(400, "invalid_request")
     if http.app.state.mode != "fixture":
         notes = http.app.state.notes
         if notes is None:

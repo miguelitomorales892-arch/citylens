@@ -211,6 +211,11 @@
   background: #f0f3f8;
   font-size: 13px;
 }
+.cl-guide-adjust { margin: 15px 0 8px; border-block: 1px solid var(--line); padding-top: 13px; }
+.cl-guide-adjust h3 { font-size: 15px; margin-bottom: 9px; }
+.cl-guide-adjust .cl-guide-suggestion { text-align: left; overflow-wrap: anywhere; min-height: 44px; font-size: 14px; }
+.cl-guide-adjust .cl-guide-keep { min-height: 44px; font-size: 14px; color: var(--muted); }
+.cl-guide-adjust .cl-guide-keep:hover { color: var(--brand-deep); text-decoration: underline; }
 .cl-guide-switches {
   justify-content: space-between;
   gap: 4px;
@@ -261,6 +266,88 @@
   color: var(--ink);
 }
 .cl-guide-places a i { font-size: 13px; color: var(--muted); }
+.cl-guide-place-head, .cl-guide-compare-tools, .cl-guide-comparison :is(h3, h4) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cl-guide-place-head a { min-width: 0; flex: 1; justify-content: flex-start; gap: 4px; }
+.cl-guide-place-head a:only-child { justify-content: space-between; }
+.cl-guide-compare-pick {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  margin-block: -6px;
+  gap: 5px;
+  cursor: pointer;
+  color: var(--brand-deep);
+}
+.cl-guide-compare-pick input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--brand);
+  cursor: inherit;
+}
+.cl-guide-compare-pick input:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.cl-guide-compare-pick:has(:disabled) { color: var(--muted); cursor: not-allowed; }
+.cl-guide-compare-tools {
+  padding: 8px 0;
+  margin-top: 6px;
+  font-size: 13px;
+  color: #465976;
+  flex-wrap: wrap;
+}
+.cl-guide-compare-tools.is-picking {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: white;
+  border-block: 1px solid var(--line);
+}
+.cl-guide-compare-submit {
+  padding: 8px 13px;
+  min-height: 40px;
+  font-weight: 600;
+  color: white;
+  background: var(--brand);
+  border-radius: 10px;
+}
+.cl-guide-compare-submit:hover:enabled { background: var(--brand-deep); }
+.cl-guide-compare-submit:disabled { color: #52617a; background: #edf2f9; opacity: 1; }
+.cl-guide p.cl-guide-compare-hint { color: var(--muted); font-size: 13px; margin-top: 3px; }
+.cl-guide-comparison {
+  margin: 12px 0 18px;
+  padding: 13px;
+  border-radius: 14px;
+  border: 1px solid #d9e3ff;
+  background: #f7f9ff;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #465976;
+}
+.cl-guide-comparison :is(h3, h4) { margin: 0; font-size: 15px; color: var(--ink); }
+.cl-guide-comparison h3 span { color: var(--brand-deep); font-size: 13px; }
+.cl-guide-comparison > p { margin-top: 4px; }
+.cl-guide-comparison-shop { margin-top: 10px; padding: 10px; background: white; border-radius: 10px; }
+.cl-guide-comparison-shop h4 { justify-content: flex-start; }
+.cl-guide-comparison-shop .cl-guide-number { flex: 0 0 28px; }
+.cl-guide-comparison-shop dl {
+  margin: 8px 0 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  text-align: center;
+}
+.cl-guide-comparison-shop dl > div + div { border-left: 1px solid var(--line); }
+.cl-guide-comparison-shop dt { font-size: 12px; }
+.cl-guide-comparison-shop dd { margin: 0; color: var(--ink); font-weight: 650; font-variant-numeric: tabular-nums; }
+.cl-guide-comparison-shop > :is(p, .cl-guide-evidence, .cl-guide-comparison-offer) { margin-top: 8px; }
+.cl-guide-comparison-offer { border-top: 1px dashed var(--line); padding-top: 7px; }
+.cl-guide-comparison-offer b { color: var(--ink); }
+.cl-guide-comparison-offer p:last-child { color: var(--muted); font-size: 12px; }
 .cl-guide-facts { gap: 3px 12px; margin: 3px 0; font-size: 13px; color: #37445b; }
 .cl-guide-facts b { color: var(--ink); display: flex; align-items: center; }
 .cl-guide-facts i { color: #f09318; font-size: 17px; }
@@ -268,6 +355,7 @@
 .cl-guide-address i { font-size: 15px; }
 .cl-guide-address:hover { text-decoration: underline; text-underline-offset: 3px; }
 .cl-guide-places p.cl-guide-reason { margin-top: 3px; color: var(--muted); }
+.cl-guide-places p.cl-guide-hours { margin-block: 4px; font-size: 13px; color: #384b68; line-height: 1.6; }
 .cl-guide-pages { gap: 7px; }
 .cl-guide-pages:not(:empty) { margin: 12px 0 5px; }
 .cl-guide-pages button {
@@ -376,6 +464,46 @@
   gap: 4px;
 }
 .cl-guide-voucher-actions button { color: var(--brand-deep); font-weight: 600; padding: 5px 0; }
+.cl-guide-checkout {
+  max-width: 410px;
+  margin: 0 auto;
+  padding: 8px 0;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.cl-guide-checkout h3 { margin-bottom: 12px; font-size: 20px; }
+.cl-guide-ticket {
+  margin: 16px 0;
+  padding: 16px;
+  background: #fffbf5;
+  border: 1px solid #eaded1;
+  border-radius: 14px;
+  color: #584634;
+}
+.cl-guide-ticket h4 { margin: 4px 0 10px; font-size: 17px; color: var(--ink); }
+.cl-guide-ticket .cl-guide-price { justify-content: space-between; }
+.cl-guide .cl-guide-checkout-primary, .cl-guide .cl-guide-checkout-start {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 10px;
+  font-weight: 600;
+  color: white;
+  background: var(--brand);
+  border-radius: 12px;
+  margin-top: 10px;
+}
+.cl-guide .cl-guide-checkout-start { color: var(--brand-deep); background: #eef3ff; }
+.cl-guide .cl-guide-checkout-primary:hover { background: var(--brand-deep); }
+.cl-guide-checkout .cl-guide-links { justify-content: space-between; align-items: center; }
+.cl-guide-checkout .cl-guide-links :is(button, a) { padding-block: 9px; color: var(--brand-deep); }
+.cl-guide-checkout :is(button, a):focus-visible, .cl-guide-checkout-start:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 3px;
+}
 .cl-guide-bill { gap: 7px; margin-top: 8px; }
 .cl-guide-bill label {
   flex: 1;

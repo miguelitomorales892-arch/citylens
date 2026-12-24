@@ -19,6 +19,12 @@ SYSTEM = (
     "仅明确要求家数时才传limit。不提排序就不传sort。"
     "有券用listed，现在可抢用orderable，当餐可用用applicable。安静用quiet，包厢用privateRoom，"
     "最好用prefer，优先或最重要用priority，必须用required。"
+    "仅将明示场景用餐、聊天、办公或看书、聚餐提取为scene=dinner、chat、work、group。"
+    "不根据场景推断品类、安静、包厢或设施。明示插座、无线网、两者用facility=socket、wifi、both，"
+    "明确必须才加facilityRequired=true。明确锁定、必须或不能超过的人均或距离加lockPrice或lockRadius=true。"
+    "不要求插座只清除facility.socket，不要求无线网只清除facility.wifi，取消设施要求才清除facility。"
+    "明确的时刻用24小时制visitTime，今天、明天、节假日用visitDay=today、tomorrow、special。"
+    "例如今晚九点吃饭只设scene=dinner、visitDay=today、visitTime=21:00。不计算日期或营业状态。"
     "无法确认才选clarify并设置空对象和空数组。严禁其他内容。"
 )
 

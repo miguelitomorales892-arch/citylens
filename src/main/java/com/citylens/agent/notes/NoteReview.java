@@ -27,17 +27,34 @@ public class NoteReview {
   private final NoteClient client;
   private final NoteSnapshot snapshot;
   private final String index;
+  private final String scopeVersion;
+  private final NoteRegistry registry;
 
   @Autowired
+  NoteReview(
+      NoteClient client,
+      @Value("${citylens.agent.v2.index-version:i6}") String index,
+      NoteRegistry registry,
+      @Value("${citylens.agent.note-delta-enabled:false}") boolean delta) {
+    this(client, new NoteSnapshot(), index, delta ? registry : null);
+  }
+
   public NoteReview(
       NoteClient client, @Value("${citylens.agent.v2.index-version:i6}") String index) {
     this(client, new NoteSnapshot(), index);
   }
 
   NoteReview(NoteClient client, NoteSnapshot snapshot, String index) {
+    this(client, snapshot, index, null);
+  }
+
+  private NoteReview(
+      NoteClient client, NoteSnapshot snapshot, String index, NoteRegistry registry) {
     this.client = client;
     this.snapshot = snapshot;
-    this.index = "i5".equals(index) ? "i5" : "i6";
+    this.registry = registry;
+    this.index = registry == null ? ("i5".equals(index) ? "i5" : "i6") : "i14";
+    this.scopeVersion = registry == null ? NoteSnapshot.VERSION : "delta14";
   }
 
   public record Citation(
@@ -75,7 +92,10 @@ public class NoteReview {
       if (coverage == null) {
         return "";
       }
-      String text = "依据 " + coverage.date() + " 合成笔记快照，";
+      String text =
+          "delta14".equals(coverage.snapshotVersion())
+              ? "依据合成增量笔记，"
+              : "依据 " + coverage.date() + " 合成笔记快照，";
       String mode =
           switch (coverage.scope()) {
             case "prefer" -> "优先核对前三家，";
@@ -149,12 +169,19 @@ public class NoteReview {
         };
     List<String> features = prefs.keySet().stream().sorted().toList();
     String terms = features.stream().map(NoteReview::label).collect(Collectors.joining(" "));
-    String phrase = NoteQuestion.ANY.equals(query.period()) ? terms : query.period() + terms;
+    // 无对应时段时仍可核对包厢等静态设施，环境证据须在本地严格匹配，绝不跨时段引用。
+    String phrase =
+        NoteQuestion.ANY.equals(query.period()) || "时段待核验".equals(query.period())
+            ? terms
+            : query.period() + terms;
     Batch batch = retrieve(query, planned, phrase);
     List<Candidate> keys = batch.shops().stream().flatMap(s -> s.candidates().stream()).toList();
-    var originals = snapshot.read(keys);
     boolean degraded = batch.degraded();
-    if (!query.replay() && query.selected() != null && !batch.shops().isEmpty()) {
+    if (registry == null
+        && !query.replay()
+        && query.selected() != null
+        && !batch.shops().isEmpty()) {
+      var originals = snapshot.read(keys);
       List<Evidence> proofs = verify(batch.shops().getFirst(), originals, features, query.period());
       // 单店可请证据接口交叉核对一次。原文在核对前失效时不发送任何正文。
       if (!snapshot.read(keys).equals(originals)) {
@@ -164,7 +191,8 @@ public class NoteReview {
       }
     }
     // 绝不复用交给整理器时的原文。撤回后不展示，也不继续用于排序或硬条件。
-    var current = snapshot.read(keys);
+    var current = registry == null ? snapshot.read(keys) : registry.read(keys);
+    degraded |= current.size() != keys.size();
     var results = new LinkedHashMap<String, List<Evidence>>();
     int checked = 0;
     for (Shop row : batch.shops()) {
@@ -186,9 +214,11 @@ public class NoteReview {
                 .anyMatch(e -> !Set.of("supported", "contradicted").contains(e.verdict()));
     Coverage coverage =
         new Coverage(
-            NoteSnapshot.VERSION,
+            scopeVersion,
             index,
-            NoteSnapshot.DATE,
+            registry == null
+                ? NoteSnapshot.DATE
+                : java.time.LocalDate.now(java.time.ZoneId.of("Asia/Shanghai")).toString(),
             scope,
             planned.size(),
             checked,
@@ -196,8 +226,7 @@ public class NoteReview {
             batch.method(),
             degraded);
     var refs =
-        new References(
-            NoteSnapshot.VERSION, index, new Batch(batch.shops(), batch.method(), degraded));
+        new References(scopeVersion, index, new Batch(batch.shops(), batch.method(), degraded));
     return new Result(
         rank(query, results, scope, offset), Map.copyOf(results), coverage, refs, pending);
   }
@@ -209,7 +238,7 @@ public class NoteReview {
     if (request.replay()) {
       References prior = request.saved();
       if (prior != null
-          && NoteSnapshot.VERSION.equals(prior.snapshotVersion())
+          && scopeVersion.equals(prior.snapshotVersion())
           && index.equals(prior.indexVersion())
           && planned.equals(prior.batch().shops().stream().map(Shop::shopId).toList())) {
         return prior.batch();
@@ -217,7 +246,7 @@ public class NoteReview {
     } else {
       try {
         return client.retrieve(
-            request.requestId(), NoteSnapshot.VERSION, index, phrase, planned, request.deadline());
+            request.requestId(), scopeVersion, index, phrase, planned, request.deadline());
       } catch (RuntimeException unavailable) {
         // 下游不可用不影响已核实的门店、券和本人查询。
       }
@@ -295,7 +324,8 @@ public class NoteReview {
           period.equals(NoteQuestion.ANY)
               ? source.text()
               : source.text().replace("晚上", "晚餐").substring(period.length());
-      String level = direction(feature, phrase);
+      // 只去掉一句陈述末尾的标点，疑问、转述和多句组合仍按未知处理。
+      String level = direction(feature, phrase.replaceFirst("[。！]$", ""));
       if (level == null) {
         continue;
       }

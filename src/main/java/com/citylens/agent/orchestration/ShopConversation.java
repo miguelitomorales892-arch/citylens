@@ -21,9 +21,12 @@ import com.citylens.agent.tools.ShopDiscovery.Query;
 import com.citylens.agent.tools.VoucherTools;
 import com.citylens.agent.tools.VoucherTools.Batch;
 import com.citylens.agent.tools.VoucherTools.Offer;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -31,6 +34,7 @@ import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
@@ -49,14 +53,41 @@ public class ShopConversation {
   private final VoucherTools vouchers;
 
   private final NoteReview notes;
+  private final boolean alternativesEnabled;
+  private final boolean scenesEnabled;
+  private final boolean comparisonEnabled;
 
   public ShopConversation(ShopDiscovery discovery, AgentReadTools tools, VoucherTools vouchers) {
     this(discovery, tools, vouchers, null);
   }
 
-  @Autowired
   public ShopConversation(
       ShopDiscovery discovery, AgentReadTools tools, VoucherTools vouchers, NoteReview notes) {
+    this(discovery, tools, vouchers, notes, true, true);
+  }
+
+  public ShopConversation(
+      ShopDiscovery discovery,
+      AgentReadTools tools,
+      VoucherTools vouchers,
+      NoteReview notes,
+      boolean alternativesEnabled,
+      boolean scenesEnabled) {
+    this(discovery, tools, vouchers, notes, alternativesEnabled, scenesEnabled, true);
+  }
+
+  @Autowired
+  public ShopConversation(
+      ShopDiscovery discovery,
+      AgentReadTools tools,
+      VoucherTools vouchers,
+      NoteReview notes,
+      @Value("${citylens.agent.alternatives-enabled:true}") boolean alternativesEnabled,
+      @Value("${citylens.agent.scenes-enabled:true}") boolean scenesEnabled,
+      @Value("${citylens.agent.comparison-enabled:true}") boolean comparisonEnabled) {
+    this.comparisonEnabled = comparisonEnabled;
+    this.alternativesEnabled = alternativesEnabled;
+    this.scenesEnabled = scenesEnabled;
     this.notes = notes;
     this.vouchers = vouchers;
     this.discovery = discovery;
@@ -75,7 +106,9 @@ public class ShopConversation {
       String period,
       NoteQuestion inspection,
       NoteReview.References review,
-      NoteReview.References single) {
+      NoteReview.References single,
+      List<String> offered,
+      ShopComparison.State comparison) {
     @Override
     public String toString() {
       return "Listing[redacted]";
@@ -83,7 +116,7 @@ public class ShopConversation {
 
     static Listing missing(String reason) {
       return new Listing(
-          null, 1, List.of(), false, null, reason, null, null, null, null, null, null);
+          null, 1, List.of(), false, null, reason, null, null, null, null, null, null, null, null);
     }
   }
 
@@ -95,6 +128,23 @@ public class ShopConversation {
       Long screenBill,
       Map<String, String> shown,
       List<String> base) {}
+
+  /** 只能从本人已展示的完整券卡选择，不接受比较中推算出的报价。 */
+  public static boolean showed(
+      Receipt receipt, String listVersion, String shop, List<Offer> offers) {
+    if (!"completed".equals(receipt.state())
+        || !"discover".equals(receipt.outcome())
+        || receipt.listing() == null
+        || receipt.listing().isBlank()) {
+      return false;
+    }
+    Listing listing = JSON.readValue(receipt.listing(), Listing.class);
+    return listVersion.equals(listing.version())
+        && listing.ids().contains(shop)
+        && listing.window() != null
+        && listing.window().shown() != null
+        && offerDigest(offers).equals(listing.window().shown().get(shop));
+  }
 
   // 只绑定曾展示的券序及公开条款，重新读取价格、规则与资格，不在会话中存券详情。
   private static String offerDigest(List<Offer> offers) {
@@ -126,8 +176,10 @@ public class ShopConversation {
       Double distanceMeters,
       String reason,
       List<Offer> vouchers,
-      List<NoteReview.Evidence> evidence) {
-    static Card from(Item item, List<Offer> offers, List<NoteReview.Evidence> evidence) {
+      List<NoteReview.Evidence> evidence,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String hours) {
+    static Card from(
+        Item item, List<Offer> offers, List<NoteReview.Evidence> evidence, String hours) {
       return new Card(
           item.id(),
           item.typeId(),
@@ -141,7 +193,8 @@ public class ShopConversation {
           item.distance(),
           item.reason(),
           offers,
-          evidence);
+          evidence,
+          hours);
     }
   }
 
@@ -153,7 +206,21 @@ public class ShopConversation {
       String text,
       Coverage coverage,
       String best,
-      NoteReview.Coverage notes) {
+      NoteReview.Coverage notes,
+      boolean comparisonEnabled,
+      TurnReply.Comparison comparison) {
+    View(
+        Filters filters,
+        Listing listing,
+        List<Card> cards,
+        String status,
+        String text,
+        Coverage coverage,
+        String best,
+        NoteReview.Coverage notes) {
+      this(filters, listing, cards, status, text, coverage, best, notes, false, null);
+    }
+
     public String conditions() {
       return JSON.writeValueAsString(filters);
     }
@@ -204,7 +271,7 @@ public class ShopConversation {
           cards,
           turn.grants(),
           Instant.now(),
-          filters.values(),
+          VisitPlan.publicFilters(filters),
           listing.version(),
           listing.page(),
           listing.more(),
@@ -216,15 +283,23 @@ public class ShopConversation {
           best,
           coverage,
           null,
-          notes);
+          notes,
+          SearchAlternatives.describe(filters, listing.offered()),
+          comparisonEnabled,
+          comparison);
     }
   }
 
   static String command(String message) {
+    if (ComparisonRequest.parse(message) != null) {
+      return "compare_shops";
+    }
     return switch (message.strip()) {
       case "下一页", "换一批", "再看一页" -> "next";
       case "上一页" -> "previous";
       case "重新查询", "重新查找", "继续刚才推荐的" -> "refresh";
+      case "只放宽距离" -> "accept_radius";
+      case "只提高人均" -> "accept_price";
       default ->
           REFERENCE.matcher(message.strip()).matches()
               ? "reference"
@@ -256,6 +331,12 @@ public class ShopConversation {
           case "location" -> "需要你在授权设置中允许定位，再点重新查询。也可以取消范围，改按商圈找店。";
           case "category" -> "想找哪类店？请补充美食、咖啡等店铺分类。";
           case "radius_limit" -> "目前只支持 1 到 5000 米，请确认新的范围。";
+          case "time_scope" -> "请确认到店时间，例如“今晚九点”或“明天14:30营业”。";
+          case "budget_scope" -> "这是人均上限还是整单预算？请先说明，例如“人均100元以内”。";
+          case "wifi" -> "目前无法核实 Wi-Fi，不能列为已满足。需要保留这项硬条件吗？";
+          case "facility" -> "之前有必须满足的设施要求。请先确认是否取消原要求。";
+          case "feature_limit" -> "一轮最多核对两项环境或设施要求，请说明优先核对哪两项。";
+          case "scene_off" -> "场景功能已关闭，相关条件未核验。请直接指定分类、商圈或人均上限。";
           case "offer_stale" -> "券列表已变化或序号无效，请重新查券并确认要看的券。";
           case "choose_shop" -> "请先选择本轮名单中的一家门店，例如“第二家有依据吗”。";
           case "sort" -> "同时指定了两种第一优先级，请选择先按环境偏好还是先按明确排序。";
@@ -290,10 +371,48 @@ public class ShopConversation {
             : JSON.readValue(turn.listing(), Listing.class);
     String op = plan.outcome();
     boolean replay = op.equals("replay");
+    boolean compare = op.equals("compare_shops");
+    if (compare
+        && (input == null
+            || !turn.sessionId().equals(input.sessionId())
+            || turn.version() != input.expectedVersion()
+            || old.version() == null
+            || !old.version().equals(input.listVersion()))) {
+      return clarify(prior, "stale");
+    }
+    ShopComparison comparison =
+        ShopComparison.prepare(
+            compare ? ComparisonRequest.parse(input.message()) : null,
+            replay ? old.comparison() : null,
+            old.ids(),
+            comparisonEnabled,
+            deadline);
+    if (op.equals("accept_radius") || op.equals("accept_price")) {
+      // begin 已核对本人、会话版本与重复轮次。这里只认该空名单实际提供过的单项选择。
+      if (!alternativesEnabled
+          || old.version() == null
+          || !old.version().equals(input.listVersion())
+          || !turn.sessionId().equals(input.sessionId())
+          || turn.version() != input.expectedVersion()
+          || !old.ids().isEmpty()
+          || old.more()
+          || old.page() != 1) {
+        return clarify(prior, "stale");
+      }
+      if (prior.nearby() && (!turn.grants().location() || input.location() == null)) {
+        return clarify(prior, "location");
+      }
+      String field =
+          op.equals("accept_radius") ? SearchAlternatives.RADIUS : SearchAlternatives.PRICE;
+      plan = SearchAlternatives.choose(prior, field, old.offered());
+      if (plan == null) {
+        return clarify(prior, "stale");
+      }
+    }
     if (replay && old.note() != null) {
       return clarify(prior, old.note());
     }
-    if (op.equals("radius_limit")) {
+    if (op.equals("radius_limit") || op.equals("time_scope") || op.equals("budget_scope")) {
       return clarify(prior, op);
     }
     if (op.equals("unsupported")) {
@@ -308,7 +427,7 @@ public class ShopConversation {
     if (request != null && old.version() == null) {
       return clarify(prior, request.mode().equals("amount") ? "total" : "target");
     }
-    boolean bound = next || previous || select || request != null || op.equals("notes");
+    boolean bound = next || previous || select || request != null || op.equals("notes") || compare;
     if (bound
         && (old.version() == null
             || !old.version().equals(input.listVersion())
@@ -327,24 +446,48 @@ public class ShopConversation {
         && !plan.removals().contains("keyword")) {
       return clarify(prior, "ambiguous");
     }
-    Filters f = plan.apply(prior);
+    if (!plan.allowsFacilityChange(prior, input == null ? null : input.message())) {
+      return clarify(prior, "facility");
+    }
+    VisitPlan visit =
+        VisitPlan.resolve(
+            plan,
+            prior,
+            scenesEnabled,
+            LocalDate.now(ZoneId.of("Asia/Shanghai")),
+            replay || input == null ? "" : input.message());
+    Filters f = visit.filters();
+    if (scenesEnabled
+        && (visit.conflictsWithQuietPeriod()
+            || visit.at() == null
+                && (f.text("visitDay") != null
+                    || prior.text("visitTime") != null
+                        && !plan.removals().contains("visitTime")))) {
+      return clarify(f, "time_scope");
+    }
+    if (f.on("facilityRequired") && (!scenesEnabled || visit.wifi())) {
+      return clarify(f, scenesEnabled ? "wifi" : "scene_off");
+    }
     Map<String, String> prefs = new java.util.HashMap<>();
     if (f.values().get("preferences") instanceof Map<?, ?> values) {
       values.forEach((k, v) -> prefs.put((String) k, (String) v));
+    }
+    if (scenesEnabled && visit.socket()) {
+      prefs.put("socket", f.on("facilityRequired") ? "required" : "prefer");
+      if (prefs.size() > 2) {
+        return clarify(prior, "feature_limit");
+      }
     }
     if (prefs.containsValue("priority")
         && f.text("sort") != null
         && !f.text("sort").equals("default")) {
       return clarify(prior, "sort");
     }
-    String time =
-        (!replay && plan.changes().containsKey("preferences.quiet"))
-            ? NoteQuestion.time(input.message())
-            : "不限时段";
     String period =
-        prefs.containsKey("quiet") && time.equals("不限时段") && old.period() != null
-            ? old.period()
-            : time;
+        visit.period(
+            prefs.containsKey("quiet") && old.period() != null && prior.text("visitTime") == null
+                ? old.period()
+                : "不限时段");
     if (f.nearby() && (!turn.grants().location() || input == null || input.location() == null)) {
       return clarify(f, "location");
     }
@@ -354,7 +497,7 @@ public class ShopConversation {
                 && !f.nearby()
                 && f.text("area") == null
                 && f.number("maxPrice") == null))) {
-      return clarify(f, "category");
+      return clarify(f, !scenesEnabled && visit.requested() ? "scene_off" : "category");
     }
     Location at = f.nearby() ? input.location() : null;
     int page = (bound || replay) ? old.page() + (next ? 1 : previous ? -1 : 0) : 1;
@@ -368,7 +511,7 @@ public class ShopConversation {
     String selected =
         pos >= 0
             ? old.ids().get(pos)
-            : replay || request != null || question != null ? old.selected() : null;
+            : replay || compare || request != null || question != null ? old.selected() : null;
     if (question != null && selected == null) {
       if (old.ids().size() != 1) {
         return clarify(prior, "choose_shop");
@@ -458,18 +601,36 @@ public class ShopConversation {
               offset = -1;
             }
           }
-          Page current =
-              find(user, type, f, at, profile, window, filter || !prefs.isEmpty() ? 20 : f.size());
-          List<Long> candidates = current.items().stream().map(i -> Long.valueOf(i.id())).toList();
+          Query query =
+              query(
+                  type,
+                  f,
+                  at,
+                  profile,
+                  window,
+                  filter || !prefs.isEmpty() || visit.at() != null ? 20 : f.size());
+          Page current = discovery.find(Long.parseLong(user), query);
+          if (comparison != null && current.changed()) {
+            return clarify(f, "stale");
+          }
+          // 营业字段是批量查店返回的登记文本。先按同一窗口筛选，再核券、查笔记和分页。
+          VisitPlan.Screen checkedHours = visit.screen(current.items());
+          List<Long> candidates =
+              checkedHours.shops().stream().map(i -> Long.valueOf(i.id())).toList();
           sink.publish(Stage.CANDIDATES, candidates.size());
           if (target != null && !candidates.contains(Long.valueOf(target))) {
             return clarify(f, "stale");
           }
-          boolean checking = filter || mode != null;
+          Long comparisonBill = comparison == null ? null : comparison.bill();
+          boolean checking = filter || mode != null || comparisonBill != null;
           List<Long> scope =
               !checking
                   ? List.of()
-                  : filter || target == null ? candidates : List.of(Long.valueOf(target));
+                  : filter
+                      ? candidates
+                      : comparisonBill != null
+                          ? comparison.shopIds(candidates)
+                          : target == null ? candidates : List.of(Long.valueOf(target));
           Batch batch;
           if (scope.isEmpty()) {
             batch = new Batch(Map.of(), false);
@@ -485,10 +646,34 @@ public class ShopConversation {
             sink.publish(Stage.CHECKING_VOUCHERS, scope.size());
             batch = vouchers.batch(user, scope, screenBill, (Long) null);
           }
+          // 基础查询本身为空时才有资格试查。券或笔记筛掉门店，不能据此归因于预算或距离。
+          boolean allowOptions =
+              alternativesEnabled
+                  && page == 1
+                  && window == 1
+                  && offset == 0
+                  && current.items().isEmpty()
+                  && !current.changed()
+                  && !current.hasMore()
+                  && !bound
+                  && !visit.incomplete(checkedHours)
+                  && (!screen || screenBill != null);
+          List<String> offered = List.of();
+          if (allowOptions) {
+            if (replay) {
+              offered = old.offered() == null ? List.of() : old.offered();
+            } else {
+              offered =
+                  SearchAlternatives.probe(
+                      f,
+                      deadline,
+                      choice -> discovery.exists(query(type, choice, at, false, 1, 1)));
+            }
+          }
           // 后续仅处理已读快照和远程笔记，不能占用门店或券的本地读取名额。
           release.run();
           List<Item> eligible =
-              current.items().stream()
+              checkedHours.shops().stream()
                   .filter(
                       item ->
                           !filter
@@ -501,7 +686,8 @@ public class ShopConversation {
                                           .getOrDefault(Long.valueOf(item.id()), List.of()))))
                   .toList();
           List<String> base = eligible.stream().map(Item::id).toList();
-          boolean retain = replay || select || inspection != null || request != null && !setScreen;
+          boolean retain =
+              replay || compare || select || inspection != null || request != null && !setScreen;
           if (retain
               && last != null
               && last.base() != null
@@ -547,7 +733,7 @@ public class ShopConversation {
             return clarify(f, "stale");
           }
           int end = Math.min(eligible.size(), offset + f.size());
-          List<Item> display = eligible.subList(offset, end);
+          List<Item> pageItems = eligible.subList(offset, end);
           List<String> ids = all.subList(offset, end);
           if (retain && (current.changed() || !ids.equals(old.ids()))) {
             if (batch.incomplete()) {
@@ -568,8 +754,14 @@ public class ShopConversation {
           }
           String version = retain ? old.version() : turn.requestId();
           boolean more = current.hasMore() || end < eligible.size();
+          Location origin = input != null && turn.grants().location() ? input.location() : null;
+          List<Item> display =
+              comparison == null
+                  ? pageItems
+                  : pageItems.stream().map(item -> item.located(origin)).toList();
           Map<String, String> shown = new java.util.LinkedHashMap<>();
-          if (!batch.incomplete()) {
+          // 仅用于估算的单券不会成为卡片券序、本人持券或下一轮选券的来源。
+          if (!batch.incomplete() && (comparisonBill == null || filter)) {
             for (String id : ids) {
               var visible = batch.byShop().get(Long.valueOf(id));
               if (visible != null && !visible.isEmpty()) {
@@ -607,13 +799,17 @@ public class ShopConversation {
               display.stream()
                   .map(
                       i -> {
-                        List<Offer> offers = batch.byShop().get(Long.valueOf(i.id()));
+                        List<Offer> offers =
+                            comparisonBill != null && !filter
+                                ? null
+                                : batch.byShop().get(Long.valueOf(i.id()));
                         return Card.from(
                             i,
                             batch.incomplete() && offers != null && offers.isEmpty()
                                 ? null
                                 : offers,
-                            visible == null ? null : visible.byShop().get(i.id()));
+                            visible == null ? null : visible.byShop().get(i.id()),
+                            visit.hours(i));
                       })
                   .toList();
           Coverage coverage =
@@ -637,6 +833,7 @@ public class ShopConversation {
           String best = null;
           String text;
           String status = "ok";
+          ShopComparison.Result compared = null;
           if (mode != null && target != null) {
             List<Offer> offers = batch.byShop().getOrDefault(Long.valueOf(target), List.of());
             String chosen = null;
@@ -678,6 +875,12 @@ public class ShopConversation {
             text = answer.text();
             status = answer.status();
             focus = answer.focus();
+          } else if (comparison != null) {
+            compared =
+                comparison.evaluate(
+                    display, batch, notes, prefs, period, turn.requestId(), deadline, sink);
+            text = compared.text();
+            status = compared.partial() ? "partial" : "ok";
           } else if (target != null) {
             int n = ids.indexOf(target);
             Card card = cards.get(n);
@@ -693,9 +896,11 @@ public class ShopConversation {
             status = "clarify";
           } else if (cards.isEmpty()) {
             text =
-                reviewed != null
-                    ? "本页暂未确认有符合全部条件的门店。"
-                    : more ? "本页没有匹配的门店，可以继续翻页。" : "按当前条件没有找到匹配的门店。";
+                more
+                    ? "本页没有已确认匹配的门店，可以继续翻页。"
+                    : reviewed != null && !current.items().isEmpty()
+                        ? "本页暂未确认有符合全部条件的门店。"
+                        : page > 1 ? "本页没有匹配的门店。" : "按当前条件没有找到匹配的门店。";
             status = more ? "partial" : "empty";
           } else {
             text = "第" + page + "页，共展示" + cards.size() + "家。";
@@ -730,18 +935,34 @@ public class ShopConversation {
             text += "环境偏好待核验。";
           }
           if (current.changed()) {
-            text += "部分门店信息已变化，已移除。";
+            if (cards.isEmpty()) {
+              text = "门店信息已变化，暂时无法确认本页结果，请重新查询。";
+            } else {
+              text += "部分门店信息已变化，已移除。";
+            }
           }
           if (uncertain && filter) {
             text += "部分券条件无法核实。";
           }
+          if (visit.requested() && mode == null && question == null && target == null) {
+            if (cards.isEmpty() && checkedHours.unknown() > 0) {
+              text = "暂未确认有符合营业条件的门店。" + (more ? "可继续翻页。" : "");
+            }
+            text += visit.explain(checkedHours);
+          }
           if ((uncertain
+                  || visit.incomplete(checkedHours)
                   || pending
                   || current.changed()
                   || visible != null && visible.coverage().degraded())
               && !status.equals("refused")
               && !status.equals("clarify")) {
             status = "partial";
+          }
+          if (allowOptions && status.equals("empty")) {
+            text += SearchAlternatives.explanation(f, offered);
+          } else {
+            offered = List.of();
           }
           Listing list =
               new Listing(
@@ -756,7 +977,9 @@ public class ShopConversation {
                   period,
                   inspection,
                   reviewed == null ? null : reviewed.references(),
-                  single == null ? null : single.references());
+                  single == null ? null : single.references(),
+                  offered.isEmpty() ? null : offered,
+                  compared == null ? null : compared.state());
           return new View(
               f,
               list,
@@ -765,7 +988,9 @@ public class ShopConversation {
               text,
               coverage,
               best,
-              visible == null ? null : visible.coverage());
+              visible == null ? null : visible.coverage(),
+              comparisonEnabled,
+              compared == null ? null : compared.data());
         });
   }
 
@@ -779,25 +1004,23 @@ public class ShopConversation {
     };
   }
 
-  private Page find(
-      String user, Long type, Filters f, Location at, boolean profile, int page, int size) {
+  private static Query query(
+      Long type, Filters f, Location at, boolean profile, int page, int size) {
     Integer price = f.number("maxPrice");
-    Query query =
-        new Query(
-            type,
-            f.text("keyword"),
-            f.text("area"),
-            price == null ? null : price.longValue(),
-            f.number("minScore"),
-            at == null ? null : f.number("radiusMeters") == null ? 5000 : f.number("radiusMeters"),
-            f.text("sort"),
-            at == null ? null : at.x(),
-            at == null ? null : at.y(),
-            f.on("recommend"),
-            profile,
-            page,
-            size);
-    return discovery.find(Long.parseLong(user), query);
+    return new Query(
+        type,
+        f.text("keyword"),
+        f.text("area"),
+        price == null ? null : price.longValue(),
+        f.number("minScore"),
+        at == null ? null : f.number("radiusMeters") == null ? 5000 : f.number("radiusMeters"),
+        f.text("sort"),
+        at == null ? null : at.x(),
+        at == null ? null : at.y(),
+        f.on("recommend"),
+        profile,
+        page,
+        size);
   }
 
   private static String filterMessage(String need) {

@@ -1,6 +1,7 @@
 package com.citylens.agent.tools;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.citylens.agent.checkout.CheckoutPolicy;
 import com.citylens.agent.dto.TurnFailure;
 import com.citylens.agent.tools.VoucherRules.Admission;
 import com.citylens.agent.tools.VoucherRules.Usage;
@@ -34,15 +35,26 @@ public class VoucherTools {
   private final IVoucherService vouchers;
   private final IVoucherOrderService orders;
   private final Clock clock;
+  private final CheckoutPolicy checkout;
   private static final long MAX_CENTS = 9_007_199_254_740_991L;
   private static final int MAX_PRIVATE_VOUCHERS = 20;
 
   @Autowired
+  VoucherTools(IVoucherService vouchers, IVoucherOrderService orders, CheckoutPolicy checkout) {
+    this(vouchers, orders, Clock.systemDefaultZone(), checkout);
+  }
+
   public VoucherTools(IVoucherService vouchers, IVoucherOrderService orders) {
     this(vouchers, orders, Clock.systemDefaultZone());
   }
 
   public VoucherTools(IVoucherService vouchers, IVoucherOrderService orders, Clock clock) {
+    this(vouchers, orders, clock, null);
+  }
+
+  private VoucherTools(
+      IVoucherService vouchers, IVoucherOrderService orders, Clock clock, CheckoutPolicy checkout) {
+    this.checkout = checkout;
     this.vouchers = vouchers;
     this.orders = orders;
     this.clock = clock;
@@ -67,13 +79,89 @@ public class VoucherTools {
       Long spendCents,
       Long savingCents,
       String rulesVersion,
-      Instant asOf) {}
+      Instant asOf,
+      Boolean checkoutEnabled) {
+    public Offer(
+        String id,
+        String shopId,
+        String title,
+        String rules,
+        String kind,
+        Long payCents,
+        Long faceCents,
+        String admission,
+        String admissionReason,
+        String applicability,
+        String useReason,
+        String ownership,
+        Long historicalCents,
+        Long topUpCents,
+        Long spendCents,
+        Long savingCents,
+        String rulesVersion,
+        Instant asOf) {
+      this(
+          id,
+          shopId,
+          title,
+          rules,
+          kind,
+          payCents,
+          faceCents,
+          admission,
+          admissionReason,
+          applicability,
+          useReason,
+          ownership,
+          historicalCents,
+          topUpCents,
+          spendCents,
+          savingCents,
+          rulesVersion,
+          asOf,
+          null);
+    }
+  }
 
   public record Batch(Map<Long, List<Offer>> byShop, boolean incomplete) {
     public Batch {
       Map<Long, List<Offer>> copy = new LinkedHashMap<>();
       byShop.forEach((id, offers) -> copy.put(id, List.copyOf(offers)));
       byShop = Collections.unmodifiableMap(copy);
+    }
+
+    /** 在同次查询上比较同一整单，原名单用于当餐筛选的金额和卡片保持不变。 */
+    public List<Offer> publicQuotes(long shopId, long bill) {
+      if (incomplete || bill <= 0 || bill > MAX_CENTS) {
+        return List.of();
+      }
+      return byShop.getOrDefault(shopId, List.of()).stream()
+          .filter(
+              o -> Long.toString(shopId).equals(o.shopId()) && "unchecked".equals(o.ownership()))
+          .map(
+              o -> {
+                Usage use = VoucherRules.publicQuote(o, shopId, bill);
+                return new Offer(
+                    o.id(),
+                    o.shopId(),
+                    o.title(),
+                    o.rules(),
+                    o.kind(),
+                    o.payCents(),
+                    o.faceCents(),
+                    o.admission(),
+                    o.admissionReason(),
+                    use.state(),
+                    use.reason(),
+                    "unchecked",
+                    null,
+                    use.topUp(),
+                    use.spend(),
+                    use.saving(),
+                    use.version(),
+                    o.asOf());
+              })
+          .toList();
     }
 
     /** 名单按原筛选金额和本批公开证据复核，单店追问的持券情况及新账单不改变筛选条件。 */
@@ -181,7 +269,13 @@ public class VoucherTools {
               use.spend(),
               use.saving(),
               use.version(),
-              asOf);
+              asOf,
+              checkout != null
+                      && checkout.visible(user, v.getPayValue())
+                      && "open".equals(gate.state())
+                      && VoucherRules.checkoutVersion(v, asOf) != null
+                  ? Boolean.TRUE
+                  : null);
       byShop.get(v.getShopId()).add(offer);
     }
     return new Batch(byShop, incomplete);

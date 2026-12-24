@@ -12,7 +12,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /** 只解释一次批查的证据。活动准入与用券规则是两件事。 */
-final class VoucherRules {
+public final class VoucherRules {
   private VoucherRules() {}
 
   record Admission(String state, String reason) {}
@@ -124,6 +124,28 @@ final class VoucherRules {
         && bill >= rule.minimum();
   }
 
+  /** 只允许准确命中已核对的普通券，购买不代表满足某笔消费的使用门槛。 */
+  public static String checkoutVersion(Voucher voucher, Instant now) {
+    if (voucher == null
+        || voucher.getId() == null
+        || voucher.getShopId() == null
+        || !Integer.valueOf(0).equals(voucher.getType())
+        || !Integer.valueOf(1).equals(voucher.getStatus())) {
+      return null;
+    }
+    Rule rule = RULES.get(voucher.getId().toString());
+    return rule != null
+            && !rule.expired(now)
+            && rule.matches(
+                voucher.getShopId(),
+                voucher.getTitle(),
+                voucher.getPayValue(),
+                voucher.getActualValue(),
+                voucher.getRules())
+        ? VERSION
+        : null;
+  }
+
   static Usage usage(
       Voucher v, Admission gate, String ownership, VoucherOrder held, Long bill, Instant asOf) {
     Rule rule = RULES.get(v.getId().toString());
@@ -137,6 +159,31 @@ final class VoucherRules {
     if (inWallet && !rule.matchesHeld(held)) {
       return new Usage("unknown", "持有券的规则快照不完整或已变化，请核对券包", null);
     }
+    return quote(rule, gate, ownership, bill, asOf);
+  }
+
+  /** 对比仅复用本轮公开批次。同一张券按新账单重算，不携带历史买入价或本人持券状态。 */
+  static Usage publicQuote(VoucherTools.Offer offer, long shop, long bill) {
+    Rule rule = RULES.get(offer.id());
+    if (rule == null
+        || !"ordinary".equals(offer.kind())
+        || !"unchecked".equals(offer.ownership())
+        || !Long.toString(shop).equals(offer.shopId())
+        || offer.asOf() == null
+        || !VERSION.equals(offer.rulesVersion())
+        || !rule.matches(shop, offer.title(), offer.payCents(), offer.faceCents(), offer.rules())) {
+      return new Usage("unknown", "没有一致的结构化规则", null);
+    }
+    return quote(
+        rule,
+        new Admission(offer.admission(), offer.admissionReason()),
+        "unchecked",
+        bill,
+        offer.asOf());
+  }
+
+  private static Usage quote(Rule rule, Admission gate, String ownership, Long bill, Instant asOf) {
+    boolean inWallet = ownership.equals("held");
     if (rule.expired(asOf)) {
       return new Usage("no", "已过使用期限", VERSION);
     }

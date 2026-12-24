@@ -30,6 +30,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.redisson.api.RLock;
@@ -40,6 +41,8 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 // MyBatis-Plus 3.5.17 将 ServiceImpl 移到 spring.service 包，继续复用原有的 Mapper 和事务支持。
@@ -275,42 +278,67 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
                 || !VoucherType.ORDINARY.matches(voucher.getType())) {
               return Result.fail("普通券不存在或已下架");
             }
-            VoucherOrder existing =
-                query()
-                    .eq("user_id", userId)
-                    .eq("voucher_id", voucherId)
-                    .ne("status", OrderStatus.CANCELLED.getCode())
-                    .orderByDesc("create_time")
-                    .last("LIMIT 1")
-                    .one();
-            if (existing != null) {
-              return Result.ok(existing.getId());
-            }
-            VoucherOrder order = new VoucherOrder();
-            order.setId(redisIdWorker.nextId("order"));
-            order.setUserId(userId);
-            order.setVoucherId(voucherId);
-            snapshot(order, voucher);
-            // 免费券直接领取；付费券只创建待支付订单，不能冒充支付成功。
-            OrderStatus initial = initialOrderStatus(voucher);
-            order.setStatus(initial.getCode());
-            if (!save(order)) {
-              return Result.fail("创建订单失败");
-            }
-            // 创建前没有上一状态，用 null 表达。免费券的 PAID 表示已领取，不补造支付流水。
-            // 再次点击返回已有订单时不会走到这里，也不会重复登记创建事件。
-            transitions.record(
-                order.getId(),
-                null,
-                initial,
-                initial == OrderStatus.PAID ? "免费普通券直接领取" : "普通券建单，等待支付",
-                "create:" + order.getId());
-            lifecycle.registerOrderCreatedEventAndDeadline(order.getId());
-            return Result.ok(order.getId());
+            Placement placed = writeOrdinary(userId, voucher);
+            return placed == null ? Result.fail("创建订单失败") : Result.ok(placed.orderId());
           });
     } finally {
       lock.unlock();
     }
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public Placement placeOrdinaryInSlot(Long voucherId, Predicate<Voucher> eligible) {
+    Long userId = UserHolder.getUser().getId();
+    if (!redissonClient.getLock("lock:order:ordinary:" + userId).isHeldByCurrentThread()
+        || baseMapper.lockOrdinarySlot(userId, voucherId).size() != 1) {
+      throw new IllegalStateException("普通券事务缺少本人锁或占位行");
+    }
+    Voucher voucher =
+        voucherService.lambdaQuery().eq(Voucher::getId, voucherId).last("FOR UPDATE").one();
+    if (voucher == null
+        || !Integer.valueOf(1).equals(voucher.getStatus())
+        || !VoucherType.ORDINARY.matches(voucher.getType())
+        || !eligible.test(voucher)) {
+      return null;
+    }
+    return writeOrdinary(userId, voucher);
+  }
+
+  private Placement writeOrdinary(Long userId, Voucher voucher) {
+    Long voucherId = voucher.getId();
+    VoucherOrder existing =
+        query()
+            .eq("user_id", userId)
+            .eq("voucher_id", voucherId)
+            .ne("status", OrderStatus.CANCELLED.getCode())
+            .orderByDesc("create_time")
+            .last("LIMIT 1")
+            .one();
+    if (existing != null) {
+      return new Placement(existing.getId(), false);
+    }
+    VoucherOrder order = new VoucherOrder();
+    order.setId(redisIdWorker.nextId("order"));
+    order.setUserId(userId);
+    order.setVoucherId(voucherId);
+    snapshot(order, voucher);
+    // 免费券直接领取；付费券只创建待支付订单，不能冒充支付成功。
+    OrderStatus initial = initialOrderStatus(voucher);
+    order.setStatus(initial.getCode());
+    if (!save(order)) {
+      return null;
+    }
+    // 创建前没有上一状态，用 null 表达。免费券的 PAID 表示已领取，不补造支付流水。
+    // 再次点击返回已有订单时不会走到这里，也不会重复登记创建事件。
+    transitions.record(
+        order.getId(),
+        null,
+        initial,
+        initial == OrderStatus.PAID ? "免费普通券直接领取" : "普通券建单，等待支付",
+        "create:" + order.getId());
+    lifecycle.registerOrderCreatedEventAndDeadline(order.getId());
+    return new Placement(order.getId(), true);
   }
 
   @Override

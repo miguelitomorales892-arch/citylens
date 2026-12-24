@@ -9,6 +9,9 @@
 !app/api/v2/openapi.json
 !app/core/__init__.py
 !app/core/http.py
+!app/consumers/__init__.py
+!app/consumers/note_index.py
+!app/consumers/vectors.py
 !app/schemas/__init__.py
 !app/schemas/protocol.py
 !app/schemas/discovery.py
@@ -33,7 +36,10 @@
 !app/prompts/discovery.py
 !tests/model/test_category.py
 !tests/model/test_discovery.py
+!tests/model/test_discovery_v12.py
 !tests/model/test_notes.py
+!tests/model/test_note_benchmark.py
+!tests/model/test_note_delta.py
 !tests/model/test_rag_capacity.py
 !tests/model/simulator.py
 !tests/contract/test_protocol.py

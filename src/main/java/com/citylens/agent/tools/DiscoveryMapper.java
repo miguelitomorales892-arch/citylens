@@ -118,6 +118,11 @@ public interface DiscoveryMapper {
   @Options(timeout = 2)
   long count(@Param("q") Query query, @Param("bounds") Bounds bounds);
 
+  // 与正式查询共用资格和距离边界。试查不排序、不计数、不读取详情。
+  @Select({"<script>SELECT EXISTS(SELECT 1", FROM, "LIMIT 1)</script>"})
+  @Options(timeout = 1)
+  boolean exists(@Param("q") Query query, @Param("bounds") Bounds bounds);
+
   @Select({
     "<script>",
     "SELECT",

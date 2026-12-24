@@ -34,9 +34,13 @@ export function vouchersFor(card) {
       throw Error("Invalid voucher reference");
     }
     const time = Date.parse(v.asOf);
+    const checkoutEnabled = v.checkoutEnabled === true && v.kind === "ordinary" && v.admission === "open"
+      && Number.isSafeInteger(v.payCents) && v.payCents >= 0 && Number.isSafeInteger(v.faceCents)
+      && v.faceCents > 0 && v.faceCents >= v.payCents && !!text(v.title) && Number.isFinite(time);
     const priced = v.applicability === "yes" && v.spendCents != null && v.topUpCents != null;
     return {
       id: String(v.id), title: text(v.title) || "优惠券", kind: label(kinds, v.kind),
+      checkoutEnabled, payCents: v.payCents, faceCents: v.faceCents,
       rules: text(v.rules), version: text(v.rulesVersion), time: Number.isFinite(time) ? checkedAt.format(time) : "",
       price: v.payCents === 0 ? "免费领" : yuan(v.payCents), face: yuan(v.faceCents),
       gate: label(admission, v.admission), gateNote: text(v.admissionReason),
@@ -85,6 +89,7 @@ export const GuideVouchers = {
   },
   data: () => ({ amount: "" }),
   computed: {
+    hasCheckout() { return this.shop.vouchers?.some(v => v.checkoutEnabled); },
     validAmount() {
       return /^(?:0|[1-9]\d{0,5})(?:\.\d{1,2})?$/.test(this.amount) && /[1-9]/.test(this.amount);
     },
@@ -129,8 +134,13 @@ export const GuideVouchers = {
             <a :href="v.url" :aria-label="'去原页查看' + v.title">去原页查看<i class="el-icon-arrow-right" aria-hidden="true"></i></a>
             <button @click="$emit('action', {type:'diagnose_voucher', voucherId:v.id})">查这张券的进度</button>
           </div>
+          <button v-if="v.checkoutEnabled" type="button" class="cl-guide-checkout-start"
+            @click="$emit('checkout', { shop, voucher:v })">
+            {{ v.payCents ? '核对购买' : '核对免费领取' }}
+          </button>
         </article>
-        <p class="cl-guide-source">仅提供查询和估算，领取与购买请到原页确认。</p>
+        <p v-if="hasCheckout" class="cl-guide-source">仅限测试账号。请在独立卡片上确认普通券，付款请到原站。</p>
+        <p v-else class="cl-guide-source">仅提供查询和估算，领取与购买请到原页确认。</p>
         <div class="cl-guide-pages">
           <button @click="ask('现在能抢吗')">现在能抢吗</button>
           <button @click="ask('我有券吗')">我有吗</button>

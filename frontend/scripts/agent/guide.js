@@ -2,12 +2,16 @@ import { createApi } from "../api.js";
 import { readLocation } from "../shop-recommendations.js";
 import { GuideShops, readShops } from "./shops.js";
 import { GuideDiagnosis, readDiagnosis } from "./diagnosis.js";
+import { createCheckout, GuideCheckout } from "./checkout.js";
 
 const suggestion = "看看有哪些店铺分类";
 const food = "找美食，评分至少4.5，人均100以内";
+const dinner = "今晚九点还能吃饭，最好安静";
 const nearby = "附近500米美食，评分至少4.5，人均120以内";
 const personalized = "按我的偏好推荐";
-const shortcuts = [suggestion, food, nearby, personalized, "第二家在哪里", "下一页", "上一页", "重新查询"];
+const adjustments = { radiusMeters: "只放宽距离", maxPrice: "只提高人均" };
+const shortcuts = [suggestion, food, dinner, nearby, personalized, "第二家在哪里", "下一页", "上一页", "重新查询",
+  ...Object.values(adjustments)];
 const labels = Object.freeze({
   ok: "已完成", partial: "部分结果", empty: "暂无结果", clarify: "需要补充",
   unavailable: "暂时不可用", refused: "无法代办", expired: "对话已失效",
@@ -46,7 +50,7 @@ function state() {
     reply: "", cards: [], checked: "", orders: [], choosing: false, settings: false,
     grants: emptyGrants(), canClear: false, canCheck: false, shops: null,
     search: false, locateFailed: false, listVersion: null, needsPoint: false,
-    diagnosis: null, checking: false, selectedOrder: false,
+    diagnosis: null, checking: false, selectedOrder: false, checkout: null, hasReceipt: false,
   };
 }
 
@@ -60,6 +64,7 @@ function mount(progressEnabled) {
   let owner = null, request = null, monitor = null;
   let context = null, pending = null, generation = 0;
   const api = createApi({ tokenProvider: session, onUnauthorized: () => {} });
+  const checkout = createCheckout(session, vm => vm.logged && visible(vm));
   const host = document.createElement("div");
   document.body.append(host);
 
@@ -68,12 +73,13 @@ function mount(progressEnabled) {
     request?.abort();
     request = null;
   }
-  function forget(vm) {
+  function forget(vm, keepReceipt = false) {
     stop();
-    owner = null;
+    checkout.reset(vm, !keepReceipt);
+    if (!vm.hasReceipt) owner = null;
     context = null;
     pending = null;
-    Object.assign(vm, state());
+    Object.assign(vm, state(), { hasReceipt: vm.hasReceipt });
   }
   function changed(vm) {
     if (owner === session()) return false;
@@ -81,12 +87,16 @@ function mount(progressEnabled) {
     vm.$refs.panel.close();
     return true;
   }
+  function visible(vm) {
+    return vm.$refs.panel.open && !document.hidden && !changed(vm);
+  }
   function current(vm, stamp) {
-    return stamp === generation && vm.$refs.panel.open && !document.hidden && !changed(vm);
+    return stamp === generation && visible(vm);
   }
   function cancelOnLeave() {
     clearInterval(monitor);
-    forget(guide);
+    // 离开时清除草稿和本人展示。已确认但回包未到，保留同一登录下的补查入口。
+    forget(guide, true);
     guide.$refs.panel.close();
   }
   function hideReplies(vm) {
@@ -101,7 +111,7 @@ function mount(progressEnabled) {
   function expire(vm, text) {
     pending = null;
     context = null;
-    Object.assign(vm, state(), { logged: true, view: "expired", reply: text });
+    Object.assign(vm, state(), { logged: true, view: "expired", reply: text, hasReceipt: vm.hasReceipt });
   }
   function error(vm, failure, privateTurn = false) {
     if (failure.authUnavailable) return unavailable(vm, failure.message);
@@ -134,7 +144,7 @@ function mount(progressEnabled) {
         || data.status === "expired" || typeof data.text !== "string") throw Error("Invalid result");
     if (turn.type === "clear" && data.status === "ok") {
       context = pending = null;
-      Object.assign(vm, state(), { logged: true, reply: "对话已清空。" });
+      Object.assign(vm, state(), { logged: true, reply: "对话已清空。", hasReceipt: vm.hasReceipt });
       return true;
     }
     if (!data.sessionId || !Number.isInteger(data.version) || data.version < 0
@@ -157,7 +167,8 @@ function mount(progressEnabled) {
     }
     vm.needsPoint = !!(data.filters?.radiusMeters || data.filters?.sort === "distance"
       || (changing && vm.needsPoint));
-    Object.assign(vm, { view: data.status, reply: data.text, cards, grants,
+    const reply = shops?.invalidComparison ? "这次对比未能核实，请从本页重新选择门店。" : data.text;
+    Object.assign(vm, { view: data.status, reply, cards, grants,
       shops, canClear: true, canCheck: false, checked: verifiedTime(data.asOf),
       diagnosis, checking: !!diagnosis, selectedOrder: turn.type === "select_order" && data.status === "ok" });
     if (turn.source) vm.$nextTick(() => vm.$refs.body?.querySelector("#cl-guide-source")?.focus());
@@ -167,7 +178,7 @@ function mount(progressEnabled) {
   async function submit(vm, payload, source) {
     const action = payload?.action;
     const interrupt = action?.type === "clear" || action?.type === "revoke";
-    if (!vm.logged || changed(vm) || (!interrupt && vm.busy) || (!payload && !pending)) return;
+    if (!vm.logged || changed(vm) || vm.checkout || (!interrupt && vm.busy) || (!payload && !pending)) return;
     const clearing = action?.type === "clear";
     if (clearing && pending?.type === "clear" && vm.busy) return;
     const interrupted = clearing ? pending : null;
@@ -187,8 +198,12 @@ function mount(progressEnabled) {
       if (vm.listVersion) envelope.listVersion = vm.listVersion;
       // 仅判断本次是否需要读取定位。具体筛选条件及授权始终由 Java 校验。
       turn.private = /订单|回执|受理|请求|付款|支付|退款|扣[了款钱]|抢[券到]|买过|核销|券号|券(?:编号|ID)?[：: ]*\d|这次抢|领到|重试|查询进度|刷新进度|到账|建单|下单/.test(payload.message);
-      const skip = turn.private || payload.message === suggestion || /取消(?:距离|范围|半径)|不限(?:距离|范围|半径)|不看附近/.test(payload.message);
-      turn.locate = !skip && (vm.needsPoint || /附近|周边|周围|就近|距离|离我|定位|\d\s*(?:公|千)?米/.test(payload.message));
+      const skip = turn.private || payload.message === suggestion
+        || /取消(?:距离|范围|半径)(?!锁定)|不限(?:距离|范围|半径)|不看附近/.test(payload.message);
+      const comparing = vm.shops?.comparisonEnabled
+        && (payload.message.replace(/\s/g, "").match(/第[0-9一二三四五六七八九十]{1,3}家/g)?.length ?? 0) >= 2;
+      turn.locate = !skip && (vm.needsPoint || comparing
+        || /附近|周边|周围|就近|距离|离我|定位|\d\s*(?:公|千)?米/.test(payload.message));
     }
     pending = turn;
     hideReplies(vm);
@@ -207,6 +222,12 @@ function mount(progressEnabled) {
           vm.reply = "";
           if (point && vm.grants.location) envelope.location = point;
           else vm.locateFailed = true;
+          if (vm.locateFailed && Object.values(adjustments).includes(payload.message)) {
+            pending = null;
+            vm.view = "clarify";
+            vm.reply = "未调整条件。重新确认位置后，请按原条件查询。";
+            return;
+          }
         }
         try {
           const submitted = api("/agent/turns", { method: "POST", signal, body: envelope, quiet: true });
@@ -260,7 +281,7 @@ function mount(progressEnabled) {
   }
 
   async function loadOrders(vm) {
-    if (!vm.logged || vm.busy || pending || changed(vm)) return;
+    if (!vm.logged || vm.busy || vm.checkout || pending || changed(vm)) return;
     stop();
     const stamp = generation;
     request = new AbortController();
@@ -288,11 +309,11 @@ function mount(progressEnabled) {
 
   const guide = new Vue({
     el: host,
-    components: { GuideShops, GuideDiagnosis },
+    components: { GuideShops, GuideDiagnosis, GuideCheckout },
     data: state,
     computed: {
       label() { return labels[this.view] || ""; },
-      locked() { return this.busy || this.canCheck; },
+      locked() { return this.busy || this.canCheck || !!this.checkout; },
       mayAsk() { return !this.locked && !!this.draft.trim(); },
     },
     methods: {
@@ -308,6 +329,7 @@ function mount(progressEnabled) {
       },
       close() {
         stop();
+        checkout.reset(this);
         clearInterval(monitor);
         hideReplies(this);
         // 定位期间尚未发出 POST，此时关闭无需补查，也不能丢掉上次已确认的会话。
@@ -317,13 +339,39 @@ function mount(progressEnabled) {
         this.$refs.launch.focus({ preventScroll: true });
       },
       ask() { if (this.mayAsk) submit(this, { message: this.draft.trim() }); },
+      reviewVoucher(selection) { checkout.begin(this, context, selection); },
+      confirmVoucher(card) { checkout.confirm(this, card); },
+      lookupVoucher() { checkout.lookup(this); },
+      dismissVoucher() { checkout.back(this); },
       suggest() { submit(this, { message: suggestion }); },
       request(message) { if (!this.locked) submit(this, { message }); },
+      compare({ source, picks }) {
+        // 勾选只属于眼前这份名单。仍由 Java 解释原序号，不传店号、排名或展示内容。
+        if (this.locked || !source?.comparisonEnabled || source !== this.shops
+            || !this.listVersion || source.listVersion !== this.listVersion
+            || !Array.isArray(picks) || picks.length < 2 || picks.length > 3
+            || new Set(picks).size !== picks.length
+            || !picks.every(n => Number.isInteger(n) && n >= 1 && n <= source.rows.length)) return;
+        const names = picks.map(n => "第" + n + "家");
+        this.request("对比" + names.slice(0, -1).join("、") + "和" + names.at(-1));
+      },
+      adjust(choice) {
+        // 旧按钮在刷新后即使字段相同也无效。只发送固定指令，具体数值由 Java 按本轮版本复核。
+        if (!this.listVersion || this.listVersion !== this.shops?.listVersion
+            || !this.shops.alternatives.includes(choice)) return;
+        this.request(adjustments[choice.field]);
+      },
+      dismissAlternatives() {
+        if (!this.shops) return;
+        this.shops.alternatives = [];
+        this.$nextTick(() => this.$refs.draft?.focus());
+      },
       source({ number, key }) {
         // 只提交当前名单中的序号。不把笔记编号、原文或快照信息发给模型。
         if (!this.locked && this.listVersion) submit(this, { message: "第" + number + "家有依据吗" }, key);
       },
       food() { this.request(food); },
+      dinner() { this.request(dinner); },
       nearby() { this.request(nearby); },
       personalized() { this.request(personalized); },
       action(action) { submit(this, { action }); },
@@ -355,7 +403,7 @@ function mount(progressEnabled) {
             <header>
               <img src="/assets/favicon.svg" alt="" width="29" height="29">
               <h2 id="cl-guide-title">觅城助手</h2>
-              <button v-if="logged" class="cl-guide-settings" aria-label="授权设置"
+              <button v-if="logged && !checkout" class="cl-guide-settings" aria-label="授权设置"
                 aria-controls="cl-guide-permissions" :aria-expanded="String(settings)"
                 @click="settings = !settings">
                 <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor"
@@ -370,13 +418,17 @@ function mount(progressEnabled) {
               </button>
             </header>
             <section v-if="logged" v-show="settings" id="cl-guide-permissions">
-              <p>授权仅用于本次对话。附近找店时，浏览器会将本次位置发给本站。允许个性化后可参考你的兴趣推荐。</p>
+              <p>授权仅用于本次对话。允许定位后，附近找店和门店对比会将本次位置发给本站。允许个性化后可参考你的兴趣推荐。</p>
               <button v-for="(name, scope) in {profile:'个性化', location:'定位'}"
                 :key="scope" :disabled="locked && !grants[scope]" @click="toggle(scope)">
                 {{ grants[scope] ? '撤销' : '允许' }}{{ name }}
               </button>
             </section>
-            <div class="cl-guide-body" ref="body" :data-state="view">
+            <div v-if="checkout" ref="checkout" tabindex="-1" class="cl-guide-body" :data-state="checkout.state">
+              <guide-checkout :card="checkout" @confirm="confirmVoucher" @lookup="lookupVoucher"
+                @back="dismissVoucher"></guide-checkout>
+            </div>
+            <div v-show="!checkout" class="cl-guide-body" ref="body" :data-state="view">
               <template v-if="view === 'welcome'">
                 <div class="cl-guide-scene">
                   <p>杭州 · 探店指南</p>
@@ -384,9 +436,13 @@ function mount(progressEnabled) {
                 </div>
                 <p v-if="reply" class="cl-guide-muted" role="status">{{ reply }}</p>
                 <template v-if="logged">
-                  <p class="cl-guide-intro">说说预算和口味，还能查券、对比花费，或问问晚餐时店里安静吗。</p>
+                  <p class="cl-guide-intro">说说预算、时间和想去的地方，还能查券、对比花费。</p>
                   <button class="cl-guide-suggestion" @click="food">
                     美食 · 4.5 分起 · 人均 100 元内
+                    <i class="el-icon-arrow-right" aria-hidden="true"></i>
+                  </button>
+                  <button class="cl-guide-suggestion" @click="dinner">
+                    今晚九点还能吃饭，最好安静
                     <i class="el-icon-arrow-right" aria-hidden="true"></i>
                   </button>
                   <button class="cl-guide-suggestion" @click="suggest">
@@ -437,7 +493,17 @@ function mount(progressEnabled) {
                   </template>
                 </div>
                 <p v-if="locateFailed" role="status" class="cl-guide-muted">未获取到当前位置。请检查浏览器定位权限，或告诉我想去的商圈。</p>
-                <guide-shops v-if="shops" :result="shops" @ask="request" @action="action" @source="source"></guide-shops>
+                <guide-shops v-if="shops" :result="shops" @ask="request" @action="action"
+                  @source="source" @compare="compare" @checkout="reviewVoucher"></guide-shops>
+                <section v-if="!locked && listVersion && shops && shops.alternatives.length"
+                  class="cl-guide-adjust" aria-labelledby="cl-guide-adjust-title">
+                  <h3 id="cl-guide-adjust-title">只改一项，重新找店</h3>
+                  <button v-for="choice in shops.alternatives" :key="choice.field"
+                    class="cl-guide-suggestion" @click="adjust(choice)">
+                    {{ choice.label }}<i class="el-icon-arrow-right" aria-hidden="true"></i>
+                  </button>
+                  <button class="cl-guide-keep" @click="dismissAlternatives">暂不调整</button>
+                </section>
                 <guide-diagnosis v-if="checking" :result="diagnosis" @action="action"></guide-diagnosis>
                 <div class="cl-guide-pages" v-if="!locked && (!shops || !shops.rows.length)">
                   <button v-if="selectedOrder" @click="request('刚才扣款了吗')">核对这笔订单的付款</button>
@@ -463,7 +529,9 @@ function mount(progressEnabled) {
                 </div>
               </template>
             </div>
-            <footer v-if="logged">
+            <footer v-if="logged && !checkout">
+              <button v-if="hasReceipt" type="button" class="cl-guide-refresh" :disabled="busy"
+                @click="lookupVoucher">普通券结果待核实 · 查询本次结果</button>
               <div class="cl-guide-toolbar">
                 <button :disabled="locked" @click="action({type:'recent_orders'})">查抢券进度</button>
                 <button :disabled="locked || choosing" @click="ordersForMe">选择我的订单</button>

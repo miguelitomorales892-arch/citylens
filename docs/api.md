@@ -158,3 +158,6 @@
 | POST | `/agent/turns` | [提交一轮消息或页面动作](../src/main/java/com/citylens/controller/AgentTurnController.java) |
 | GET | `/agent/turns/{clientTurnId}` | [查询本人轮次进度或最新结果](../src/main/java/com/citylens/controller/AgentTurnController.java) |
 | GET | `/agent/turns/{clientTurnId}/events` | [订阅本人正在执行的轮次，仅推送阶段与候选数量](../src/main/java/com/citylens/controller/AgentTurnController.java) |
+| POST | `/agent/checkout/draft` | [隔离试验，核对本人当前名单上的普通券，生成不占库存的草稿](../src/main/java/com/citylens/controller/AgentCheckoutController.java) |
+| POST | `/agent/checkout/confirm` | [本人点击确认，免费领取或创建待支付订单，默认关闭](../src/main/java/com/citylens/controller/AgentCheckoutController.java) |
+| POST | `/agent/checkout/result` | [按原键查询本人提交结果和当前订单状态](../src/main/java/com/citylens/controller/AgentCheckoutController.java) |

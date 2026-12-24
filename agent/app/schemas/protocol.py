@@ -157,18 +157,27 @@ class DiscoveryFields(TypedDict, total=False):
                            AfterValidator(_different_features)]
     recommend: bool
     personalize: bool
+    lockPrice: bool
+    lockRadius: bool
+    scene: Literal["dinner", "chat", "work", "group"]
+    visitDay: Literal["today", "tomorrow", "special"]
+    visitTime: Annotated[str, Field(pattern=r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$")]
+    facility: Literal["socket", "wifi", "both"]
+    facilityRequired: bool
 
 
 DiscoveryClear = Literal[
     "category", "keyword", "area", "maxPrice", "radiusMeters", "minScore",
     "voucherNeed", "sort", "preferences.quiet", "preferences.privateRoom",
+    "lockPrice", "lockRadius", "scene", "visitDay", "visitTime", "facility",
+    "facility.socket", "facility.wifi",
 ]
 
 
 class DiscoveryDelta(StrictModel):
     intent: Literal["find_shops"]
     set: DiscoveryFields
-    clear: Annotated[list[DiscoveryClear], Field(max_length=10), AfterValidator(_unique)]
+    clear: Annotated[list[DiscoveryClear], Field(max_length=18), AfterValidator(_unique)]
     limit: int = Field(default=3, ge=1, le=MAX_SHOPS, description="Only when explicitly requested.")
 
     @model_validator(mode="after")
@@ -177,6 +186,13 @@ class DiscoveryDelta(StrictModel):
         changed.update(f"preferences.{p.feature}" for p in self.set.get("preferences", []))
         if changed.intersection(self.clear):
             raise ValueError("overlapping set and clear")
+        if "facilityRequired" in changed and "facility" not in changed:
+            raise ValueError("missing facility")
+        if "facility" in changed and any(key.startswith("facility.") for key in self.clear):
+            raise ValueError("overlapping facility change")
+        if (("maxPrice" in self.clear and self.set.get("lockPrice"))
+                or ("radiusMeters" in self.clear and self.set.get("lockRadius"))):
+            raise ValueError("locking a cleared condition")
         if not changed and not self.clear and "limit" not in self.model_fields_set:
             raise ValueError("empty patch")
         if self.set.get("keyword") and self.set.get("category") != KEYWORDS[self.set["keyword"]]:
@@ -190,7 +206,7 @@ class DiscoveryPlan(DiscoveryDelta, Message):
 
 class DiscoveryClarification(Message):
     intent: Literal["clarify"]
-    reason: Literal["unsupported", "radius_limit"]
+    reason: Literal["unsupported", "radius_limit", "budget_scope", "time_scope"]
 
 
 class CategoryPlan(Message):

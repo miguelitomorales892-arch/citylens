@@ -1,10 +1,12 @@
-# CityLens Agent 1.1 · 问问觅城
+# CityLens Agent 1.5 · 问问觅城
 
-[上一版 v1.0.1 说明](https://github.com/miguelitomorales892-arch/citylens/releases/tag/agent-v1.0.1) · [上一版源码](https://github.com/miguelitomorales892-arch/citylens/archive/refs/tags/agent-v1.0.1.zip) · [整站快速开始](../README.md#快速开始)
+[整站快速开始](../README.md#快速开始) · [v1.0.1 说明](https://github.com/miguelitomorales892-arch/citylens/releases/tag/agent-v1.0.1) · [v1.0.1 源码](https://github.com/miguelitomorales892-arch/citylens/archive/refs/tags/agent-v1.0.1.zip)
 
-在觅城首页告诉助手想吃什么、预算多少，再追问某家店的位置、笔记和优惠券。已有订单时，也能核对自己提交的抢券请求走到了哪一步。助手只查询和解释业务记录。领券、下单、支付、核销及退款仍由本人或有权限的人员在对应页面操作。
+在觅城首页告诉助手想去哪里、几点到、人均预算多少。你可以调整条件，选两三家店比较，再核对笔记、优惠券和本人订单。需要等待时，页面会显示[对话进度](#等待时能看到什么)。
 
-[启动与登录](#start) · [试一轮对话](#tour) · [模型与密钥](#models) · [笔记依据](#notes) · [接口与源码](#protocol) · [验证与排错](#checks)
+**默认可用**的找店功能包括 1.2 的条件调整、无结果提示与场景找店，以及 1.3 的多店对比。日常使用时，领券、下单、支付、核销和退款仍在原站相应页面操作。1.4 笔记增量同步和 1.5 普通券确认仅用于隔离环境的合成数据试验，两项默认关闭。
+
+[启动与登录](#start) · [试一轮对话](#tour) · [模型与密钥](#models) · [笔记依据](#notes) · [隔离试验](#isolated) · [接口与源码](#protocol) · [验证与排错](#checks)
 
 <a id="start"></a>
 
@@ -28,7 +30,7 @@ node dev/start.mjs
 docker compose --env-file .env -f dev/docker-compose.yml exec -T redis redis-cli GET login:code:TEST_PHONE
 ```
 
-[整站快速开始](../README.md#快速开始)还介绍了端口设置、依赖服务和启动检查。网站日常的登录、找店、领券和订单页面直接调用 Java。即使 Python 暂时不可用，也可从这些页面继续操作。
+[整站快速开始](../README.md#快速开始)还介绍了端口设置、依赖服务和启动检查。网站日常的登录、找店、领券和订单页面直接调用 Java。Java 启动无需等待 Python 或 Milvus，原站的业务接口也无需助手专用表。助手暂时不可用时，仍可从原站页面完成这些操作。
 
 <a id="tour"></a>
 
@@ -54,6 +56,22 @@ docker compose --env-file .env -f dev/docker-compose.yml exec -T redis redis-cli
 | 第一家有券吗 | 查看该店的在售券。接着问「现在能抢吗」或「我有券吗」 |
 | 整单250元 | 把本次总账单和找店时的人均预算分开。只有规则完整、可核实的单张券才给出明确金额 |
 | 点击「清空对话」，再问「美食，必须有包厢」 | 查看满足硬条件的门店，点击「核对原文」检查具体依据 |
+
+### 按时间找店，决定放宽哪项条件
+
+清空对话后试问「今晚九点还能吃饭，最好安静」。助手按门店登记的营业时段核对到店时间，再用笔记说明环境。换个场景可以问「明天上午十点在咖啡店办公」或「多人聚餐，必须有包厢」。登记时段无法保证当天接单，笔记也无法确认是否还有座位。
+
+如果想保留预算，试问「美食，人均不能超过80元，距离必须在1公里内」，并按提示授权定位。这两项条件都已锁定。若愿意走远些，再说「取消距离锁定」。当基础筛选没有结果且时间足够时，助手会试查单独放宽距离能否找到店，保留人均上限。只有点击建议后，才会按新距离重新查询并核对其他要求。
+
+### 在一页里比较两三家店
+
+勾选 2～3 家门店旁的「对比」，点击「对比已选门店」，也可以直接说「对比第1家和第2家」。查看人均、评分和已授权定位下的直线距离。翻页或改条件后，按新列表重新选择。
+
+| 想知道什么 | 可以怎样问 | 如何看结果 |
+| --- | --- | --- |
+| 聚餐花费 | 第一家和第三家，哪家更适合四人聚餐？ | 按人数与门店人均估算，桌位和包厢需另行确认 |
+| 下午的环境 | 第一家和第三家，下午哪家更安静 | 按门店核对对应时段的笔记，留意评价有冲突或缺少依据的情况 |
+| 同一笔账单能省多少 | 对比第1家和第2家，整单200元，哪家用券更省 | 按同一整单金额估算新购一张券后的支出。人数和人均不能代替账单，规则不足的店会标明无法估价 |
 
 **查看优惠券时**，在售、当前抢券入口开放、本人已持有、这顿饭能使用，是四个不同的问题。入口开放仍可能抢不到。演示库里的自由文本券可能缺少可计算的完整规则，这时请到门店或券包核对。助手不会按猜测计算叠加优惠，也不会替你占库存。
 
@@ -92,7 +110,7 @@ docker compose --env-file .env -f dev/docker-compose.yml up -d --no-deps --force
 
 ## 笔记依据从哪里来
 
-助手只检索[合成笔记快照](../src/main/resources/agent/notes.json)。随附快照日期为 2026-12-22，内容版本为 `s6`，索引版本为 `i6`。用户在网站新发、修改或删除的笔记不会自动同步到这份快照。
+默认检索[合成笔记快照](../src/main/resources/agent/notes.json)。随附快照日期为 2026-12-22，内容版本为 `s6`，索引版本为 `i6`。用户在网站新发、修改或删除的笔记不会自动同步到这份快照。
 
 | 示例问题 | 快照中的原文 | 应怎样理解 |
 | --- | --- | --- |
@@ -110,6 +128,28 @@ docker compose --env-file .env -f dev/docker-compose.yml up -d --no-deps --force
 4. [索引服务](app/rag/index.py)在 Milvus 保存向量和片段定位信息，正文仍来自快照。默认使用 Milvus 2.6.10 的余弦相似度检索。`citylens_notes_local_s6_i6` 和 `citylens_notes_bailian_s6_i6` 分开保存本地与百炼向量。已有集合再次启动时会校验结构、片段、版本和摘要。索引尚未就绪或向量查询失败时，可退回同一快照的关键词检索。快照本身缺失或损坏时，笔记功能可能不可用。
 
 本地向量使用词项与相邻字符的特征哈希，适合验证建库、召回和排名流程。它没有经过语义模型训练，不能用本地示例结果推断在线模型的检索质量。
+
+<a id="isolated"></a>
+
+## 仅限隔离环境的合成数据试验
+
+以下两项功能默认关闭，各自使用独立的扩展表。原站启动、业务数据库迁移和常规对话都无需执行这些建表脚本。
+
+### 1.4 笔记知识库增量同步
+
+默认快照保持不变。隔离试验将[合成笔记清单](deploy/note-sync.sql)与原文核对，只允许已批准、可见、未撤回且作者、门店和内容一致的合成样本进入索引。普通用户发笔记不会自动加入清单。
+
+- [同步任务](../src/main/java/com/citylens/agent/notes/NoteSyncJob.java)用单个后台线程分批处理新增、修改、移店和撤回。可用磁盘不足或近期笔记、门店请求较慢时暂停本轮同步。
+- [增量索引](app/consumers/note_index.py)与默认快照分开。增量写入和检索可分别控制，均默认关闭。[向量检索](app/consumers/vectors.py)使用本地编码和独立集合。向量不可用时只在同一批获准数据中查关键词。
+- 例如一篇写着「店内有独立包厢」的笔记被撤回后，即使后台还没清完旧索引，Java 在展示引用前也会[复核来源与版本](../src/main/java/com/citylens/agent/notes/NoteRegistry.java)。无法核实的旧片段不能继续证明该店有包厢。
+
+### 1.5 普通券确认与交易
+
+只有隔离模拟支付环境里获准的测试账号和核对过的合成普通券才适用。默认不显示确认入口。此功能不参与限时抢券，模型、对话文字和进度推送都不能代替确认点击。
+
+1. 在当前门店的券卡上点「核对免费领取」或「核对购买」。[确认卡](../frontend/scripts/agent/checkout.js)列出店名、券名、售价、面额、使用规则和截止时间。[草稿](deploy/checkout.sql)有效期两分钟，期间不占库存、不建单。
+2. 本人点击确认后，[Java](../src/main/java/com/citylens/agent/checkout/CheckoutService.java)复核登录、当前列表和券的最新条件，再由[原站订单服务](../src/main/java/com/citylens/service/impl/VoucherOrderServiceImpl.java)处理。新领免费券无需扣款，新购付费券只生成待支付订单，付款须另到原站操作。已有订单按当前状态展示。
+3. 提交后如果断网，点「查询本次结果」或到「我的订单」核对。页面只按原键查结果，不会自动重新提交。想在取消后重新购买，需重新选券并核对新草稿。
 
 <a id="protocol"></a>
 
@@ -141,15 +181,20 @@ sequenceDiagram
     J-->>UI: 返回状态、文案及卡片
 ```
 
+<a id="web-api"></a>
+
 ### 浏览器与 Java
 
-[对话接口](../docs/api.md#对话助手)要求登录。网页经 Nginx 使用 `/api` 前缀，Java 控制器路径不含该前缀。浏览器用网站的 `Authorization` 请求头传当前登录令牌，不持有 Python 凭据。
+[助手的 6 个站内接口](../docs/api.md#对话助手)均要求登录，前 3 个处理对话和进度，后 3 个属于[普通券隔离试验](../src/main/java/com/citylens/controller/AgentCheckoutController.java)。网页经 Nginx 使用 `/api` 前缀，Java 控制器路径不含该前缀。浏览器用网站的 `Authorization` 请求头传当前登录令牌，不持有 Python 凭据。
 
 | 方法与站内路径 | 用途 |
 | --- | --- |
 | `POST /api/agent/turns` | 提交一个问题或一个结构化动作，例如允许定位、选择订单或清空会话 |
 | `GET /api/agent/turns/{clientTurnId}` | 仅补查本人这轮的进度或最新结果。网络超时后优先补查，避免重复提交 |
 | `GET /api/agent/turns/{clientTurnId}/events` | 在登录会话内订阅已有轮次。仅发送本次实际执行的阶段和可选候选店数量 |
+| `POST /api/agent/checkout/draft` | 根据本人当前列表中选定的普通券生成确认草稿 |
+| `POST /api/agent/checkout/confirm` | 本人确认后提交草稿，核对是否已有订单。该请求不会发起支付 |
+| `POST /api/agent/checkout/result` | 用本人草稿编号和原幂等键只读补查本次结果与当前订单状态 |
 
 ### 等待时能看到什么
 
@@ -183,8 +228,10 @@ const body = {
 | [Java 控制器](../src/main/java/com/citylens/controller/AgentTurnController.java) → [业务编排](../src/main/java/com/citylens/agent/orchestration/AgentTurnService.java) | 核验输入和轮次，优先处理本人订单与明确的页面动作，再决定是否请求 Python |
 | [公开问句校验](../src/main/java/com/citylens/agent/security/DiscoveryQuestion.java) → [规划器](app/services/planner.py) | `POST /v2/agent/plan` 提取允许的条件变更。LangGraph 负责校验与澄清，未修改的筛选项由 Java 保留 |
 | [门店会话](../src/main/java/com/citylens/agent/orchestration/ShopConversation.java) → [优惠券规则](../src/main/java/com/citylens/agent/tools/VoucherRules.java) | 处理翻页、门店指代和账单金额，区分限时券入口与实际用券条件 |
+| [条件调整](../src/main/java/com/citylens/agent/orchestration/SearchAlternatives.java) · [场景与时间](../src/main/java/com/citylens/agent/orchestration/VisitPlan.java) · [多店对比](../src/main/java/com/citylens/agent/orchestration/ShopComparison.java) | 沿用对话接口，由 Java 核对筛选条件、名单版本和各店可比的数据 |
 | [订单诊断](../src/main/java/com/citylens/agent/diagnosis/OrderDiagnosis.java) → [付款与流水核对](../src/main/java/com/citylens/agent/diagnosis/OrderEvidence.java) | 核验本人记录，区分受理、订单及本地付款证据 |
 | [内部路由](app/api/v2/routes.py) → [检索服务](app/rag/service.py) | `POST /v2/agent/retrieve` 返回片段引用。单店核对还可通过 `POST /v2/agent/evidence` 从已核实的短摘录中选择匿名编号 |
+| [增量接收](app/consumers/note_index.py) | 内部 `POST /v2/agent/index-notes` 只接收隔离试验中由 Java 核对过的合成片段或删除指令。该路由不向浏览器开放，也不列入下方 OpenAPI 文件 |
 | [协议定义](app/schemas/protocol.py) · [OpenAPI 文件](app/api/v2/openapi.json) | 核对字段、枚举、范围和响应关联。文档中的测试样例模式不用于日常问答 |
 
 <a id="checks"></a>
@@ -227,3 +274,5 @@ uv run --no-sync python -B -m pytest -q -p no:cacheprovider tests/contract tests
 ```
 
 [启动测试](tests/model/test_startup.py)验证密钥选择、集合隔离、初始化重试和失败回退。[规划测试](tests/model/test_category.py)覆盖输入限制、超时和本地回退。[笔记测试](tests/model/test_notes.py)覆盖引用范围、集合复用与降级。[并发测试](tests/model/test_rag_capacity.py)检查请求合并、缓存、超时和资源释放。HTTP 回放需另启模拟服务，不在上面的命令中。真实 Milvus 接入可按前面的三步核对。[Java 与前端测试](../README.md#构建与测试)从仓库根目录运行。上述检查不提供持续高负载下的容量结论。
+
+按功能可分别阅读[场景与条件解析](tests/model/test_discovery_v12.py)、[条件调整交互](tests/ui/choices.test.mjs)、[多店对比](tests/ui/compare.test.mjs)、[增量索引](tests/model/test_note_delta.py)和[普通券确认交互](tests/ui/checkout.test.mjs)的测试用例。

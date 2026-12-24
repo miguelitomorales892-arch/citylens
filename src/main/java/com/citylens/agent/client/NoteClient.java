@@ -56,6 +56,53 @@ public class NoteClient implements AutoCloseable {
 
   public record Fragment(String id, String text) {}
 
+  public record Change(
+      String noteId,
+      String shopId,
+      String version,
+      String operation,
+      boolean approved,
+      List<String> fragments) {}
+
+  /** 后台任务只有一个调用线程，不占用在线检索的四个名额。 */
+  public void index(List<Change> notes) {
+    require(
+        origin != null && token.matches("[!-~]{1,512}") && !notes.isEmpty() && notes.size() <= 10);
+    String id = java.util.UUID.randomUUID().toString().replace("-", "");
+    long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+    byte[] body =
+        JSON.writeValueAsBytes(
+            Map.of(
+                "requestId",
+                id,
+                "indexVersion",
+                "i14",
+                "expiresAtMs",
+                System.currentTimeMillis() + 20000,
+                "notes",
+                notes));
+    try {
+      Response response =
+          AgentTransport.post(origin.resolve("/v2/agent/index-notes"), token, body, 20000, end);
+      var root = parse(response, id, 3);
+      var verified = root.path("verified");
+      require(
+          "i14".equals(root.path("indexVersion").stringValue())
+              && verified.isArray()
+              && verified.size() == notes.size());
+      for (int i = 0; i < notes.size(); i++) {
+        var row = verified.get(i);
+        require(
+            row.isObject()
+                && row.size() == 2
+                && notes.get(i).noteId().equals(row.path("noteId").stringValue())
+                && notes.get(i).version().equals(row.path("version").stringValue()));
+      }
+    } catch (java.io.IOException failure) {
+      throw new IllegalStateException("note index unavailable");
+    }
+  }
+
   public Batch retrieve(
       String id, String snapshot, String index, String query, List<String> shops, long deadline) {
     require(!shops.isEmpty() && shops.size() <= 20 && Set.copyOf(shops).size() == shops.size());

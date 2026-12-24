@@ -37,7 +37,10 @@ final class TurnTrace {
     String tools = tools(reply, route);
     int count = candidates(reply);
     String reason = result.equals("unavailable") ? "unavailable" : "none";
-    if (reply.notes() != null && reply.notes().degraded()) {
+    if (reply.notes() != null && reply.notes().degraded()
+        || reply.comparison() != null
+            && reply.comparison().notes() != null
+            && reply.comparison().notes().degraded()) {
       reason = "notes_degraded";
     } else if (result.equals("partial")) {
       reason = "incomplete";
@@ -63,7 +66,10 @@ final class TurnTrace {
     }
     if (reply.coverage() != null || reply.notes() != null || reply.filters() != null) {
       String shops = reply.coverage() != null ? "shops_vouchers" : "shops";
-      return reply.notes() != null ? shops + "_notes" : shops;
+      return reply.notes() != null
+              || reply.comparison() != null && reply.comparison().notes() != null
+          ? shops + "_notes"
+          : shops;
     }
     return route;
   }

@@ -1,7 +1,10 @@
 import { coordinates, ShopMap } from "../shop-map.js";
-import { GuideVouchers, validId, vouchersFor, voucherSummary } from "./vouchers.js";
+import { GuideVouchers, validId, vouchersFor, voucherSummary, yuan } from "./vouchers.js";
 
 const orders = { distance: "距离优先", score: "评分优先", price: "低价优先" };
+const scenes = { dinner: "用餐", chat: "聊天", work: "办公", group: "多人聚餐" };
+const days = { today: "今天", tomorrow: "明天", special: "特殊日期" };
+const facilities = { socket: "插座", wifi: "Wi-Fi", both: "插座和 Wi-Fi" };
 
 function distance(meters) {
   if (!Number.isFinite(meters) || meters < 0) return "";
@@ -12,12 +15,47 @@ function distance(meters) {
 function filters(value = {}) {
   const { category, keyword, area, minScore, maxPrice, radiusMeters, sort, recommend } = value;
   const tags = [category, keyword, area].filter(s => typeof s === "string" && s.trim());
-  if (Number.isFinite(maxPrice)) tags.push("人均 ≤ " + maxPrice + " 元");
+  if (Number.isFinite(maxPrice)) tags.push("人均 ≤ " + maxPrice + " 元" + (value.lockPrice ? " · 已锁定" : ""));
   if (Number.isFinite(minScore)) tags.push("评分 ≥ " + (minScore / 10).toFixed(1));
-  if (Number.isFinite(radiusMeters)) tags.push(radiusMeters + " 米内");
+  if (Number.isFinite(radiusMeters)) tags.push(radiusMeters + " 米内" + (value.lockRadius ? " · 已锁定" : ""));
   if (Object.hasOwn(orders, sort)) tags.push(orders[sort]);
   else if (recommend) tags.push("推荐排序");
+  const hasTime = typeof value.visitTime === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value.visitTime);
+  if (Object.hasOwn(scenes, value.scene)) {
+    let label = scenes[value.scene];
+    if (value.scene === "chat" && value.preferences?.quiet) label = "安静聊天";
+    if (value.scene === "dinner" && hasTime && value.visitTime >= "17:00") label = "晚间用餐";
+    tags.push(label);
+  }
+  if (hasTime) {
+    const day = Object.hasOwn(days, value.visitDay) ? days[value.visitDay] + " " : "";
+    tags.push(day + value.visitTime);
+  }
+  if (Object.hasOwn(facilities, value.facility)) {
+    tags.push((value.facilityRequired ? "要求有" : "想了解") + facilities[value.facility]);
+  }
   return tags;
+}
+
+// 只在可确认的空结果上提供单项选择。不可用的建议不能影响原答复、地图或页码。
+function alternatives(data) {
+  const { alternatives: options, filters: f, listVersion, page, hasMore, status } = data;
+  if (!Array.isArray(options) || !options.length || options.length > 2 || !f || !listVersion
+      || page !== 1 || hasMore !== false || status !== "empty" || data.cards?.length
+      || data.notes?.degraded || data.notes?.eligible || data.coverage?.planned || data.coverage?.hasMorePages
+      || ((f.radiusMeters || f.sort === "distance") && data.grants?.location !== true)) return [];
+  const choices = [];
+  for (const option of options) {
+    const { field, value, label } = option ?? {};
+    const radius = field === "radiusMeters";
+    if ((!radius && field !== "maxPrice") || (radius ? f.lockRadius : f.lockPrice)
+        || choices.some(item => item.field === field)
+        || !Number.isInteger(f[field]) || f[field] < (radius ? 1 : 0)
+        || !Number.isInteger(value) || value <= f[field] || value > (radius ? 5000 : 99999)
+        || typeof label !== "string" || !label.trim()) return [];
+    choices.push({ field, label: label.trim() });
+  }
+  return choices;
 }
 
 function pending({ voucherNeed, preferences } = {}, verified, notes) {
@@ -55,7 +93,12 @@ function evidenceFor(card, notes, selected, source) {
     if (!Object.hasOwn(features, feature) || !Object.hasOwn(verdicts, verdict) || seen.has(feature)
         || !Array.isArray(citations) || citations.length > 5) throw Error("Invalid feature");
     seen.add(feature);
-    const requested = period(time);
+    // 未覆盖的凌晨等时段只能标注未知，不允许挪用其他时间的证据。
+    const unverified = time === "时段待核验";
+    if (unverified && (citations.length || !["unknown", "incomplete"].includes(verdict))) {
+      throw Error("Unexpected evidence outside the requested hours");
+    }
+    const requested = unverified ? [] : period(time);
     const ids = new Set();
     const quotes = citations.map(c => {
       const actual = period(c.period);
@@ -89,7 +132,7 @@ function noteSummary(data) {
     throw Error("Invalid notes coverage");
   }
   const label = scope === "prefer" && planned === 3 ? "先查前三家" : scopes[scope];
-  return { date, label, progress: checked + "/" + planned, eligible,
+  return { date, label, delta: snapshotVersion === "delta14", progress: checked + "/" + planned, eligible,
     method: methods[method], degraded: degraded === true, unfinished: checked < planned };
 }
 
@@ -105,8 +148,55 @@ function toRow(card) {
       ? (scoreTenths / 10).toFixed(1) : "",
     price: Number.isFinite(avgPriceYuan) && avgPriceYuan >= 0 ? avgPriceYuan : null,
     distance: distance(distanceMeters), address: place, reason: typeof reason === "string" ? reason : "",
-    vouchers: vouchersFor(card),
+    hours: typeof card.hours === "string" ? card.hours.trim() : "", vouchers: vouchersFor(card),
   };
+}
+
+// 对照结果只引用已有卡片。门店、券或笔记对不上时隐藏本次对照，保留仍有效的原名单和地图。
+function readComparison(data, rows) {
+  const result = data.comparison;
+  if (!result || !Array.isArray(result.rows) || result.rows.length < 2 || result.rows.length > 3
+      || typeof result.summary !== "string" || !result.summary.trim()
+      || (result.people != null && (!Number.isSafeInteger(result.people) || result.people < 1))
+      || (result.billCents != null && result.billCents <= 0)) return null;
+  const seen = new Set();
+  const offers = new Set();
+  const noteOwners = new Map();
+  function checkSources(shopId, evidence) {
+    for (const item of evidence) {
+      for (const { id } of item.quotes) {
+        if (noteOwners.has(id) && noteOwners.get(id) !== shopId) throw Error("Mixed comparison sources");
+        noteOwners.set(id, shopId);
+      }
+    }
+  }
+  for (const shop of rows) checkSources(shop.id, shop.evidence);
+  const bill = yuan(result.billCents);
+  const notes = noteSummary({ notes: result.notes, status: data.status });
+  const compared = result.rows.map(row => {
+    const { shopId, ordinal, estimatedCents, offer, discount } = row;
+    const shop = rows[ordinal - 1];
+    if (!Number.isInteger(ordinal) || !shop || !validId(shopId) || shop.id !== String(shopId)
+        || seen.has(ordinal) || (estimatedCents != null && !result.people)) throw Error("Invalid comparison");
+    seen.add(ordinal);
+    let voucher = null;
+    if (offer != null) {
+      if (!bill || offer.admission !== "open" || offer.applicability !== "yes" || offer.ownership !== "unchecked"
+          || offers.has(String(offer.id))) throw Error("Invalid comparison offer");
+      [voucher] = vouchersFor({ shopId, vouchers: [offer] });
+      if (!voucher.version || !voucher.time || !voucher.price || !voucher.topUp || !voucher.spend
+          || rows.some(r => r.id !== shop.id && r.vouchers?.some(v => v.id === voucher.id))) {
+        throw Error("Unverified comparison offer");
+      }
+      offers.add(voucher.id);
+    }
+    const evidence = evidenceFor(row, result.notes);
+    checkSources(shop.id, evidence);
+    return { ordinal, shop, estimate: yuan(estimatedCents), offer: voucher,
+      discount: typeof discount === "string" ? discount : "", evidence };
+  });
+  return { rows: compared, notes, bill, people: result.people,
+    summary: data.text?.includes(result.summary) ? "" : result.summary };
 }
 
 export function readShops(data, source) {
@@ -131,7 +221,9 @@ export function readShops(data, source) {
   const tags = filters(data.filters ?? {});
   const notes = noteSummary(data);
   const required = Object.keys(data.filters?.preferences ?? {}).filter(key => data.filters.preferences[key] === "required");
+  if (data.filters?.facilityRequired) required.push(data.filters.facility);
   rows.forEach((row, i) => {
+    if (data.comparison && data.grants?.location !== true) row.distance = "";
     row.evidence = evidenceFor(cards[i], data.notes, selectedShopId, source);
     // 硬条件缺少正面依据时整份名单失效，不能在浏览器删一行后改变引用序号。
     if (data.notes?.scope === "required") {
@@ -150,9 +242,20 @@ export function readShops(data, source) {
       || (need === "orderable" && v.kind === "timed" && v.admission === "open")
       || (need === "applicable" && v.applicability === "yes")));
   if (verified) tags.push(labels[need]);
+  const comparisonEnabled = data.comparisonEnabled === true && rows.length >= 2
+    && ["ok", "partial"].includes(data.status);
+  let comparison = null;
+  if (comparisonEnabled && data.comparison != null) {
+    try {
+      comparison = readComparison(data, rows);
+    } catch {
+      // 不兼容的可选结果不能影响翻页、看地图或单店核验。
+    }
+  }
   return {
     rows, tags, notes, pending: pending(data.filters ?? {}, verified, notes), ...voucherSummary(data, rows),
-    listVersion, page, hasMore: hasMore === true,
+    comparisonEnabled, comparison, invalidComparison: data.comparison != null && !comparison,
+    clientTurnId: data.clientTurnId, listVersion, page, hasMore: hasMore === true, alternatives: alternatives(data),
     selected: selectedShopId == null ? "" : String(selectedShopId),
   };
 }
@@ -181,11 +284,69 @@ const GuideMap = {
     </section>`,
 };
 
+const GuideEvidence = {
+  props: { item: Object, number: Number, reviewable: Boolean },
+  template: `
+    <article class="cl-guide-evidence" :data-verdict="item.verdict">
+      <div><b>{{ item.name }} · {{ item.time }}</b><span>{{ item.label }}</span></div>
+      <blockquote v-for="cite in item.quotes" :key="cite.key"
+        :id="cite.open ? 'cl-guide-source' : null" :tabindex="cite.open ? -1 : null">
+        <p>{{ cite.level }} · {{ cite.time }}</p>
+        <p>{{ cite.text }}</p>
+        <span>笔记 {{ cite.id }} · 第 {{ cite.segment + 1 }} 段</span>
+        <b v-if="cite.open">已复核原文片段</b>
+        <a v-else-if="reviewable" href="#cl-guide-source" :aria-label="'复核第' + number + '家笔记 ' + cite.id + ' 原文'"
+          @click.prevent="$emit('source', { number, key: cite.key })">核对原文</a>
+      </blockquote>
+    </article>`,
+};
+
+const GuideComparison = {
+  components: { GuideEvidence },
+  props: { comparison: { type: Object, required: true } },
+  template: `
+    <section class="cl-guide-comparison" aria-label="门店对比">
+      <h3>门店对比 <span>本页 {{ comparison.rows.length }} 家</span></h3>
+      <p v-if="comparison.summary">{{ comparison.summary }}</p>
+      <p v-if="comparison.people">按 {{ comparison.people }} 人和门店人均估算，不含优惠。</p>
+      <p v-if="comparison.bill" data-private>同一整单 {{ comparison.bill }}，按新购单张券估算，不叠加，未核实本人资格。</p>
+      <p v-if="comparison.notes">依据 {{ comparison.notes.date }} {{ comparison.notes.delta ? "合成增量笔记" : "合成笔记" }}，已核对 {{ comparison.notes.progress }} 家。
+        <template v-if="comparison.notes.degraded">检索已降级。</template>
+      </p>
+      <article v-for="row in comparison.rows" :key="row.shop.id" class="cl-guide-comparison-shop"
+        :data-id="row.shop.id" :data-ordinal="row.ordinal">
+        <h4><span class="cl-guide-number">{{ row.ordinal }}</span>{{ row.shop.name }}</h4>
+        <dl>
+          <div><dt>直线距离</dt><dd>{{ row.shop.distance || '未知' }}</dd></div>
+          <div><dt>评分</dt><dd>{{ row.shop.score || '未知' }}</dd></div>
+          <div><dt>人均</dt><dd>{{ row.shop.price == null ? '未知' : '¥' + row.shop.price }}</dd></div>
+        </dl>
+        <p v-if="comparison.people">{{ comparison.people }} 人估算 · {{ row.estimate || '暂无法估算' }}</p>
+        <p v-if="row.shop.hours">{{ row.shop.hours }}</p>
+        <p v-if="row.discount">{{ row.discount }}</p>
+        <div v-if="row.offer" class="cl-guide-comparison-offer" data-private>
+          <a :href="row.offer.url" :aria-label="'去原页查看' + row.shop.name + '的' + row.offer.title">
+            {{ row.offer.title }} <i class="el-icon-arrow-right" aria-hidden="true"></i>
+          </a>
+          <p>购券 {{ row.offer.price }} · 补差 {{ row.offer.topUp }} · 合计 <b>{{ row.offer.spend }}</b></p>
+          <p>核验于 {{ row.offer.time }}（北京时间）· 规则 {{ row.offer.version }}</p>
+        </div>
+        <guide-evidence v-for="item in row.evidence" :key="item.feature" :item="item"></guide-evidence>
+      </article>
+    </section>`,
+};
+
 export const GuideShops = {
-  components: { GuideMap, GuideVouchers },
+  components: { GuideMap, GuideVouchers, GuideEvidence, GuideComparison },
   props: { result: { type: Object, required: true } },
   data() {
-    return { map: false, selected: this.result.selected };
+    return { map: false, selected: this.result.selected, picks: [] };
+  },
+  watch: {
+    result(next) {
+      this.picks = [];
+      this.selected = next.selected;
+    },
   },
   computed: {
     count() { return this.result.rows.filter(row => row.mapped).length; },
@@ -209,10 +370,11 @@ export const GuideShops = {
       <section class="cl-guide-notes" v-if="result.notes" aria-label="笔记核验范围">
         <b>{{ result.notes.label }} · 已核对 {{ result.notes.progress }} 家</b>
         <span>本页候选 {{ result.notes.eligible }} 家{{ result.hasMore ? '，不含下一页' : '' }}</span>
-        <p>依据合成笔记快照 · {{ result.notes.date }}</p>
+        <p>{{ result.notes.delta ? "依据合成增量笔记" : "依据合成笔记快照" }} · {{ result.notes.date }}</p>
         <p>{{ result.notes.degraded ? '已降级 · ' : '' }}{{ result.notes.method }}<template v-if="result.notes.unfinished">，部分核验未完成</template></p>
         <p>缺少依据不表示没有。设施和环境仅供参考，实时空位请向商家确认。</p>
       </section>
+      <guide-comparison v-if="result.comparison" :comparison="result.comparison"></guide-comparison>
       <template v-if="result.rows.length">
         <div ref="switches" class="cl-guide-switches">
           <span>本页可标点 {{ count }} / {{ result.rows.length }} 家</span>
@@ -227,14 +389,21 @@ export const GuideShops = {
             :aria-current="String((map ? focus : selected) === shop.id)">
             <span class="cl-guide-number">{{ i + 1 }}</span>
             <div>
-              <a :href="'/shop-detail.html?id=' + shop.id" :aria-label="'进入' + shop.name">
-                <strong>{{ shop.name }}</strong><i class="el-icon-arrow-right" aria-hidden="true"></i>
-              </a>
+              <div class="cl-guide-place-head">
+                <a :href="'/shop-detail.html?id=' + shop.id" :aria-label="'进入' + shop.name">
+                  <strong>{{ shop.name }}</strong><i class="el-icon-arrow-right" aria-hidden="true"></i>
+                </a>
+                <label v-if="result.comparisonEnabled" class="cl-guide-compare-pick">
+                  <input type="checkbox" v-model="picks" :value="i + 1" :aria-label="'选择第' + (i + 1) + '家对比'"
+                    :disabled="picks.length >= 3 && !picks.includes(i + 1)">对比
+                </label>
+              </div>
               <div class="cl-guide-facts">
                 <b v-if="shop.score"><i class="el-icon-star-on" aria-hidden="true"></i>{{ shop.score }}</b>
                 <span v-if="shop.price != null">人均 ¥{{ shop.price }}</span>
                 <span v-if="shop.distance">{{ shop.distance }}</span>
               </div>
+              <p v-if="shop.hours" class="cl-guide-hours">{{ shop.hours }}</p>
               <button v-if="shop.mapped" class="cl-guide-address" :aria-label="'在地图查看' + shop.name"
                 @click="showMap(shop.id)">
                 <i class="el-icon-location-outline" aria-hidden="true"></i>{{ shop.address || "在地图上查看" }}
@@ -246,23 +415,20 @@ export const GuideShops = {
                 <i class="el-icon-reading" aria-hidden="true"></i>查安静程度
               </button>
             </div>
-            <article v-for="item in shop.evidence" :key="item.name" class="cl-guide-evidence" :data-verdict="item.verdict">
-              <div><b>{{ item.name }} · {{ item.time }}</b><span>{{ item.label }}</span></div>
-              <blockquote v-for="cite in item.quotes" :key="cite.key"
-                :id="cite.open ? 'cl-guide-source' : null" :tabindex="cite.open ? -1 : null">
-                <p>{{ cite.level }} · {{ cite.time }}</p>
-                <p>{{ cite.text }}</p>
-                <span>笔记 {{ cite.id }} · 第 {{ cite.segment + 1 }} 段</span>
-                <b v-if="cite.open">已复核原文片段</b>
-                <a v-else href="#cl-guide-source" :aria-label="'复核第' + (i + 1) + '家笔记 ' + cite.id + ' 原文'"
-                  @click.prevent="$emit('source', { number: i + 1, key: cite.key })">核对原文</a>
-              </blockquote>
-            </article>
+            <guide-evidence v-for="item in shop.evidence" :key="item.feature" :item="item" :number="i + 1"
+              reviewable @source="$emit('source', $event)"></guide-evidence>
             <guide-vouchers :shop="shop" :number="i + 1" :bill="result.bill"
               :focused="shop.id === result.selected || result.rows.length === 1"
+              @checkout="$emit('checkout', $event)"
               @ask="$emit('ask', $event)" @action="$emit('action', $event)"></guide-vouchers>
           </li>
         </ol>
+        <div v-if="result.comparisonEnabled" class="cl-guide-compare-tools" :class="{ 'is-picking': picks.length }">
+          <span aria-live="polite">{{ picks.length ? '已选 ' + picks.length + ' 家' : '勾选本页 2～3 家' }}</span>
+          <button type="button" class="cl-guide-compare-submit" :disabled="picks.length < 2 || picks.length > 3"
+            @click="$emit('compare', { source: result, picks })">对比已选门店</button>
+        </div>
+        <p v-if="result.comparisonEnabled" class="cl-guide-compare-hint">也可以问“第一家和第二家，晚餐哪家更安静？”</p>
       </template>
       <div class="cl-guide-pages" v-if="result.listVersion">
         <button v-if="result.page > 1" @click="$emit('ask', '上一页')">上一页</button>

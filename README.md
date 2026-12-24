@@ -1,13 +1,13 @@
 <div align="center">
 
-<h1><img src="frontend/assets/favicon.svg" width="32" alt=""> 觅城 · CityLens Agent 1.1</h1>
+<h1><img src="frontend/assets/favicon.svg" width="32" alt=""> 觅城 · CityLens Agent 1.5</h1>
 
 **从一篇探店笔记找到街角小店，或告诉「问问觅城」你的预算，再追问「第二家在哪里」。**
 
 <img src="docs/readme/stack.svg" width="100%" alt="Java 21、Spring Boot 4、MySQL、Redis、RocketMQ、Kafka、Vue"><br>
 <img src="docs/readme/agent-stack.svg" width="100%" alt="Python 3.12、FastAPI、LangGraph、Milvus 2.6.10">
 
-[**一键启动**](#快速开始)　·　[**助手使用指南**](agent/README.md)　·　[**模型密钥**](#模型密钥与自动降级)　·　[**界面演示**](#界面演示)　·　[**上一版说明**](https://github.com/miguelitomorales892-arch/citylens/releases/tag/agent-v1.0.1)　·　[**下载主分支源码**](https://github.com/miguelitomorales892-arch/citylens/archive/refs/heads/main.zip)
+[**一键启动**](#快速开始)　·　[**助手使用指南**](agent/README.md)　·　[**模型密钥**](#模型密钥与自动降级)　·　[**界面演示**](#界面演示)　·　[**v1.0.1 说明**](https://github.com/miguelitomorales892-arch/citylens/releases/tag/agent-v1.0.1)　·　[**下载主分支源码**](https://github.com/miguelitomorales892-arch/citylens/archive/refs/heads/main.zip)
 
 [项目功能](#项目功能) · [系统架构](#系统架构) · [管理后台](#管理后台) · [抢券与履约](#抢券与履约) · [缓存与消息](#缓存与消息) · [压测与故障恢复](#压测与故障恢复) · [构建与测试](#构建与测试)
 
@@ -17,9 +17,17 @@
 
 **在仓库根目录运行 `node dev/start.mjs` 即可启动整套应用。** 网页、Java 业务服务、Python 助手、Milvus 和业务中间件一起部署，示例数据和向量索引自动初始化。没有模型密钥也能运行。你可以直接逛店、领券和查订单，想对话找店时再打开首页的「问问觅城」。
 
-**1.1 增加对话进度。** 找店或核对笔记超过一秒时，助手可显示实际进度。断开进度流不会重发问题。查看[订阅与停用方式](agent/README.md#等待时能看到什么)。
+**想找一家适合聚餐的店？** 试问「多人聚餐，必须有包厢」，再从当前页选两三家比较。助手会列出门店信息和能核实的笔记依据。等候超过一秒时可查看[对话进度](agent/README.md#等待时能看到什么)。
 
-**保留 v1.0.1 的笔记混合检索。** 助手将关键词结果与 Milvus 向量结果按门店合并，再核对原文。首次启动自动建库，之后校验并复用索引。DeepSeek 和百炼可分别配置，留空时使用本地规则和本地特征向量。
+| 版本 | 问问觅城能做什么 | 默认启动时 |
+| --- | --- | --- |
+| 1.2 | 找不到符合条件的店时，试查单独放宽距离或人均上限的效果。由你选择是否调整 | 可用 |
+| 1.2 | 按吃饭、聚餐、聊天或办公场景找店，结合到店时间核对登记营业时段 | 可用 |
+| 1.3 | 对比当前页的 2～3 家店，按相同整单金额估算可核实的单券优惠 | 可用 |
+| 1.4 | 增量同步经批准的合成笔记，修改、移店、删除或撤权后复核引用 | 关闭，仅限隔离试验 |
+| 1.5 | 核对普通券后由本人点击确认，免费券领取，付费券仅创建待支付订单 | 关闭，仅限隔离试验 |
+
+默认使用[合成笔记快照](agent/README.md#notes)做关键词和向量混合检索。普通券领取、下单和付款仍在原站页面办理。两项[隔离试验](agent/README.md#isolated)只使用合成数据，原站 Java 业务无需部署它们。
 
 <a id="agent-demo"></a>
 
@@ -38,13 +46,15 @@
 
 | 操作 | 可以看到什么 |
 | --- | --- |
-| 输入「找美食，评分至少4.5，人均100以内」 | 列出 3 家符合条件的店，可切到地图查看位置 |
-| 追问「第二家在哪里」 | 沿用上轮列表，返回青瓦寿司屋，地址是蓝鹭街 7 号 |
-| 点击「清空对话」，再问「美食，必须有包厢」 | 核对 9 家店后，列出 1 家有明确笔记依据的店。点击「核对原文」查看相关片段 |
+| 输入「找美食，评分至少4.5，人均100以内」 | 查看符合条件的门店，可切到地图查看位置 |
+| 至少有两家时，追问「第二家在哪里」 | 沿用当前页的编号，核对店名和地址 |
+| 追问「对比第1家和第2家，整单200元，哪家用券更省」 | 按同一笔账单核对两店报价。规则不完整时会说明无法估价的原因 |
+| 点击「清空对话」，再问「今晚九点还能吃饭，最好安静」 | 核对登记营业时段，查看笔记对环境的描述 |
+| 清空后再问「美食，必须有包厢」 | 查看有明确笔记依据的门店，点击「核对原文」查看相关片段 |
 | 打开「授权」 | 可分别允许或撤销定位和个性化。授权只在本次对话生效 |
 | 有领券记录后，点击「查抢券进度」或「选择我的订单」 | 查看本人记录，核对抢券是否受理、是否建单、付款状态与订单流水 |
 
-助手会区分在售券、抢券入口是否开放和本人持有情况。领券、下单、付款和退款均由本人在相应页面操作。示例笔记来自固定的合成快照，不能据此确认实时空位。
+助手会区分在售券、抢券入口是否开放和本人持有情况。登记营业时间和探店笔记无法证明门店此刻接单或有空位。
 
 [助手设计与测试](agent/README.md) · [对话界面](frontend/scripts/agent/guide.js) · [Java 对话入口](src/main/java/com/citylens/controller/AgentTurnController.java) · [意图解析](agent/app/services/planner.py) · [笔记检索](agent/app/rag/service.py)
 
@@ -83,7 +93,7 @@
 
 | 场景 | 能做什么 | 实现入口 |
 | --- | --- | --- |
-| 问问觅城 | 用自然语言筛选门店，追问上轮结果，核对笔记依据、优惠券和本人订单进度 | [对话界面](frontend/scripts/agent/guide.js) · [Java 接口](src/main/java/com/citylens/controller/AgentTurnController.java) · [Python 服务](agent/README.md) |
+| 问问觅城 | 按场景找店，调整条件，对比多家门店，核对笔记、优惠券和本人订单进度 | [对话界面](frontend/scripts/agent/guide.js) · [Java 接口](src/main/java/com/citylens/controller/AgentTurnController.java) · [助手指南](agent/README.md) |
 | 找店 | 在列表和地图之间切换，按距离、价格或评分排序，筛选商圈和有券门店 | [店铺查询](src/main/java/com/citylens/service/impl/ShopServiceImpl.java) |
 | 收藏 | 分别收藏店铺和笔记，按时间倒序翻页或取消收藏，仅本人可见 | [收藏服务](src/main/java/com/citylens/service/impl/FavoriteServiceImpl.java) · [收藏页](frontend/scripts/favorites.js) |
 | 分享 | 发布图文笔记、搜索店内笔记、关注作者、查看共同关注、点赞和回复，接收站内消息 | [探店笔记](src/main/java/com/citylens/service/impl/BlogServiceImpl.java) · [消息订阅](src/main/java/com/citylens/service/impl/InboxStreamServiceImpl.java) |
@@ -334,9 +344,9 @@ sequenceDiagram
 
 [门店详情浏览](src/main/java/com/citylens/service/impl/BehaviorJournalServiceImpl.java)采用尽力投递。消息服务不可用时，这类访问统计可能缺失。[评论、点赞和关注](src/main/java/com/citylens/service/impl/ActivityServiceImpl.java)等行为有持久化发件记录，可继续跟踪投递进度。
 
-[107 个业务接口与 2 个运行状态入口](docs/api.md)按功能分组，可直接跳转到源码。访问网页代理时路径加 `/api`，直连 Java 服务时使用原路径。登录请求返回的令牌放在 `authorization` 请求头中。
+[110 个业务接口与 2 个运行状态入口](docs/api.md)按功能分组，可直接跳转到源码。访问网页代理时路径加 `/api`，直连 Java 服务时使用原路径。登录请求返回的令牌放在 `authorization` 请求头中。
 
-[前后端接口对照表](docs/frontend-coverage.md)列出用户前台、对话助手和管理后台直接使用的 96 个接口，标出替代路径、渠道回调和仅由服务端使用的接口。
+[前后端接口对照表](docs/frontend-coverage.md)列出页面直连的 99 个业务接口，包括[助手的 6 个接口](agent/README.md#web-api)。其中 3 个普通券接口仅供隔离试验。内部笔记同步接口由 Java 调用，不计入网页接口。
 
 ## 压测与故障恢复
 
@@ -353,7 +363,9 @@ sequenceDiagram
 
 ## 构建与测试
 
-**1.1 离线测试**包括 Java 构建 226 项、原有前端 169 项、对话进度前端 22 项和 Python 373 项。[启动测试](agent/tests/model/test_startup.py)覆盖两把密钥的四种组合、冷启动重试、准备期间的关键词回退，以及向量接口报错后避免重复计费请求。在线模型接口在自动化测试中使用模拟响应。
+**Agent 1.1 的历史测试记录**包括 Java 构建 226 项、原有前端 169 项、对话进度前端 22 项和 Python 373 项。这些数字仅对应 1.1。
+
+当前源码还包含[找店条件与场景](src/test/java/com/citylens/agent/ShopPlan12Test.java)、[多店对比](src/test/java/com/citylens/agent/orchestration/ShopComparisonTest.java)、[笔记增量同步](src/test/java/com/citylens/agent/notes/NoteSyncTest.java)和[普通券确认](src/test/java/com/citylens/agent/checkout/CheckoutTest.java)用例。[启动测试](agent/tests/model/test_startup.py)覆盖密钥组合、冷启动重试、关键词回退和向量接口异常。离线测试使用模拟响应。
 
 使用 JDK 21、Maven 3.9 和 Node.js 18+。前端依赖在本地提供，无需先执行 `npm install`。[Python 离线测试](agent/README.md#离线测试)另需 Python 3.12 和 uv。
 
@@ -362,7 +374,7 @@ mvn clean package
 npm --prefix frontend run check
 npm --prefix frontend test
 node dev/check-frontend-api.mjs
-node --test agent/tests/ui/progress.test.mjs
+node --test agent/tests/ui/progress.test.mjs agent/tests/ui/choices.test.mjs agent/tests/ui/compare.test.mjs agent/tests/ui/checkout.test.mjs
 ```
 
 默认 Maven 构建执行 Checkstyle 和独立测试。集成测试会清理专用库中的测试数据，使用单独的 [Compose 测试环境](dev/docker-compose.test.yml) 运行。

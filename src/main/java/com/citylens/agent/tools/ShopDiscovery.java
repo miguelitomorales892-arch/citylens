@@ -1,6 +1,7 @@
 package com.citylens.agent.tools;
 
 import com.citylens.agent.dto.TurnFailure;
+import com.citylens.agent.dto.TurnRequest.Location;
 import com.citylens.agent.tools.DiscoveryMapper.Bounds;
 import com.citylens.dto.Result;
 import com.citylens.dto.ShopSearchDTO;
@@ -124,7 +125,33 @@ public class ShopDiscovery {
       Double x,
       Double y,
       Double distance,
-      String reason) {}
+      String reason,
+      String openHours) {
+    /** 仅给本轮已授权的对比补充距离，绝不把新坐标带入原来的排序与半径。 */
+    public Item located(Location origin) {
+      Double meters =
+          origin == null || x == null || y == null
+              ? null
+              : metersBetween(origin.x(), origin.y(), x, y);
+      return new Item(
+          id, name, typeId, area, address, avgPrice, score, x, y, meters, reason, openHours);
+    }
+
+    public Item(
+        String id,
+        String name,
+        String typeId,
+        String area,
+        String address,
+        Long avgPrice,
+        Integer score,
+        Double x,
+        Double y,
+        Double distance,
+        String reason) {
+      this(id, name, typeId, area, address, avgPrice, score, x, y, distance, reason, null);
+    }
+  }
 
   public record Page(List<Item> items, boolean hasMore, boolean personalized, boolean changed) {
     public Page {
@@ -165,6 +192,12 @@ public class ShopDiscovery {
       selection = filtered(q, userId);
     }
     return hydrate(q, selection);
+  }
+
+  /** 仅核对放宽单项后的基础匹配，不申请新名额、不读画像或触发访问事件。 */
+  public boolean exists(Query query) {
+    query.validate();
+    return mapper.exists(query, Bounds.of(query));
   }
 
   private static List<?> rows(Result<?> result) {
@@ -287,7 +320,8 @@ public class ShopDiscovery {
       if (!(row instanceof Shop shop)
           || shop.getId() == null
           || map.put(shop.getId(), shop) != null) {
-        throw new TurnFailure(503);
+        // 不能用重复或非门店行替代已展示的序号，交由上层提示名单已变化。
+        return Map.of();
       }
     }
     return map;
@@ -299,10 +333,13 @@ public class ShopDiscovery {
       return new Page(List.of(), selection.more(), false, false);
     }
     if (ids.size() > q.size() || new HashSet<>(ids).size() != ids.size()) {
-      throw new TurnFailure(503);
+      return new Page(List.of(), selection.more(), false, true);
     }
     Map<Long, Shop> details = byId(rows(shops.queryShopsByIds(ids)));
     Map<Long, Shop> eligible = q.recommend() ? byId(mapper.eligible(ids)) : Map.of();
+    if (!ids.containsAll(details.keySet()) || !ids.containsAll(eligible.keySet())) {
+      return new Page(List.of(), selection.more(), false, true);
+    }
     List<Item> items = new ArrayList<>();
     boolean personal = false;
     for (Shop candidate : selection.shops()) {
@@ -330,7 +367,8 @@ public class ShopDiscovery {
               point ? s.getX() : null,
               point ? s.getY() : null,
               point && q.x() != null ? distance(q, s) : null,
-              reason));
+              reason,
+              s.getOpenHours()));
     }
     return new Page(items, selection.more(), personal, items.size() != ids.size());
   }
@@ -354,17 +392,21 @@ public class ShopDiscovery {
   }
 
   private static double distance(Query q, Shop s) {
-    double lat = Math.toRadians(q.y());
-    double other = Math.toRadians(s.getY());
+    double meters = metersBetween(q.x(), q.y(), s.getX(), s.getY());
+    int radius = q.radiusMeters() == null ? 5000 : q.radiusMeters();
+    // SQL 的反正弦与展示的反正切在边界上可能有亚微米级误差，不改变筛选结果。
+    return Math.abs(meters - radius) <= 1e-7 ? radius : meters;
+  }
+
+  private static double metersBetween(double x, double y, double targetX, double targetY) {
+    double lat = Math.toRadians(y);
+    double other = Math.toRadians(targetY);
     double a =
         Math.pow(Math.sin((other - lat) / 2), 2)
             + Math.cos(lat)
                 * Math.cos(other)
-                * Math.pow(Math.sin(Math.toRadians(s.getX() - q.x()) / 2), 2);
+                * Math.pow(Math.sin(Math.toRadians(targetX - x) / 2), 2);
     a = Math.min(1, Math.max(0, a));
-    double meters = 6371000.0 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    int radius = q.radiusMeters() == null ? 5000 : q.radiusMeters();
-    // SQL 的反正弦与展示的反正切在边界上可能有亚微米级误差，不改变筛选结果。
-    return Math.abs(meters - radius) <= 1e-7 ? radius : meters;
+    return 6371000.0 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 }

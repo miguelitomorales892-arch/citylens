@@ -45,7 +45,10 @@ class TurnTraceTest {
             null,
             new TurnReply.Coverage("page", 8, 8, 8, false),
             null,
-            new NoteReview.Coverage("s6", "i6", "2026-12-22", "prefer", 3, 3, 8, "keyword", true));
+            new NoteReview.Coverage("s6", "i6", "2026-12-22", "prefer", 3, 3, 8, "keyword", true),
+            null,
+            null,
+            null);
     TurnTrace.record(meters, reply, "find_shops", 1_000_000);
     assertTrue(output.getAll().contains("request=" + REQUEST));
     assertTrue(output.getAll().contains("tools=shops_vouchers_notes"));

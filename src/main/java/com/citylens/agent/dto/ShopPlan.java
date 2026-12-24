@@ -29,7 +29,15 @@ public record ShopPlan(
           "voucherNeed",
           "sort",
           "preferences.quiet",
-          "preferences.privateRoom");
+          "preferences.privateRoom",
+          "lockPrice",
+          "lockRadius",
+          "scene",
+          "visitDay",
+          "visitTime",
+          "facility",
+          "facility.socket",
+          "facility.wifi");
 
   public record Filters(Map<String, Object> values, int size) {
     public static Filters empty() {
@@ -88,7 +96,10 @@ public record ShopPlan(
       require(root.isObject() && id.equals(root.path("requestId").stringValue()));
       if ("clarify".equals(root.path("intent").stringValue())) {
         require(root.size() == 3);
-        return result(choice(root.path("reason"), Set.of("unsupported", "radius_limit")));
+        return result(
+            choice(
+                root.path("reason"),
+                Set.of("unsupported", "radius_limit", "budget_scope", "time_scope")));
       }
       require("find_shops".equals(root.path("intent").stringValue()));
       Integer limit = root.has("limit") ? number(root.path("limit"), 1, 20) : null;
@@ -123,7 +134,16 @@ public record ShopPlan(
                 case "minScore" -> number(node, 0, 50);
                 case "sort" -> choice(node, Set.of("default", "distance", "price", "score"));
                 case "voucherNeed" -> choice(node, Set.of("listed", "orderable", "applicable"));
-                case "recommend", "personalize" -> {
+                case "scene" -> choice(node, Set.of("dinner", "chat", "work", "group"));
+                case "visitDay" -> choice(node, Set.of("today", "tomorrow", "special"));
+                case "visitTime" -> {
+                  require(
+                      node.isString()
+                          && node.stringValue().matches("(?:[01][0-9]|2[0-3]):[0-5][0-9]"));
+                  yield node.stringValue();
+                }
+                case "facility" -> choice(node, Set.of("socket", "wifi", "both"));
+                case "recommend", "personalize", "lockPrice", "lockRadius", "facilityRequired" -> {
                   require(node.isBoolean());
                   yield node.booleanValue();
                 }
@@ -136,15 +156,40 @@ public record ShopPlan(
       for (JsonNode field : clear) {
         String key = choice(field, CLEARABLE);
         require(!delta.containsKey(key) && removed.add(key));
+        require(!key.startsWith("facility.") || !delta.containsKey("facility"));
       }
+      require(!delta.containsKey("facilityRequired") || delta.containsKey("facility"));
+      require(!removed.contains("maxPrice") || !Boolean.TRUE.equals(delta.get("lockPrice")));
+      require(!removed.contains("radiusMeters") || !Boolean.TRUE.equals(delta.get("lockRadius")));
       return new ShopPlan("discover", Map.copyOf(delta), Set.copyOf(removed), limit);
     } catch (JacksonException invalid) {
       throw new IllegalArgumentException();
     }
   }
 
+  /** 兼容旧规划器时，不能把“取消插座”一类的单项请求当成取消全部设施。 */
+  public boolean allowsFacilityChange(Filters old, String question) {
+    if (!old.on("facilityRequired")) {
+      return true;
+    }
+    if (changes.containsKey("facility")
+        && (!changes.get("facility").equals(old.text("facility"))
+            || Boolean.FALSE.equals(changes.get("facilityRequired")))) {
+      return false;
+    }
+    return removals.stream()
+        .filter(key -> key.startsWith("facility"))
+        .allMatch(key -> DiscoveryQuestion.allowsFacilityClear(question, key));
+  }
+
   public Filters apply(Filters old) {
     Map<String, Object> merged = new HashMap<>(old.values());
+    if (removals.contains("maxPrice")) {
+      merged.remove("lockPrice");
+    }
+    if (removals.contains("radiusMeters")) {
+      merged.remove("lockRadius");
+    }
     Map<String, String> preferences = new HashMap<>();
     if (merged.remove("preferences") instanceof Map<?, ?> previous) {
       previous.forEach((k, v) -> preferences.put((String) k, (String) v));
@@ -152,6 +197,12 @@ public record ShopPlan(
     for (String k : removals) {
       if (k.startsWith("preferences.")) {
         preferences.remove(k.substring("preferences.".length()));
+      } else if (k.equals("facility") || k.equals("facility." + merged.get("facility"))) {
+        merged.remove("facility");
+        merged.remove("facilityRequired");
+      } else if (k.startsWith("facility.") && "both".equals(merged.get("facility"))) {
+        // 只取消其中一项时，另一项继续沿用原来的强度。
+        merged.put("facility", k.equals("facility.socket") ? "wifi" : "socket");
       } else {
         merged.remove(k);
       }
