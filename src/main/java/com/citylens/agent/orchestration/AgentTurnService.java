@@ -7,6 +7,8 @@ import com.citylens.agent.dto.ShopPlan;
 import com.citylens.agent.dto.TurnFailure;
 import com.citylens.agent.dto.TurnReply;
 import com.citylens.agent.dto.TurnRequest;
+import com.citylens.agent.orchestration.TurnProgress.Sink;
+import com.citylens.agent.orchestration.TurnProgress.Stage;
 import com.citylens.agent.security.DiscoveryQuestion;
 import com.citylens.agent.security.PublicQuestion;
 import com.citylens.agent.session.TurnStore;
@@ -27,6 +29,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 /** 登记、单轮解析、只读查询、原子提交。等待 Python 时不持有数据库连接、事务或分布式锁。 */
 @Service
@@ -39,6 +42,7 @@ public class AgentTurnService implements IAgentTurnService {
   private final AgentReadTools tools;
   private final ShopConversation shops;
   private final OrderConversation orders;
+  private final TurnProgress streams;
   private final MeterRegistry meters;
 
   public AgentTurnService(
@@ -48,6 +52,7 @@ public class AgentTurnService implements IAgentTurnService {
       AgentReadTools tools,
       ShopConversation shops,
       OrderConversation orders,
+      TurnProgress streams,
       MeterRegistry meters) {
     this.store = store;
     this.limits = limits;
@@ -56,6 +61,7 @@ public class AgentTurnService implements IAgentTurnService {
     this.meters = meters;
     this.shops = shops;
     this.orders = orders;
+    this.streams = streams;
   }
 
   @Override
@@ -100,12 +106,47 @@ public class AgentTurnService implements IAgentTurnService {
     Receipt turn = store.begin(login, input);
     String id = input.clientTurnId();
     if (!turn.state().equals("execute")) {
+      if ("clear".equals(turn.outcome()) || "revoke".equals(turn.outcome())) {
+        streams.invalidate(turn.sessionId(), turn.version());
+      }
       return trace(replay(login, id, turn, input, start), "replay", start);
     }
     String target = OrderConversation.target(input, turn.reference());
     if (target != null) {
       return trace(diagnose(login, id, turn, input, target), "order", start);
     }
+    if (!streams.enabled() || !input.operation().equals("message")) {
+      return execute(login, turn, input, start, Sink.NONE);
+    }
+    var stream = streams.start(id, turn.requestId(), turn.sessionId(), turn.version(), start);
+    Stage terminal = Stage.INVALIDATED;
+    try {
+      TurnReply reply = execute(login, turn, input, start, stream);
+      if ("completed".equals(reply.executionState())) {
+        boolean degraded =
+            "unavailable".equals(reply.status())
+                || "partial".equals(reply.status())
+                || (reply.notes() != null && reply.notes().degraded());
+        terminal = degraded ? Stage.DEGRADED : Stage.DONE;
+      }
+      return reply;
+    } finally {
+      stream.finish(terminal);
+    }
+  }
+
+  @Override
+  public SseEmitter subscribe(String clientTurnId, String loginToken) {
+    Login login = new Login(loginToken);
+    if (!streams.enabled()) {
+      return null;
+    }
+    guard(login, "events", 4, 24);
+    return streams.subscribe(login, clientTurnId);
+  }
+
+  private TurnReply execute(Login login, Receipt turn, TurnRequest input, long start, Sink sink) {
+    String id = input.clientTurnId();
     String intent = input.operation().equals("order_options") ? "order_options" : "selected";
     if (input.operation().equals("message")) {
       intent = PublicQuestion.route(input.message());
@@ -119,6 +160,9 @@ public class AgentTurnService implements IAgentTurnService {
       if (local != null) {
         plan = ShopPlan.result(local);
       } else if (intent.equals("public") || search) {
+        if (search) {
+          sink.publish(Stage.PLANNING, null);
+        }
         long remaining = TimeUnit.NANOSECONDS.toMillis(remoteDeadline(start) - System.nanoTime());
         plan = planner.plan(turn.requestId(), input.message(), remaining, search);
         intent = plan.outcome();
@@ -126,7 +170,7 @@ public class AgentTurnService implements IAgentTurnService {
       }
       if (local != null || (search && !intent.equals("unavailable") && !intent.equals("limited"))) {
         return trace(
-            discover(login, id, turn, input, plan, false, start),
+            discover(login, id, turn, input, plan, false, start, sink),
             "voucher".equals(local) ? "voucher" : "find_shops",
             start);
       }
@@ -170,10 +214,11 @@ public class AgentTurnService implements IAgentTurnService {
       TurnRequest input,
       ShopPlan plan,
       boolean replay,
-      long start) {
+      long start,
+      Sink sink) {
     ShopConversation.View answer;
     try {
-      answer = shops.answer(login.user(), turn, input, plan, remoteDeadline(start));
+      answer = shops.answer(login.user(), turn, input, plan, remoteDeadline(start), sink);
     } catch (RuntimeException failure) {
       boolean limited = failure instanceof TurnFailure t && t.status() == 429;
       String outcome = limited ? "limited" : "unavailable";
@@ -280,7 +325,7 @@ public class AgentTurnService implements IAgentTurnService {
       return diagnose(login, id, turn, null, turn.reference());
     }
     if (turn.outcome().equals("discover")) {
-      return discover(login, id, turn, input, ShopPlan.result("replay"), true, start);
+      return discover(login, id, turn, input, ShopPlan.result("replay"), true, start, Sink.NONE);
     }
     Reading result = read(login, turn.outcome(), turn.reference());
     if (turn.outcome().equals("categories")

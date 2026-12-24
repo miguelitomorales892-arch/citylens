@@ -8,6 +8,8 @@ import com.citylens.agent.dto.TurnRequest;
 import com.citylens.agent.dto.TurnRequest.Location;
 import com.citylens.agent.notes.NoteQuestion;
 import com.citylens.agent.notes.NoteReview;
+import com.citylens.agent.orchestration.TurnProgress.Sink;
+import com.citylens.agent.orchestration.TurnProgress.Stage;
 import com.citylens.agent.orchestration.VoucherConversation.Focus;
 import com.citylens.agent.orchestration.VoucherConversation.Request;
 import com.citylens.agent.session.TurnStore.Receipt;
@@ -272,6 +274,11 @@ public class ShopConversation {
   }
 
   public View answer(String user, Receipt turn, TurnRequest input, ShopPlan plan, long deadline) {
+    return answer(user, turn, input, plan, deadline, Sink.NONE);
+  }
+
+  View answer(
+      String user, Receipt turn, TurnRequest input, ShopPlan plan, long deadline, Sink sink) {
     if (plan.outcome().equals("timed")) {
       plan = NoteQuestion.timedPreference(input.message());
     }
@@ -426,6 +433,7 @@ public class ShopConversation {
     return tools.shopRead(
         user,
         release -> {
+          sink.publish(Stage.SEARCHING, null);
           Long type = discovery.typeId(f.text("category"));
           if (type == null && f.text("category") != null) {
             return clarify(f, "category");
@@ -453,6 +461,7 @@ public class ShopConversation {
           Page current =
               find(user, type, f, at, profile, window, filter || !prefs.isEmpty() ? 20 : f.size());
           List<Long> candidates = current.items().stream().map(i -> Long.valueOf(i.id())).toList();
+          sink.publish(Stage.CANDIDATES, candidates.size());
           if (target != null && !candidates.contains(Long.valueOf(target))) {
             return clarify(f, "stale");
           }
@@ -467,8 +476,13 @@ public class ShopConversation {
           } else if (privateRead) {
             batch =
                 tools.voucherRead(
-                    user, () -> vouchers.batch(user, scope, bill, Long.valueOf(target)));
+                    user,
+                    () -> {
+                      sink.publish(Stage.CHECKING_VOUCHERS, scope.size());
+                      return vouchers.batch(user, scope, bill, Long.valueOf(target));
+                    });
           } else {
+            sink.publish(Stage.CHECKING_VOUCHERS, scope.size());
             batch = vouchers.batch(user, scope, screenBill, (Long) null);
           }
           // 后续仅处理已读快照和远程笔记，不能占用门店或券的本地读取名额。
@@ -494,6 +508,9 @@ public class ShopConversation {
               && !base.equals(last.base())
               && !batch.incomplete()) {
             return clarify(f, "stale");
+          }
+          if (!prefs.isEmpty() && !eligible.isEmpty()) {
+            sink.publish(Stage.CHECKING_NOTES, eligible.size());
           }
           NoteReview.Result reviewed =
               prefs.isEmpty()
@@ -569,6 +586,7 @@ public class ShopConversation {
             }
             Map<String, String> topics =
                 inspection.feature() == null ? prefs : Map.of(inspection.feature(), "prefer");
+            sink.publish(Stage.CHECKING_NOTES, 1);
             single =
                 notes.check(
                     new NoteReview.Query(

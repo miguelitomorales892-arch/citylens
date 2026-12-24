@@ -1,6 +1,6 @@
-# CityLens Agent v1.0.1 · 问问觅城
+# CityLens Agent 1.1 开发分支 · 问问觅城
 
-[v1.0.1 版本说明](https://github.com/miguelitomorales892-arch/citylens/releases/tag/agent-v1.0.1) · [下载完整源码](https://github.com/miguelitomorales892-arch/citylens/archive/refs/tags/agent-v1.0.1.zip) · [整站快速开始](../README.md#快速开始)
+[上一版 v1.0.1 说明](https://github.com/miguelitomorales892-arch/citylens/releases/tag/agent-v1.0.1) · [上一版源码](https://github.com/miguelitomorales892-arch/citylens/archive/refs/tags/agent-v1.0.1.zip) · [整站快速开始](../README.md#快速开始)
 
 在觅城首页告诉助手想吃什么、预算多少，再追问某家店的位置、笔记和优惠券。已有订单时，也能核对自己提交的抢券请求走到了哪一步。助手只查询和解释业务记录。领券、下单、支付、核销及退款仍由本人或有权限的人员在对应页面操作。
 
@@ -10,7 +10,7 @@
 
 ## 启动与登录
 
-准备好 Git、Node.js 18 或更高版本、已启动的 Docker 和 Compose v2。使用源码压缩包时可以跳过 Git。下文命令均从含 `pom.xml` 的仓库根目录执行，只有离线测试需要切换到 `agent` 目录。
+准备好 Git、Node.js 18 或更高版本、已启动的 Docker 和 Compose v2。可用[1.1 分支源码压缩包](https://github.com/miguelitomorales892-arch/citylens/archive/refs/heads/feature/agent-1.1-sse.zip)跳过 Git。下文命令均从含 `pom.xml` 的仓库根目录执行，只有离线测试需要切换到 `agent` 目录。
 
 ```bash
 node dev/start.mjs
@@ -149,6 +149,15 @@ sequenceDiagram
 | --- | --- |
 | `POST /api/agent/turns` | 提交一个问题或一个结构化动作，例如允许定位、选择订单或清空会话 |
 | `GET /api/agent/turns/{clientTurnId}` | 仅补查本人这轮的进度或最新结果。网络超时后优先补查，避免重复提交 |
+| `GET /api/agent/turns/{clientTurnId}/events` | 在登录会话内订阅已有轮次。仅发送本次实际执行的阶段和可选候选店数量 |
+
+### 等待时能看到什么
+
+试问「美食，必须有包厢」。一秒内完成时直接看答案。如果还在等待，[页面](../frontend/scripts/agent/progress.js)用带鉴权头的 fetch 订阅一次，可能显示「正在识别找店条件…」或「正在核对 9 家候选门店的笔记…」。9 只是示例，候选数量不代表已有包厢，更不代表实时空位。网络断流时继续等原回答。仅当提交结果不明或仍在处理时自动补查最多两次，之后可手动查看。
+
+[Java](../src/main/java/com/citylens/agent/orchestration/TurnProgress.java)只保留最新进度，每用户一条、每个 JVM 最多四条，沿用八秒轮次期限。进度流只在处理原问题的实例上可用。[只读校验](../src/main/resources/agent/progress.lua)在订阅和发送前核对登录、轮次、会话与授权。SSE 的事件名为 `progress`，数据只含 `clientTurnId`、递增的 `sequence`、`stage` 和可选的 `count`。结束信号不携带答案。退出、清空、撤权或换号会关闭旧流。
+
+将[前端配置](../frontend/assets/agent/config.json)的 `progress` 改为 `false` 后刷新页面，可停止发起订阅。要在服务端停用，在本机 `.env` 中设 `CITYLENS_AGENT_PROGRESS_ENABLED=false` 并重建 Java 容器。新订阅返回 204，原提问和本人回查继续可用。错过轮次或跨会话返回 404，超额返回 429。无需更换模型或修改业务表。
 
 例如，下面是[前端](../frontend/scripts/agent/guide.js)为首轮提问构造请求体的简化写法。每次新提问生成新的轮次编号。
 
@@ -167,7 +176,7 @@ const body = {
 
 ### Java 与 Python
 
-内部协议使用独立的服务令牌和 `Authorization: Bearer` 认证。请求携带关联编号，规划和检索请求还带有剩余时间预算。Python 不直连业务数据库，也不接收浏览器指定的任意工具调用。产品版本 v1.0.1、Python 包版本和内部协议 v2 各自独立编号。
+内部协议使用独立的服务令牌和 `Authorization: Bearer` 认证。请求携带关联编号，规划和检索请求还带有剩余时间预算。Python 不直连业务数据库，也不接收浏览器指定的任意工具调用。产品版本、Python 包版本和内部协议 v2 各自独立编号。
 
 | 从哪里读 | 重点 |
 | --- | --- |

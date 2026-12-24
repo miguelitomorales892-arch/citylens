@@ -230,6 +230,52 @@ class AgentTurnIT {
   }
 
   @Test
+  void eventStreamDoesNotStartWorkOrAcceptQueryCredentials() throws Exception {
+    String turn = id();
+    String path = "http://127.0.0.1:" + port + "/agent/turns/" + turn + "/events";
+    for (String suffix : List.of("", "?x=1")) {
+      var request =
+          HttpRequest.newBuilder(URI.create(path + suffix))
+              .header("Accept", "text/event-stream")
+              .header("Authorization", login)
+              .timeout(Duration.ofSeconds(3))
+              .build();
+      var response = http.send(request, HttpResponse.BodyHandlers.ofString());
+      verify(response, suffix.isEmpty() ? 404 : 400);
+    }
+    assertFalse(redis.hasKey("agent:v2:turn:" + turn));
+    assertFalse(redis.hasKey("agent:v2:seen:" + turn));
+    assertTrue(CALLS.isEmpty());
+  }
+
+  @Test
+  void onlyThisLoginAndRunningAttemptCanReadProgress() {
+    String id = id();
+    var input = TurnRequest.parse(message(id, "美食").getBytes(UTF_8));
+    var store = new TurnStore(redis, redis, redis, new SimpleMeterRegistry());
+    UserDTO buyer = new UserDTO();
+    buyer.setId(user);
+    UserHolder.saveUser(buyer);
+    try {
+      var owner = new TurnStore.Login(login);
+      var other = new TurnStore.Login(authorize(user));
+      var turn = store.begin(owner, input);
+      String attempt = turn.requestId();
+      assertTrue(store.canStream(owner, id, attempt, false));
+      assertFalse(store.canStream(owner, id, "other", false));
+      assertFalse(store.canStream(other, id, attempt, false));
+      assertFalse(store.canStream(owner, id, attempt, true));
+      store.commit(owner, input, attempt, "clarify");
+      assertTrue(store.canStream(owner, id, attempt, true));
+      assertFalse(store.canStream(owner, id, attempt, false));
+      redis.delete(RedisConstants.LOGIN_USER_KEY + login);
+      assertFalse(store.canStream(owner, id, attempt, true));
+    } finally {
+      UserHolder.removeUser();
+    }
+  }
+
+  @Test
   @ExtendWith(OutputCaptureExtension.class)
   void redisFailuresHavePrivateStageSpecificIncidentIds(CapturedOutput output) {
     String turn = id();

@@ -21,6 +21,7 @@ import tools.jackson.databind.json.JsonMapper;
 @ConditionalOnProperty(name = "citylens.agent.v2.enabled", havingValue = "true")
 public class AgentRequestFilter extends OncePerRequestFilter {
   private final Semaphore requests = new Semaphore(16);
+  private final Semaphore subscriptions = new Semaphore(4);
   private final MeterRegistry meters;
   private static final byte[] BUSY = new JsonMapper().writeValueAsBytes(Result.fail("助手繁忙，请稍后重试"));
 
@@ -40,7 +41,10 @@ public class AgentRequestFilter extends OncePerRequestFilter {
       HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws ServletException, IOException {
     response.setHeader("Cache-Control", "private, no-store");
-    if (!requests.tryAcquire()) {
+    // 建连不占提问和撤权的许可。异步连接另由 TurnProgress 持有至终止。
+    Semaphore permits =
+        request.getRequestURI().endsWith("/events") ? subscriptions : requests;
+    if (!permits.tryAcquire()) {
       AgentLimit.REQUEST_CONCURRENCY.record(meters);
       response.setStatus(429);
       response.setContentType("application/json;charset=UTF-8");
@@ -50,7 +54,7 @@ public class AgentRequestFilter extends OncePerRequestFilter {
     try {
       chain.doFilter(request, response);
     } finally {
-      requests.release();
+      permits.release();
     }
   }
 }

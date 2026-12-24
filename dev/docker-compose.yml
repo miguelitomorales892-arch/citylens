@@ -191,6 +191,7 @@ services:
     environment:
       SERVER_ADDRESS: '0.0.0.0'
       CITYLENS_AGENT_V2_ENABLED: 'true'
+      CITYLENS_AGENT_PROGRESS_ENABLED: '${CITYLENS_AGENT_PROGRESS_ENABLED:-true}'
       CITYLENS_AGENT_V2_URL: http://agent:8000
       CITYLENS_AGENT_TOKEN: '${CITYLENS_AGENT_TOKEN:?Set CITYLENS_AGENT_TOKEN in the environment file}'
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/citylens?sslMode=DISABLED&connectionTimeZone=UTC&characterEncoding=UTF-8

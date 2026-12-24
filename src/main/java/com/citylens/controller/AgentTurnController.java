@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.util.Collections;
 import java.util.regex.Pattern;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @RestController
 @ConditionalOnProperty(name = "citylens.agent.v2.enabled", havingValue = "true")
@@ -58,6 +60,26 @@ public class AgentTurnController {
     return Result.ok(turns.lookup(id, token));
   }
 
+  @GetMapping("/{clientTurnId}/events")
+  public ResponseEntity<SseEmitter> events(
+      @PathVariable String clientTurnId, HttpServletRequest request) {
+    request.setAttribute(STAGE, Stage.INPUT);
+    String id = TurnRequest.turnId(clientTurnId);
+    String token = login(request);
+    if (!"GET".equals(request.getMethod())) {
+      throw new TurnFailure(400);
+    }
+    request.setAttribute(STAGE, Stage.SERVICE);
+    SseEmitter stream = turns.subscribe(id, token);
+    if (stream == null) {
+      return ResponseEntity.noContent().build();
+    }
+    return ResponseEntity.ok()
+        .contentType(MediaType.TEXT_EVENT_STREAM)
+        .header("X-Accel-Buffering", "no")
+        .body(stream);
+  }
+
   private static String login(HttpServletRequest request) {
     if (Collections.list(request.getHeaders("Authorization")).size() != 1) {
       throw new TurnFailure(401);
@@ -74,7 +96,7 @@ public class AgentTurnController {
     Stage stage = request.getAttribute(STAGE) instanceof Stage value ? value : Stage.PRE_HANDLE;
     TurnFailure problem =
         exception instanceof TurnFailure known ? known : TurnFailure.unavailable(stage, exception);
-    var response = ResponseEntity.status(problem.status());
+    var response = ResponseEntity.status(problem.status()).contentType(MediaType.APPLICATION_JSON);
     if (problem.status() == 503) {
       response.header("X-Agent-Incident-Id", turns.reportIncident(problem));
     }

@@ -42,7 +42,7 @@ function verifiedTime(value) {
 
 function state() {
   return {
-    logged: false, busy: false, view: "welcome", draft: "", question: "",
+    logged: false, busy: false, view: "welcome", draft: "", question: "", progress: "",
     reply: "", cards: [], checked: "", orders: [], choosing: false, settings: false,
     grants: emptyGrants(), canClear: false, canCheck: false, shops: null,
     search: false, locateFailed: false, listVersion: null, needsPoint: false,
@@ -50,7 +50,12 @@ function state() {
   };
 }
 
-function mount() {
+function mount(progressEnabled) {
+  // 进度资源慢或暂不可用时，完整问答仍可立即使用。
+  let watchProgress;
+  if (progressEnabled) {
+    import("./progress.js").then(module => { watchProgress = module.watchProgress; }).catch(() => {});
+  }
   // 与首页 Vue 实例隔离。登录凭据只通过原站 API 封装发送到同源 Java。
   let owner = null, request = null, monitor = null;
   let context = null, pending = null, generation = 0;
@@ -85,7 +90,7 @@ function mount() {
     guide.$refs.panel.close();
   }
   function hideReplies(vm) {
-    Object.assign(vm, { reply: "", cards: [], checked: "", question: "", orders: [], choosing: false,
+    Object.assign(vm, { reply: "", cards: [], checked: "", question: "", progress: "", orders: [], choosing: false,
       shops: null, locateFailed: false, diagnosis: null, checking: false, selectedOrder: false });
   }
   function unavailable(vm, text) {
@@ -98,7 +103,9 @@ function mount() {
     context = null;
     Object.assign(vm, state(), { logged: true, view: "expired", reply: text });
   }
-  function error(vm, status, privateTurn = false) {
+  function error(vm, failure, privateTurn = false) {
+    if (failure.authUnavailable) return unavailable(vm, failure.message);
+    const { status } = failure;
     if (status === 401) {
       forget(vm);
       owner = session();
@@ -202,7 +209,15 @@ function mount() {
           else vm.locateFailed = true;
         }
         try {
-          const reply = await api("/agent/turns", { method: "POST", signal, body: envelope, quiet: true });
+          const submitted = api("/agent/turns", { method: "POST", signal, body: envelope, quiet: true });
+          const { profile, location } = vm.grants;
+          const stopProgress = watchProgress && payload.message && !turn.private
+            ? watchProgress(api, id, signal,
+              () => current(vm, stamp) && pending === turn && vm.logged
+                && profile === vm.grants.profile && location === vm.grants.location,
+              text => { vm.progress = text; })
+            : undefined;
+          const reply = await submitted.finally(stopProgress);
           if (!current(vm, stamp)) return;
           if (reply.success !== true) throw Error("Invalid envelope");
           if (display(vm, reply.data, turn)) return;
@@ -234,7 +249,7 @@ function mount() {
       }
       vm.reply = "还在处理，可以稍后查看进度。";
     } catch (e) {
-      if (current(vm, stamp)) error(vm, e.status, turn.private);
+      if (current(vm, stamp)) error(vm, e, turn.private);
     } finally {
       if (current(vm, stamp)) {
         vm.busy = false;
@@ -265,7 +280,7 @@ function mount() {
       vm.orders = reply.cards.filter(o => idPattern.test(String(o?.order_id)))
         .map(o => ({ id: String(o.order_id), title: String(o.title || "优惠券") }));
     } catch (e) {
-      if (current(vm, stamp)) error(vm, e.status);
+      if (current(vm, stamp)) error(vm, e);
     } finally {
       if (current(vm, stamp)) vm.busy = false;
     }
@@ -410,7 +425,8 @@ function mount() {
                 <div aria-live="polite" aria-atomic="true" class="cl-guide-answer" :data-private="checking || selectedOrder ? '' : null">
                   <div v-if="view === 'processing'">
                     <span class="cl-guide-pulse" aria-hidden="true"></span>
-                    {{ reply || (busy ? '正在处理…' : '本轮结果尚未确认') }}
+                    <span v-if="progress" class="cl-guide-progress">{{ progress }}</span>
+                    <span v-else>{{ reply || (busy ? '正在处理…' : '本轮结果尚未确认') }}</span>
                   </div>
                   <template v-else>
                     <div class="cl-guide-stamp">
@@ -483,11 +499,13 @@ async function enableGuide() {
     const response = await fetch("/assets/agent/config.json", {
       cache: "no-store", credentials: "omit", signal: controller.signal, redirect: "error",
     });
-    if (!response.ok || (await response.json())?.enabled !== true) return;
+    if (!response.ok) return;
+    const config = await response.json();
+    if (config?.enabled !== true) return;
     const style = document.createElement("link");
     style.rel = "stylesheet";
     style.href = "/assets/agent/guide.css";
-    style.onload = mount;
+    style.onload = () => mount(config.progress === true);
     document.head.append(style);
   } catch {
     // 可选配置缺失、离线或格式错误时，继续使用原站。

@@ -151,9 +151,10 @@
 
 ## 对话助手
 
-登录后使用本人会话，关闭时入口不可用。消息和结构化动作互斥。GET 仅回查本轮，禁止缓存或自动重发问题。
+登录后使用本人会话，关闭时入口不可用。GET 仅回查结果或订阅已有轮次，禁止缓存或自动重发问题。
 
 | 方法 | 路径 | 用途 |
 | --- | --- | --- |
 | POST | `/agent/turns` | [提交一轮消息或页面动作](../src/main/java/com/citylens/controller/AgentTurnController.java) |
 | GET | `/agent/turns/{clientTurnId}` | [查询本人轮次进度或最新结果](../src/main/java/com/citylens/controller/AgentTurnController.java) |
+| GET | `/agent/turns/{clientTurnId}/events` | [订阅本人正在执行的轮次，仅推送阶段与候选数量](../src/main/java/com/citylens/controller/AgentTurnController.java) |

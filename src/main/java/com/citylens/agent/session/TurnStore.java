@@ -36,6 +36,7 @@ public class TurnStore {
   private final MeterRegistry meters;
   private final DefaultRedisScript<String> script = new DefaultRedisScript<>();
   private final DefaultRedisScript<String> confirm = new DefaultRedisScript<>();
+  private final DefaultRedisScript<Long> progress = new DefaultRedisScript<>();
 
   @Autowired
   public TurnStore(StringRedisTemplate redis, GrantRedis grants, MeterRegistry meters) {
@@ -55,6 +56,8 @@ public class TurnStore {
     script.setResultType(String.class);
     confirm.setLocation(new ClassPathResource("agent/confirm-grant.lua"));
     confirm.setResultType(String.class);
+    progress.setLocation(new ClassPathResource("agent/progress.lua"));
+    progress.setResultType(Long.class);
   }
 
   public record Receipt(
@@ -139,6 +142,24 @@ public class TurnStore {
 
   public Receipt lookup(Login login, String tid) {
     return execute(login, tid, "get", "", "", "", "", "", "", "", "", "");
+  }
+
+  /** 订阅与事件发送只核对身份、授权版本和本次执行，不走会重新读取业务数据的回查。 */
+  public boolean canStream(Login login, String tid, String attempt, boolean completed) {
+    try {
+      return Long.valueOf(1L)
+          .equals(
+              redis.execute(
+                  progress,
+                  List.of(RedisConstants.LOGIN_USER_KEY + login.token, "agent:v2:turn:" + tid),
+                  login.user,
+                  login.owner,
+                  tid,
+                  attempt,
+                  completed ? "completed" : "processing"));
+    } catch (DataAccessException failure) {
+      throw TurnFailure.unavailable(Stage.LOOKUP, failure);
+    }
   }
 
   public Receipt commit(Login login, TurnRequest input, String attempt, String outcome) {
