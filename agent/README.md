@@ -4,7 +4,7 @@
 
 告诉「问问觅城」你想去哪、几点到、人均预算多少。它可以在没有结果时建议只改一项条件，按场景筛选门店，并排比较同页的两三家店。较慢的查询会显示[处理进度](#等待时能看到什么)。
 
-组合版启用了笔记授权和普通券确认。**笔记由作者逐篇授权，普通券由登录用户逐单确认。** 聊天消息不会授予笔记权限，也不会领取、建单或扣款。
+**作者逐篇授权后，助手才能引用相应的笔记。** 领取或购买普通券时，你需要登录并在券卡上逐单确认。仅发送聊天消息不会授权、领券、建单或扣款。
 
 <a id="start"></a>
 
@@ -28,7 +28,7 @@ node dev/start.mjs
 docker compose --env-file .env -f dev/docker-compose.yml exec -T redis redis-cli GET login:code:TEST_PHONE
 ```
 
-[整站快速开始](../README.md#快速开始)还介绍了端口设置、依赖服务和启动检查。网站日常的登录、找店、领券和订单页面直接调用 Java。组合版的 Java 启动前会等待助手专表初始化完成，无需等待 Python 或 Milvus。助手暂时不可用时，仍可从原站页面完成这些操作。
+[整站快速开始](../README.md#快速开始)还介绍了端口设置、依赖服务和启动检查。Java 服务会等助手所需的数据库表初始化完成后再启动，无需等待 Python 或 Milvus。登录、找店、领券和订单页面直接调用 Java 服务。即使助手暂时不可用，你仍可在这些页面完成操作。
 
 <a id="tour"></a>
 
@@ -42,7 +42,7 @@ docker compose --env-file .env -f dev/docker-compose.yml exec -T redis redis-cli
   <a href="../docs/readme/agent-notes-mobile.png"><img src="../docs/readme/agent-notes-mobile.png" width="32%" alt="核对薄荷舟清汤火锅的包厢笔记，已复核的片段显示店内有独立包厢。"></a>
 </p>
 
-点击图片可查看手机端原图，也可以[查看桌面端演示](../README.md#agent-demo)。以上为未配置模型密钥时的历史实拍。第三张图演示合成快照的引用样式。当前组合版使用作者授权的笔记，首次启动时不会出现这条示例引用。
+点击图片可查看手机端原图，也可以[查看桌面端演示](../README.md#agent-demo)。截图时未配置模型密钥。第三张图用模拟笔记展示引用样式。CityLens Agent 只引用作者已授权的站内笔记，因此首次启动时看不到图中的示例引用。
 
 这些问题不需要定位。「第一家」「第二家」始终指**当前列表**中的编号。筛选或翻页后，请对照新的卡片和地图。
 
@@ -145,7 +145,7 @@ docker compose --env-file .env -f dev/docker-compose.yml exec -T redis redis-cli
 
 ## 接口与源码
 
-[组合版 Compose](../dev/docker-compose.yml)为 Java 启用笔记授权、同步、检索和普通券确认，为 Python 启用本地索引。以下是排查配置时可对照的容器环境变量。它们由 Compose 写入容器，直接在 `.env` 添加同名项不会覆盖固定值。
+[默认的 Docker Compose 配置](../dev/docker-compose.yml)为 Java 服务启用笔记授权、同步、检索和普通券确认，为 Python 服务启用本地索引。以下是排查配置时可对照的容器环境变量。它们由 Compose 写入容器，直接在 `.env` 添加同名项不会覆盖固定值。
 
 | 功能 | Java | Python |
 | --- | --- | --- |

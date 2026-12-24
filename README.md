@@ -17,9 +17,9 @@
 
 **在仓库根目录运行 `node dev/start.mjs` 即可启动整套应用。** 网页、Java 业务服务、Python 助手、Milvus 和业务中间件一起部署，示例数据和向量索引自动初始化。没有模型密钥也能运行。你可以直接逛店、领券和查订单，想对话找店时再打开首页的「问问觅城」。
 
-## 组合版里的六项助手能力
+## CityLens Agent 能做什么
 
-| 你想做什么 | 怎样操作 | 助手会核对什么 |
+| 你想做什么 | 怎样操作 | 助手如何处理 |
 | --- | --- | --- |
 | 看对话进度 | 提问后等待超过一秒 | [SSE](agent/README.md#等待时能看到什么)只显示本轮实际阶段，断流不会重发问题 |
 | 放宽一个条件 | 没有匹配时查看「只改一项，重新找店」 | 分别试查距离或人均上限，保留锁定条件，点击后才更改 |
@@ -34,7 +34,7 @@
 
 ## 体验「问问觅城」
 
-先按评分和预算找店，再追问「第二家在哪里」。下图是使用示例数据、未配置模型密钥时的历史实拍。地图上高亮了当时列表里的第二家店，实际编号以当前结果为准。
+先按评分和预算找店，再追问「第二家在哪里」。下图使用示例数据，截图时未配置模型密钥。地图高亮了当时列表里的第二家店，实际编号以当前结果为准。
 
 <picture>
   <source media="(max-width: 650px)" srcset="docs/readme/agent-map-mobile.png">
@@ -105,7 +105,7 @@
 
 ## 系统架构
 
-Spring Boot 应用处理网页请求、定时任务和消息消费。登录、找店、收藏、领券和订单查询都由 Java 处理，无需经过助手。用户在对话框提问时，Java 会按需调用 Python 解析意图或检索笔记。Java 启动不等待 Python 就绪。若助手服务暂时不可用，依赖它的对话会提示暂时不可用，用户仍可直接使用原有页面。
+Spring Boot 应用处理网页请求、定时任务和消息消费。登录、找店、收藏、领券和订单查询都由 Java 处理，无需经过助手。用户在对话框提问时，Java 会按需调用 Python 解析意图或检索笔记。Java 启动不等待 Python 就绪。如果助手暂时不可用，你仍可在网站上找店、领券和查看订单。
 
 ```mermaid
 flowchart LR
@@ -130,7 +130,7 @@ flowchart LR
 
 以分类查询为例，浏览器请求 `GET /api/shop-type/list`。[Nginx](dev/nginx.conf) 将它转发为 Java 端的 `GET /shop-type/list`。查店详情时，应用还会尝试复用请求内缓存和进程内的 Caffeine，再访问共享缓存与数据库。网页上的抢券进度和站内消息使用 SSE，经同一个代理转发。
 
-[组合版 Compose](dev/docker-compose.yml)包含应用和依赖服务。[测试 Compose](dev/docker-compose.test.yml)使用独立数据库与消息服务，只用于集成测试和压测。日常体验请使用[一键启动](#快速开始)。
+[一键启动](#快速开始)使用[默认的 Docker Compose 配置](dev/docker-compose.yml)。Docker 会启动 Nginx，并将 [前端目录](frontend/) 和 [Nginx 配置文件](dev/nginx.conf) 挂载到容器中，无需在本机单独安装 Nginx。[测试配置](dev/docker-compose.test.yml)使用独立的数据库和消息服务，仅用于集成测试和压测。
 
 ### 源码导航
 
@@ -168,7 +168,7 @@ node dev/start.mjs
 
 ### 保留数据升级
 
-1. 保留原项目的 `.env`、`secrets/` 和 Docker 数据卷。更新源码前备份重要数据，沿用原 Compose 项目名和数据库凭据。不要运行带 `-v` 的 `down`。
+1. 保留现有的 `.env`、`secrets/` 和 Docker 数据卷。更新源码前备份重要数据，沿用原 Compose 项目名和数据库凭据。不要运行带 `-v` 的 `down`。
 2. 现有 `.env` 会保留原值。如果需要普通券确认卡，在本机设置 `CITYLENS_PAYMENT_MOCK_ENABLED=true`，保持沙箱和真实支付渠道关闭。缺少此变量或值为 `false` 时无法在助手内确认领券或建单。
 3. 从项目根目录再次执行 `node dev/start.mjs`。启动流程补齐缺少的助手表和主题，保留已有笔记同步控制行，重新读取助手密钥并核对示例索引。重启期间正在处理的对话可能短暂中断。
 
@@ -265,7 +265,7 @@ docker compose --env-file .env -f dev/docker-compose.yml --profile monitoring do
 
 新环境直接使用 `node dev/init-env.mjs` 生成的配置即可。Canal 在向 MySQL 注册副本时要求口令不超过 32 个 ASCII 字符。初始化脚本用 24 个随机字节生成 32 个字符，并保留已有 `.env` 文件。
 
-旧版若出现 `too long 'report-password'`，请只将本机 `.env` 的 `CANAL_PASSWORD` 换成 32 位随机字符串，可使用字母、数字、点、下划线和连字符。若出现枚举 `performance_schema` 被拒绝的错误，下面的命令也会补齐读取 `setup_consumers.NAME` 的权限。
+如果 Canal 报错 `too long 'report-password'`，请只将本机 `.env` 的 `CANAL_PASSWORD` 换成 32 位随机字符串，可使用字母、数字、点、下划线和连字符。若出现枚举 `performance_schema` 被拒绝的错误，下面的命令也会补齐读取 `setup_consumers.NAME` 的权限。
 
 已有数据卷且已创建 `canal` 账户时，在可短暂停服的时间执行以下命令。它们会重建相关容器，按当前配置更新该账户并保留数据卷。若需要升级独立测试环境，把文件名换成 `dev/docker-compose.test.yml`。
 
@@ -340,7 +340,7 @@ sequenceDiagram
 | 发送成功后未及时消费 | [超期任务](src/main/resources/mapper/BusinessOutboxMapper.xml)保留原事件编号重新排队，[消费端](src/main/java/com/citylens/service/impl/BusinessEventServiceImpl.java)按消费者组和事件编号去重 | 对照 `tb_message_inbox` 消费回执和订单状态流水，检查业务结果是否只生效一次 |
 | 库存对账刚好遇到订单提交 | [库存对账查询](src/main/resources/mapper/SeckillVoucherMapper.xml)在同一数据库快照中读取库存与订单。Redis 预占和 MySQL 落库之间可能存在短时差额 | 用 `GET /ops/seckill/{id}/reconcile` 核对活动，结合待处理预约判断差额来源 |
 
-上表按组合版 Compose 默认配置说明。只有同时开启 RocketMQ 和抢券消息履约，Stream 消费端才会把任务交给业务 Outbox。关闭其中任一开关时，消费端直接调用建单逻辑。两条路径都需要处理重复投递。
+上表描述的是 Docker Compose 默认配置下的处理流程。只有同时开启 RocketMQ 和抢券消息履约，Stream 消费端才会把任务交给业务 Outbox。关闭其中任一开关时，消费端直接调用建单逻辑。两条路径都需要处理重复投递。
 
 ## 缓存与消息
 
