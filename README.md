@@ -1,8 +1,8 @@
 <div align="center">
 
-<h1><img src="frontend/assets/favicon.svg" width="32" alt=""> 觅城 · CityLens Agent 1.5</h1>
+<h1><img src="frontend/assets/favicon.svg" width="32" alt=""> CityLens</h1>
 
-**告诉「问问觅城」你的预算与到店时间，比较同一页的门店，再决定领哪张券。**
+**在「问问觅城」里告诉 CityLens Agent 你的预算和到店时间，比较几家店，再决定领哪张券。**
 
 <img src="docs/readme/stack.svg" width="100%" alt="Java 21、Spring Boot 4、MySQL、Redis、RocketMQ、Kafka、Vue"><br>
 <img src="docs/readme/agent-stack.svg" width="100%" alt="Python 3.12、FastAPI、LangGraph、Milvus 2.6.10">

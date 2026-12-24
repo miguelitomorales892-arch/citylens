@@ -1,4 +1,4 @@
-# CityLens Agent 1.5 · 问问觅城
+# CityLens Agent
 
 [整站快速开始](../README.md#快速开始) · [保留数据升级](../README.md#upgrade) · [试一轮对话](#tour) · [笔记授权](#permission) · [确认普通券](#checkout) · [接口与源码](#protocol) · [验证与排错](#checks)
 
