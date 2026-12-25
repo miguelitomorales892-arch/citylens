@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="788" viewBox="0 0 1200 788" role="img" aria-labelledby="title desc">
+  <title id="title">CityLens 系统架构</title>
+  <desc id="desc">浏览器通过 Nginx 访问 Java 业务服务。Java 读写数据库和缓存、收发 RocketMQ 和 Kafka 消息，并按需调用 CityLens Agent。授权笔记在本机处理。</desc>
+  <style>
+    :root{--paper:#f0f6ff;--card:#ffffff;--rim:#c9dbff;--grid:#c9defd;--rule:#dee8f6;--ink:#112c55;--muted:#3e5878;--blue:#2654e4;--blueTint:#e9efff;--blueEdge:#bbd0ff;--teal:#007a74;--tealTint:#def7f4;--tealEdge:#a7e5dd;--violet:#6c43c9;--violetTint:#f0ebff;--violetEdge:#d3c5ff;--red:#df4644;--gold:#ca6309;--sky:#137db6}
+    @media(prefers-color-scheme:dark){
+      :root{--paper:#0d1932;--card:#142440;--rim:#2c4770;--grid:#243a60;--rule:#2c4261;--ink:#f2f7ff;--muted:#c1d3ed;--blue:#8cb2ff;--blueTint:#1b3467;--blueEdge:#345c9c;--teal:#5de1cd;--tealTint:#103b47;--tealEdge:#246067;--violet:#c7b2ff;--violetTint:#322860;--violetEdge:#5b4b87;--red:#ff8276;--gold:#ffb667;--sky:#6cccff}
+    }
+    text{font-family:Inter,"Segoe UI",Arial,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif}
+  </style>
+  <defs>
+    <linearGradient id="primary" x1="0" y1="0" x2="1" y2=".7">
+      <stop stop-color="#173eca"/><stop offset="1" stop-color="#306cff"/>
+    </linearGradient>
+    <pattern id="dot" width="18" height="18" patternUnits="userSpaceOnUse">
+      <circle cx="9" cy="9" r="1.3" fill="var(--grid)"/>
+    </pattern>
+  </defs>
+  <rect x="1" y="1" width="1198" height="786" rx="26" fill="var(--paper)" stroke="var(--rim)" stroke-width="1.5"/>
+  <rect x="2" y="2" width="1196" height="784" rx="25" fill="url(#dot)"/>
+  <g transform="translate(26 28)">
+  <rect x="0" y="0" width="286" height="114" rx="18" fill="var(--card)" stroke="var(--blueEdge)" stroke-width="2"/>
+  <g transform="translate(24 33) scale(1.5)" fill="none" color="#ffffff" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3"><path fill="#38BC8B" stroke="none" d="M0 3H32L16 30Z"/><path fill="#253e5e" stroke="none" d="M6 3H26L16 20Z"/><path fill="var(--card)" stroke="none" d="M11 3H21L16 11Z"/></g>
+  <text x="90" y="51" font-size="27" font-weight="700" fill="var(--ink)" text-anchor="start">Vue 前端</text>
+  <text x="90" y="84" font-size="20" font-weight="500" fill="var(--muted)" text-anchor="start">浏览器页面</text>
+  </g>
+  <g transform="translate(421 28)">
+  <rect x="0" y="0" width="285" height="114" rx="18" fill="var(--card)" stroke="var(--blueEdge)" stroke-width="2"/>
+  <g transform="translate(24 33) scale(1.5)" fill="none" color="#ffffff" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3"><path fill="#0b9f58" stroke="none" d="M16 0 30 8V24L16 32 2 24V8Z"/><path d="M10 22V10L22 22V10" stroke="#fff" stroke-width="3.2"/></g>
+  <text x="90" y="51" font-size="27" font-weight="700" fill="var(--ink)" text-anchor="start">Nginx</text>
+  <text x="90" y="84" font-size="20" font-weight="500" fill="var(--muted)" text-anchor="start">静态资源与反向代理</text>
+  </g>
+  <g transform="translate(818 28)">
+  <rect x="0" y="0" width="356" height="114" rx="18" fill="url(#primary)"/>
+  <path d="M279 0 L250 114H284L313 0Z M329 0L300 114H311L340 0Z" fill="#fff" opacity=".055"/>
+  <g transform="translate(24 33) scale(1.5)" fill="none" color="#ffffff" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3"><path stroke-width="2.5" d="M2 28H30 M5 13H24V17Q24 26 15 26H14Q5 26 5 17Z M24 14H27C33 14 31 22 24 21"/><path stroke="#ffda81" stroke-width="2.3" d="M11 9C7 5 14 5 11 1 M18 9C14 5 21 5 18 1"/></g>
+  <text x="90" y="51" font-size="27" font-weight="700" fill="#ffffff" text-anchor="start">Java 21</text>
+  <text x="90" y="84" font-size="20" font-weight="550" fill="#ffffff" text-anchor="start">Spring Boot 4 · 业务服务</text>
+  </g>
+  <path d="M313 94H409" fill="none" stroke="var(--blue)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M0 0 -12 -7 -12 7Z" transform="translate(419 94) rotate(0) scale(1)" fill="var(--blue)"/>
+  <text x="365.5" y="78" font-size="19" font-weight="650" fill="var(--blue)" text-anchor="middle">/api 请求</text>
+  <path d="M707 94H806" fill="none" stroke="var(--blue)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M0 0 -12 -7 -12 7Z" transform="translate(816 94) rotate(0) scale(1)" fill="var(--blue)"/>
+  <text x="761" y="78" font-size="19" font-weight="650" fill="var(--blue)" text-anchor="middle">去掉 /api</text>
+  <path d="M996 143V167Q996 180 983 180H218Q205 180 205 193V233" fill="none" stroke="var(--teal)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M996 143V167Q996 180 983 180H593Q580 180 580 193V233" fill="none" stroke="var(--blue)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M996 180V233" fill="none" stroke="var(--violet)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 7"/>
+  <circle cx="996" cy="180" r="5.5" fill="var(--blue)"/>
+  <circle cx="580" cy="180" r="5" fill="var(--blue)"/>
+  <path d="M0 0 -12 -7 -12 7Z" transform="translate(205 243) rotate(90) scale(1)" fill="var(--teal)"/>
+  <text x="222" y="222" font-size="20" font-weight="650" fill="var(--teal)" text-anchor="start">数据读写</text>
+  <path d="M0 0 -12 -7 -12 7Z" transform="translate(580 243) rotate(90) scale(1)" fill="var(--blue)"/>
+  <text x="597" y="222" font-size="20" font-weight="650" fill="var(--blue)" text-anchor="start">投递与消费</text>
+  <path d="M0 0 -12 -7 -12 7Z" transform="translate(996 243) rotate(90) scale(1)" fill="var(--violet)"/>
+  <text x="1013" y="222" font-size="20" font-weight="650" fill="var(--violet)" text-anchor="start">按需调用助手</text>
+  <g transform="translate(26 244)">
+  <rect x="0" y="0" width="358" height="518" rx="20" fill="var(--card)" stroke="var(--tealEdge)" stroke-width="1.75"/>
+  <path d="M1 92V20Q1 1 20 1H338Q357 1 357 20V92Z" fill="var(--tealTint)"/>
+  <g transform="translate(20 28) scale(1.125)" fill="none" color="var(--teal)" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3"><ellipse cx="16" cy="7" rx="12" ry="4.5"/><path d="M4 7V25C4 31 28 31 28 25V7M4 16C4 22 28 22 28 16"/></g>
+  <text x="70" y="43" font-size="26" font-weight="720" fill="var(--teal)" text-anchor="start">数据与缓存</text>
+  <text x="70" y="71" font-size="18.8" font-weight="500" fill="var(--ink)" text-anchor="start">业务存储与缓存失效</text>
+  <g transform="translate(22 125) scale(0.9375)" fill="none" color="var(--sky)" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3"><path d="M2 5C9 2 15 3 20 10C23 15 22 18 30 22L25 23L29 29C24 29 21 25 18 22C14 19 9 18 5 10Z"/><circle cx="8" cy="8" r="1" fill="currentColor" stroke="none"/><path d="M14 20L13 26L9 18"/></g>
+  <text x="68" y="137" font-size="24" font-weight="700" fill="var(--ink)" text-anchor="start">MySQL 8</text>
+  <text x="68" y="167" font-size="20" font-weight="500" fill="var(--muted)" text-anchor="start">MyBatis-Plus 读写业务数据</text>
+  <g transform="translate(22 230) scale(0.9375)" fill="none" color="var(--teal)" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3"><path d="M3 10H28M21 3L28 10 21 17M29 23H4M10 17L4 23 10 29"/></g>
+  <text x="68" y="242" font-size="24" font-weight="700" fill="var(--ink)" text-anchor="start">Canal</text>
+  <text x="68" y="272" font-size="20" font-weight="500" fill="var(--muted)" text-anchor="start">Java 拉取变更，刷新缓存</text>
+  <g transform="translate(22 335) scale(0.9375)" fill="none" color="var(--red)" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3"><path stroke="none" fill="currentColor" d="M1 10L16 4L31 10L16 16Z"/><path d="M2 16L16 22L30 16M2 22L16 28L30 22" stroke-width="3.4"/></g>
+  <text x="68" y="347" font-size="24" font-weight="700" fill="var(--ink)" text-anchor="start">Redis</text>
+  <text x="68" y="377" font-size="20" font-weight="500" fill="var(--muted)" text-anchor="start">会话、GEO、Lua、Stream</text>
+  <g transform="translate(22 440) scale(0.9375)" fill="none" color="var(--sky)" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3"><path d="M7 7H25V25H7ZM12 12H20V20H12ZM12 3V7M20 3V7M12 25V29M20 25V29M3 12H7M3 20H7M25 12H29M25 20H29"/></g>
+  <text x="68" y="452" font-size="24" font-weight="700" fill="var(--ink)" text-anchor="start">Memcached</text>
+  <text x="68" y="482" font-size="20" font-weight="500" fill="var(--muted)" text-anchor="start">多实例共享缓存</text>
+  <path d="M21 196.5H337" fill="none" stroke="var(--rule)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M21 301.5H337" fill="none" stroke="var(--rule)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M21 406.5H337" fill="none" stroke="var(--rule)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(401 244)">
+  <rect x="0" y="0" width="358" height="518" rx="20" fill="var(--card)" stroke="var(--blueEdge)" stroke-width="1.75"/>
+  <path d="M1 92V20Q1 1 20 1H338Q357 1 357 20V92Z" fill="var(--blueTint)"/>
+  <g transform="translate(20 28) scale(1.125)" fill="none" color="var(--blue)" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3"><rect x="3" y="4" width="26" height="18" rx="4"/><path d="M4 7L16 15 28 7M8 27H24"/></g>
+  <text x="70" y="43" font-size="26" font-weight="720" fill="var(--blue)" text-anchor="start">消息与任务</text>
+  <text x="70" y="71" font-size="18.8" font-weight="500" fill="var(--ink)" text-anchor="start">Java 负责投递和消费</text>
+  <g transform="translate(22 124) scale(0.9375)" fill="none" color="var(--gold)" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3"><path d="M10 14Q16 3 29 3Q29 16 18 22ZM11 13H6L2 18H10M19 21V26L14 30V22M6 22L2 26M10 25L6 29"/><circle cx="21" cy="11" r="2.3"/></g>
+  <text x="68" y="149" font-size="25" font-weight="700" fill="var(--ink)" text-anchor="start">RocketMQ</text>
+  <path d="M26 190h17" fill="none" stroke="var(--blue)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M0 0 -12 -7 -12 7Z" transform="translate(51 190) rotate(0) scale(0.75)" fill="var(--blue)"/>
+  <text x="65" y="197" font-size="19.5" font-weight="650" fill="var(--blue)" text-anchor="start">发送</text>
+  <text x="119" y="197" font-size="19.7" font-weight="500" fill="var(--muted)" text-anchor="start">履约与延迟任务</text>
+  <path d="M49 238h-17" fill="none" stroke="var(--teal)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M0 0 -12 -7 -12 7Z" transform="translate(24 238) rotate(180) scale(0.75)" fill="var(--teal)"/>
+  <text x="65" y="245" font-size="19.5" font-weight="650" fill="var(--teal)" text-anchor="start">消费</text>
+  <text x="119" y="245" font-size="19.7" font-weight="500" fill="var(--muted)" text-anchor="start">消息去重与履约处理</text>
+  <path d="M21 304H337" fill="none" stroke="var(--rule)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <g transform="translate(22 337) scale(0.9375)" fill="none" color="var(--blue)" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3"><path d="M13 12V8M13 20V24M17 14L23 10M17 18L23 22"/><circle cx="13" cy="16" r="5"/><circle cx="13" cy="5" r="3.2"/><circle cx="13" cy="27" r="3.2"/><circle cx="26" cy="8" r="3.3"/><circle cx="26" cy="24" r="3.3"/></g>
+  <text x="68" y="362" font-size="25" font-weight="700" fill="var(--ink)" text-anchor="start">Kafka</text>
+  <path d="M26 403h17" fill="none" stroke="var(--blue)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M0 0 -12 -7 -12 7Z" transform="translate(51 403) rotate(0) scale(0.75)" fill="var(--blue)"/>
+  <text x="65" y="410" font-size="19.5" font-weight="650" fill="var(--blue)" text-anchor="start">发送</text>
+  <text x="119" y="410" font-size="19.7" font-weight="500" fill="var(--muted)" text-anchor="start">行为事件与笔记变更</text>
+  <path d="M49 451h-17" fill="none" stroke="var(--teal)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M0 0 -12 -7 -12 7Z" transform="translate(24 451) rotate(180) scale(0.75)" fill="var(--teal)"/>
+  <text x="65" y="458" font-size="19.5" font-weight="650" fill="var(--teal)" text-anchor="start">消费</text>
+  <text x="119" y="458" font-size="19.7" font-weight="500" fill="var(--muted)" text-anchor="start">统计、热榜与笔记同步</text>
+  </g>
+  <g transform="translate(782 244)">
+  <rect x="0" y="0" width="392" height="518" rx="20" fill="var(--card)" stroke="var(--violetEdge)" stroke-width="1.75"/>
+  <path d="M1 92V20Q1 1 20 1H372Q391 1 391 20V92Z" fill="var(--violetTint)"/>
+  <g transform="translate(20 28) scale(1.125)" fill="none" color="var(--violet)" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3"><path d="M3 9Q3 4 9 4H23Q29 4 29 10V18Q29 24 23 24H15L8 29V24Q3 24 3 19Z"/><path d="M16 7Q17 13 23 14Q17 15 16 21Q15 15 9 14Q15 13 16 7" stroke="none" fill="currentColor"/></g>
+  <text x="70" y="43" font-size="26" font-weight="720" fill="var(--violet)" text-anchor="start">CityLens Agent</text>
+  <text x="70" y="71" font-size="18.8" font-weight="500" fill="var(--ink)" text-anchor="start">Python 3.12 · FastAPI · LangGraph</text>
+  <g transform="translate(22 121) scale(0.9375)" fill="none" color="var(--violet)" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3"><path d="M7 9L20 6M6 12L13 23M16 22L22 9M24 10L27 20M18 25L25 24M8 11L25 21"/><g fill="currentColor" stroke="none"><circle cx="5" cy="10" r="4"/><circle cx="22" cy="6" r="4"/><circle cx="15" cy="25" r="4"/><circle cx="27" cy="23" r="4"/></g></g>
+  <text x="68" y="133" font-size="24" font-weight="700" fill="var(--ink)" text-anchor="start">Milvus 2.6.10</text>
+  <text x="68" y="163" font-size="20" font-weight="500" fill="var(--muted)" text-anchor="start">向量建库与笔记检索</text>
+  <g transform="translate(22 205) scale(0.9375)" fill="none" color="var(--violet)" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3"><path d="M6 3H20L27 10V29H6ZM20 3V10H26M11 16H22M11 22H18"/></g>
+  <text x="68" y="217" font-size="24" font-weight="700" fill="var(--ink)" text-anchor="start">SQLite</text>
+  <text x="68" y="247" font-size="20" font-weight="500" fill="var(--muted)" text-anchor="start">本机索引 · 授权片段与版本</text>
+  <g transform="translate(22 289) scale(0.9375)" fill="none" color="var(--violet)" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3"><ellipse cx="16" cy="7" rx="12" ry="4.5"/><path d="M4 7V25C4 31 28 31 28 25V7M4 16C4 22 28 22 28 16"/></g>
+  <text x="68" y="301" font-size="24" font-weight="700" fill="var(--ink)" text-anchor="start">合成笔记快照</text>
+  <text x="68" y="331" font-size="20" font-weight="500" fill="var(--muted)" text-anchor="start">助手启动时校验示例数据</text>
+  <path d="M21 183H371" fill="none" stroke="var(--rule)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M21 267H371" fill="none" stroke="var(--rule)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="14" y="371" width="364" height="130" rx="14" fill="var(--violetTint)" stroke="var(--violetEdge)" stroke-width="1.4" stroke-dasharray="6 5"/>
+  <g transform="translate(25 383) scale(0.84375)" fill="none" color="var(--violet)" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3"><path d="M10 24H8A6 6 0 0 1 8 12A9 9 0 0 1 25 14A5 5 0 0 1 25 24H22M16 29V16M11 21L16 16 21 21"/></g>
+  <text x="64" y="403" font-size="21" font-weight="650" fill="var(--violet)" text-anchor="start">在线模型 · 需配置密钥</text>
+  <text x="32" y="440" font-size="20" font-weight="650" fill="var(--ink)" text-anchor="start">DeepSeek</text>
+  <text x="155" y="440" font-size="20" font-weight="500" fill="var(--muted)" text-anchor="start">解析公开问句</text>
+  <text x="32" y="477" font-size="20" font-weight="650" fill="var(--ink)" text-anchor="start">百炼</text>
+  <text x="155" y="477" font-size="20" font-weight="500" fill="var(--muted)" text-anchor="start">合成快照向量化</text>
+  </g>
+</svg>

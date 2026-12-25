@@ -154,26 +154,16 @@ node dev/start.mjs
 
 用户在「问问觅城」提问时，Java 按需调用 Python 解析意图或检索笔记。模型只处理允许的公开问题，门店信息、优惠和订单由 Java 读取并校验。
 
-```mermaid
-flowchart LR
-    UI["浏览器 · Vue"] -->|"页面和 /api 请求"| NG["Nginx"]
-    NG -->|"去掉 /api 前缀"| APP["Java 21 · Spring Boot 4"]
-    APP -->|"意图解析与笔记检索"| AG["Python 3.12 · FastAPI · LangGraph"]
-    AG -->|"建库与向量召回"| MV[("Milvus 2.6.10")]
-    AG -->|"授权片段与版本"| IDX[("SQLite · 本机增量索引")]
-    AG -.->|"启动校验"| SNAP["合成笔记快照"]
-    AG -.->|"有密钥时解析公开问句"| DS["DeepSeek"]
-    AG -.->|"有密钥时编码示例快照"| BL["百炼"]
-    APP -->|"MyBatis-Plus"| DB[("MySQL 8")]
-    APP -->|"共享缓存"| MC[("Memcached")]
-    APP <-->|"会话、GEO、Lua、Stream"| RD[("Redis")]
-    DB -->|"行变更"| CDC["Canal"]
-    CDC -->|"通知缓存失效"| APP
-    APP -->|"履约与延迟任务"| MQ["RocketMQ"]
-    MQ -->|"消费、去重"| APP
-    APP -->|"行为事件与笔记变更分主题投递"| KF["Kafka"]
-    KF -->|"统计、热榜与笔记同步"| APP
-```
+<picture>
+  <source media="(max-width: 760px)" srcset="docs/readme/architecture-mobile.svg">
+  <img src="docs/readme/architecture.svg" width="100%" alt="Vue 经 Nginx 访问 Java。Java 读写 MySQL、Redis 和 Memcached，从 Canal 拉取变更，收发 RocketMQ 和 Kafka 消息，并按需调用 CityLens Agent。助手在本机使用 Milvus 和 SQLite，配置密钥后可使用 DeepSeek 和百炼。">
+</picture>
+
+<div align="center">
+
+[查看大图](docs/readme/architecture.svg) · [Mermaid 源码](docs/readme/architecture.mmd)
+
+</div>
 
 以分类查询为例，浏览器请求 `GET /api/shop-type/list`。[Nginx](dev/nginx.conf) 将它转发为 Java 端的 `GET /shop-type/list`。查店详情时，应用还会尝试复用请求内缓存和进程内的 Caffeine，再访问共享缓存与数据库。网页上的抢券进度和站内消息使用 SSE，经同一个代理转发。
 

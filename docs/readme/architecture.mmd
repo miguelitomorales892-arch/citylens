@@ -1,0 +1,18 @@
+flowchart LR
+    UI["浏览器 · Vue"] -->|"页面和 /api 请求"| NG["Nginx"]
+    NG -->|"去掉 /api 前缀"| APP["Java 21 · Spring Boot 4"]
+    APP -->|"意图解析、笔记检索与同步"| AG["Python 3.12 · FastAPI · LangGraph"]
+    AG -->|"建库与向量召回"| MV[("Milvus 2.6.10")]
+    AG -->|"授权片段与版本"| IDX[("SQLite · 本机增量索引")]
+    SNAP["合成笔记快照"] -.->|"启动校验"| AG
+    AG -.->|"有密钥时解析公开问句"| DS["DeepSeek"]
+    AG -.->|"有密钥时编码示例快照"| BL["百炼"]
+    APP -->|"MyBatis-Plus"| DB[("MySQL 8")]
+    APP -->|"共享缓存"| MC[("Memcached")]
+    APP <-->|"会话、GEO、Lua、Stream"| RD[("Redis")]
+    DB -->|"binlog 行变更"| CDC["Canal"]
+    CDC -->|"Java 拉取变更并使缓存失效"| APP
+    APP -->|"履约与延迟任务"| MQ["RocketMQ"]
+    MQ -->|"消费、去重"| APP
+    APP -->|"行为事件与笔记变更分主题投递"| KF["Kafka"]
+    KF -->|"统计、热榜与笔记同步"| APP
