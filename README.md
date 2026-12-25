@@ -167,22 +167,98 @@ node dev/start.mjs
 
 ## 系统架构
 
-网页使用 Vue，Nginx 提供静态文件并代理 API。Java 负责登录、找店、收藏、领券、订单和核销。**网站的基本功能不依赖对话助手**，即使 Python 服务暂时不可用，你仍可从网页完成这些操作。
-
-用户在「问问觅城」提问时，Java 按需调用 Python 解析意图或检索笔记。模型只处理允许的公开问题，门店信息、优惠和订单由 Java 读取并校验。
+从左上角的 **浏览器** 开始，沿蓝色箭头经过 **Nginx** 到达 **Java**。Java 框内的每一行都属于同一个 Spring Boot 服务。绿色箭头表示数据读写和缓存更新，橙色表示消息投递与消费，紫色表示助手调用。虚线标出启动校验和可选的在线模型请求。
 
 <picture>
   <source media="(max-width: 760px)" srcset="docs/readme/architecture-mobile.svg">
-  <img src="docs/readme/architecture.svg" width="100%" alt="Vue 经 Nginx 访问 Java。Java 读写 MySQL、Redis 和 Memcached，从 Canal 拉取变更，收发 RocketMQ 和 Kafka 消息，并按需调用 CityLens Agent。助手在本机使用 Milvus 和 SQLite，配置密钥后可使用 DeepSeek 和百炼。">
+  <img src="docs/readme/architecture.svg" width="100%" alt="浏览器与 Java 经 Nginx 收发请求和响应。Java 读写 MySQL、Memcached 和 Redis，从 Canal 拉取变更，向 RocketMQ 与 Kafka 投递并消费消息。Java 按需调用 Python 解析条件或检索笔记，拿到候选片段编号后复核原文与授权。">
 </picture>
 
 <div align="center">
 
-[查看大图](docs/readme/architecture.svg) · [Mermaid 源码](docs/readme/architecture.mmd)
+[横版大图](docs/readme/architecture.svg) · [竖版大图](docs/readme/architecture-mobile.svg) · [Mermaid 源码](docs/readme/architecture.mmd)
 
 </div>
 
-以分类查询为例，浏览器请求 `GET /api/shop-type/list`。[Nginx](dev/nginx.conf) 将它转发为 Java 端的 `GET /shop-type/list`。查店详情时，应用还会尝试复用请求内缓存和进程内的 Caffeine，再访问共享缓存与数据库。网页上的抢券进度和站内消息使用 SSE，经同一个代理转发。
+<details>
+<summary><strong>展开横向关系图，跟着箭头查看各服务的请求和返回</strong></summary>
+
+```mermaid
+---
+config:
+  flowchart:
+    curve: basis
+    nodeSpacing: 58
+    rankSpacing: 72
+  theme: base
+  themeVariables:
+    edgeLabelBackground: "#ffffff"
+    lineColor: "#496994"
+    textColor: "#10234a"
+---
+flowchart LR
+    UI["浏览器 · Vue"] -->|"页面和 /api 请求"| NG["Nginx"]
+    NG -->|"去掉 /api 前缀"| APP["Java 21 · Spring Boot 4"]
+    APP -->|"意图解析、检索与同步"| AG["Python 3.12 · FastAPI · LangGraph"]
+    AG <-->|"建库与向量召回"| MV[("Milvus 2.6.10")]
+    AG <-->|"授权片段与版本"| IDX[("SQLite · 本机增量索引")]
+    AG -.->|"启动时读取并校验"| SNAP["合成笔记快照"]
+    AG -.->|"有密钥时解析公开问句"| DS["DeepSeek"]
+    AG -.->|"有密钥时编码合成快照"| BL["百炼"]
+    APP <-->|"MyBatis-Plus"| DB[("MySQL 8")]
+    APP <-->|"共享门店缓存"| MC[("Memcached")]
+    APP <-->|"会话、GEO、Lua、Stream"| RD[("Redis")]
+    DB -->|"binlog 行变更"| CDC["Canal"]
+    CDC -->|"Java 拉取变更，缓存失效"| APP
+    APP -->|"投递履约与延迟任务"| MQ["RocketMQ"]
+    MQ -->|"Java 消费、去重后执行"| APP
+    APP -->|"行为与笔记分主题投递"| KF["Kafka"]
+    KF -->|"统计、热榜与笔记同步"| APP
+    AG -->|"条件与片段标识"| APP
+    APP -->|"JSON 或 SSE 事件"| NG
+    NG -->|"静态资源、数据与事件"| UI
+
+    classDef web fill:#edf4ff,stroke:#7096ed,color:#143980,stroke-width:1.5px
+    classDef core fill:#2652dc,stroke:#1f4aca,color:#ffffff,stroke-width:2px
+    classDef agent fill:#f5f1ff,stroke:#a891e5,color:#54289b,stroke-width:1.5px
+    classDef data fill:#e9faf6,stroke:#51aa9e,color:#005d54,stroke-width:1.5px
+    classDef queue fill:#fff5e7,stroke:#ed9b50,color:#853600,stroke-width:1.5px
+    class UI,NG web
+    class APP core
+    class AG,MV,IDX,SNAP,DS,BL agent
+    class DB,MC,RD,CDC data
+    class MQ,KF queue
+    linkStyle 0,1,18,19 stroke:#376bd9,stroke-width:2px
+    linkStyle 2,3,4,5,6,7,17 stroke:#8862cd,stroke-width:2px
+    linkStyle 8,9,10,11,12 stroke:#0b9180,stroke-width:2px
+    linkStyle 13,14,15,16 stroke:#db7727,stroke-width:2px
+```
+
+</details>
+
+### 沿着箭头看三个例子
+
+**问「哪家店有包厢？」**　浏览器 → Nginx → Java ⇄ Python
+
+1. 浏览器提交 `POST /api/agent/turns`。[Nginx](dev/nginx.conf) 去掉 `/api` 前缀，把请求交给 Java。
+2. Java 核对会话，按需调用 Python [解析条件、检索笔记](agent/README.md#protocol)。Python 结合 SQLite 和 Milvus 返回候选片段编号和版本。
+3. Java [复核授权和原文](src/main/java/com/citylens/agent/notes/NoteRegistry.java#L58-L91)后返回答案。[SSE](agent/README.md#等待时能看到什么) 只传本轮进度，完整答案由原请求或回查接口返回。
+
+**门店搬家后，旧位置怎么清掉？**　MySQL → Canal → Java → 缓存
+
+1. MySQL 把门店坐标变更写入 binlog，Canal 订阅这条变更。
+2. [Java 主动拉取变更](src/main/java/com/citylens/cache/CanalCacheConsumer.java)，[清理门店详情缓存和相关地理索引](src/main/java/com/citylens/cache/CacheChangeProjector.java)。
+3. 再查详情时，按[缓存读取顺序](#缓存与消息)查找数据。请求内缓存、Caffeine、Memcached 和 Redis 都没有命中时，再查 MySQL。
+
+**抢券后拿到订单号，就算建单成功了吗？**　Redis → Java → RocketMQ → Java → MySQL
+
+1. 默认配置下，Redis Lua 预占限时券库存并写入 Stream。此时拿到订单号只代表请求已受理。
+2. Java 消费 Stream、登记预约并将履约任务写入 Outbox。[投递程序](src/main/java/com/citylens/service/impl/OutboxRelayServiceImpl.java)把任务发往 RocketMQ。
+3. Java 消费消息，去重后扣库存并建单。[预约状态](#抢券与履约)变为 `SUCCESS` 表示订单已落库。支付状态需要另查。
+
+Kafka 分开传递行为事件和笔记变更。Java 消费后更新统计和热榜，或通过[笔记同步任务](src/main/java/com/citylens/agent/notes/NoteSyncJob.java)向 Python 发送已核对的授权片段或删除指令。
+
+**网站的基本功能不依赖对话助手。** 即使 Python 服务暂时不可用，仍可登录、找店、收藏、领券、查看订单和核销。站内授权笔记在本机处理，[在线模型](#模型密钥与自动降级)只处理允许的公开问句或合成快照。
 
 [一键启动](#快速开始)使用[默认的 Docker Compose 配置](dev/docker-compose.yml)。Docker 会启动 Nginx，并将 [前端目录](frontend/) 和 [Nginx 配置文件](dev/nginx.conf) 挂载到容器中，无需在本机单独安装 Nginx。[测试配置](dev/docker-compose.test.yml)使用独立的数据库和消息服务，仅用于集成测试和压测。
 

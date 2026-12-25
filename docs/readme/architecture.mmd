@@ -1,18 +1,48 @@
+---
+config:
+  flowchart:
+    curve: basis
+    nodeSpacing: 58
+    rankSpacing: 72
+  theme: base
+  themeVariables:
+    edgeLabelBackground: "#ffffff"
+    lineColor: "#496994"
+    textColor: "#10234a"
+---
 flowchart LR
     UI["浏览器 · Vue"] -->|"页面和 /api 请求"| NG["Nginx"]
     NG -->|"去掉 /api 前缀"| APP["Java 21 · Spring Boot 4"]
-    APP -->|"意图解析、笔记检索与同步"| AG["Python 3.12 · FastAPI · LangGraph"]
-    AG -->|"建库与向量召回"| MV[("Milvus 2.6.10")]
-    AG -->|"授权片段与版本"| IDX[("SQLite · 本机增量索引")]
-    SNAP["合成笔记快照"] -.->|"启动校验"| AG
+    APP -->|"意图解析、检索与同步"| AG["Python 3.12 · FastAPI · LangGraph"]
+    AG <-->|"建库与向量召回"| MV[("Milvus 2.6.10")]
+    AG <-->|"授权片段与版本"| IDX[("SQLite · 本机增量索引")]
+    AG -.->|"启动时读取并校验"| SNAP["合成笔记快照"]
     AG -.->|"有密钥时解析公开问句"| DS["DeepSeek"]
-    AG -.->|"有密钥时编码示例快照"| BL["百炼"]
-    APP -->|"MyBatis-Plus"| DB[("MySQL 8")]
-    APP -->|"共享缓存"| MC[("Memcached")]
+    AG -.->|"有密钥时编码合成快照"| BL["百炼"]
+    APP <-->|"MyBatis-Plus"| DB[("MySQL 8")]
+    APP <-->|"共享门店缓存"| MC[("Memcached")]
     APP <-->|"会话、GEO、Lua、Stream"| RD[("Redis")]
     DB -->|"binlog 行变更"| CDC["Canal"]
-    CDC -->|"Java 拉取变更并使缓存失效"| APP
-    APP -->|"履约与延迟任务"| MQ["RocketMQ"]
-    MQ -->|"消费、去重"| APP
-    APP -->|"行为事件与笔记变更分主题投递"| KF["Kafka"]
+    CDC -->|"Java 拉取变更，缓存失效"| APP
+    APP -->|"投递履约与延迟任务"| MQ["RocketMQ"]
+    MQ -->|"Java 消费、去重后执行"| APP
+    APP -->|"行为与笔记分主题投递"| KF["Kafka"]
     KF -->|"统计、热榜与笔记同步"| APP
+    AG -->|"条件与片段标识"| APP
+    APP -->|"JSON 或 SSE 事件"| NG
+    NG -->|"静态资源、数据与事件"| UI
+
+    classDef web fill:#edf4ff,stroke:#7096ed,color:#143980,stroke-width:1.5px
+    classDef core fill:#2652dc,stroke:#1f4aca,color:#ffffff,stroke-width:2px
+    classDef agent fill:#f5f1ff,stroke:#a891e5,color:#54289b,stroke-width:1.5px
+    classDef data fill:#e9faf6,stroke:#51aa9e,color:#005d54,stroke-width:1.5px
+    classDef queue fill:#fff5e7,stroke:#ed9b50,color:#853600,stroke-width:1.5px
+    class UI,NG web
+    class APP core
+    class AG,MV,IDX,SNAP,DS,BL agent
+    class DB,MC,RD,CDC data
+    class MQ,KF queue
+    linkStyle 0,1,18,19 stroke:#376bd9,stroke-width:2px
+    linkStyle 2,3,4,5,6,7,17 stroke:#8862cd,stroke-width:2px
+    linkStyle 8,9,10,11,12 stroke:#0b9180,stroke-width:2px
+    linkStyle 13,14,15,16 stroke:#db7727,stroke-width:2px
