@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="165" viewBox="0 0 420 165" role="img" aria-labelledby="title">
+  <title id="title">Java 21 · Spring Boot 4 · Vue · MySQL 8 · Redis · RocketMQ · Kafka · Python 3.12 · FastAPI · LangGraph · Milvus 2.6 · Nginx · Docker</title>
+  <style>
+    :root{--ink:#182a48;--edge:#d8e2f0;--tag:#f8faff;--java:#e65a26;--spring:#59ae34;--mysql:#2189b2;--redis:#e13a35;--rocket:#ff942e;--kafka:#202a41;--milvus:#06a4c4;--langgraph:#7554d6}
+    @media(prefers-color-scheme:dark){:root{--ink:#eef4ff;--edge:#354460;--tag:#172237;--java:#ff996e;--spring:#98d693;--mysql:#82cfee;--redis:#ff8a7f;--rocket:#ffd269;--kafka:#f8edd9;--milvus:#78d9ef;--langgraph:#c3afff}}
+    text{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-weight:600;font-size:15px;letter-spacing:-.22px;fill:var(--ink)}
+  </style>
+  <g transform="translate(48 0)">
+    <rect x=".75" y=".75" width="92.5" height="34.5" rx="8" fill="var(--tag)" stroke="var(--edge)" stroke-width="1.2"/>
+    <g transform="translate(11 8) scale(.525)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"><g stroke="var(--java)">
+      <path d="M4 16h22v6a11 10 0 0 1-22 0z" fill="var(--java)" />
+      <path d="M27 17h2c9 0 7 11-3 10M2 36h29M11 10c-6-4 5-5 1-10M19 11c-4-4 4-5 2-9" />
+    </g></g>
+    <text x="60.5" y="23.5" text-anchor="middle">Java 21</text>
+  </g>
+  <g transform="translate(149 0)">
+    <rect x=".75" y=".75" width="141.5" height="34.5" rx="8" fill="var(--tag)" stroke="var(--edge)" stroke-width="1.2"/>
+    <g transform="translate(11 8) scale(.525)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"><g>
+      <path d="M5 30C-7 7 17 11 31 1c2 20-3 34-22 32l13-17z" fill="var(--spring)" stroke="var(--spring)" />
+      <path d="M3 35 23 15" stroke="var(--spring)" />
+    </g></g>
+    <text x="85" y="23.5" text-anchor="middle">Spring Boot 4</text>
+  </g>
+  <g transform="translate(299 0)">
+    <rect x=".75" y=".75" width="71.5" height="34.5" rx="8" fill="var(--tag)" stroke="var(--edge)" stroke-width="1.2"/>
+    <g transform="translate(11 8) scale(.525)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"><path fill="#38b585" d="M0 4H38L19 37Z"/><path fill="#304b68" d="M7 4H31L19 25Z"/><path fill="var(--tag)" d="M13 4H25L19 15Z"/></g>
+    <text x="50" y="23.5" text-anchor="middle">Vue</text>
+  </g>
+  <g transform="translate(5.5 43)">
+    <rect x=".75" y=".75" width="103.5" height="34.5" rx="8" fill="var(--tag)" stroke="var(--edge)" stroke-width="1.2"/>
+    <g transform="translate(11 8) scale(.525)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"><g stroke="var(--mysql)">
+      <ellipse cx="16" cy="7" rx="14" ry="6" fill="var(--mysql)" />
+      <path d="M2 7v22c0 8 28 8 28 0V7M2 18c0 8 28 8 28 0" />
+    </g></g>
+    <text x="66" y="23.5" text-anchor="middle">MySQL 8</text>
+  </g>
+  <g transform="translate(117.5 43)">
+    <rect x=".75" y=".75" width="82.5" height="34.5" rx="8" fill="var(--tag)" stroke="var(--edge)" stroke-width="1.2"/>
+    <g transform="translate(11 8) scale(.525)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"><g stroke="var(--redis)">
+      <path d="m0 9 17-8 17 8-17 8z" fill="var(--redis)" />
+      <path d="m0 17 17 8 17-8M0 25l17 8 17-8" stroke-width="4" />
+    </g></g>
+    <text x="55.5" y="23.5" text-anchor="middle">Redis</text>
+  </g>
+  <g transform="translate(208.5 43)">
+    <rect x=".75" y=".75" width="113.5" height="34.5" rx="8" fill="var(--tag)" stroke="var(--edge)" stroke-width="1.2"/>
+    <g transform="translate(11 8) scale(.525)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"><g>
+      <path d="M10 20C14 7 23 1 34 1c0 12-7 21-19 25zM12 19l-11-1 7-6 8 1M17 24l2 11 6-7-2-9" fill="var(--rocket)" stroke="var(--rocket)" />
+      <circle cx="24" cy="11" r="4" fill="white" />
+      <path d="m8 26-6 6m11-2-4 4m-5-13-3 3" stroke="#ff996e" />
+    </g></g>
+    <text x="71" y="23.5" text-anchor="middle">RocketMQ</text>
+  </g>
+  <g transform="translate(330.5 43)">
+    <rect x=".75" y=".75" width="82.5" height="34.5" rx="8" fill="var(--tag)" stroke="var(--edge)" stroke-width="1.2"/>
+    <g transform="translate(11 8) scale(.525)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"><g stroke="var(--kafka)">
+      <path d="M10 6v26m1-13 17-9m-17 9 17 9" />
+      <g fill="var(--kafka)">
+        <circle cx="10" cy="19" r="6" />
+        <circle cx="10" cy="4" r="3" />
+        <circle cx="10" cy="34" r="3" />
+        <circle cx="28" cy="10" r="4" />
+        <circle cx="28" cy="28" r="4" />
+      </g>
+    </g></g>
+    <text x="55.5" y="23.5" text-anchor="middle">Kafka</text>
+  </g>
+  <g transform="translate(28.5 86)">
+    <rect x=".75" y=".75" width="126.5" height="34.5" rx="8" fill="var(--tag)" stroke="var(--edge)" stroke-width="1.2"/>
+    <g transform="translate(11 8) scale(.525)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"><g>
+      <path d="M10 6Q10 1 19 1T28 6V12Q28 18 22 18H15Q8 18 8 25V28H6Q1 28 1 19T6 10H19V8H10Z" fill="#3083cb" />
+      <path d="M28 32Q28 37 19 37T10 32V26Q10 20 16 20H23Q30 20 30 13V10H32Q37 10 37 19T32 28H19V30H28Z" fill="#f6b21f" />
+      <circle cx="15" cy="5.5" r="1.8" fill="white" />
+      <circle cx="23" cy="32.5" r="1.8" fill="white" />
+    </g></g>
+    <text x="77.5" y="23.5" text-anchor="middle">Python 3.12</text>
+  </g>
+  <g transform="translate(163.5 86)">
+    <rect x=".75" y=".75" width="98.5" height="34.5" rx="8" fill="var(--tag)" stroke="var(--edge)" stroke-width="1.2"/>
+    <g transform="translate(11 8) scale(.525)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"><g>
+      <circle cx="19" cy="19" r="18" fill="#04aa91" />
+      <path d="M21 5 8 22h10l-2 11 14-18H20Z" fill="white" />
+    </g></g>
+    <text x="63.5" y="23.5" text-anchor="middle">FastAPI</text>
+  </g>
+  <g transform="translate(270.5 86)">
+    <rect x=".75" y=".75" width="119.5" height="34.5" rx="8" fill="var(--tag)" stroke="var(--edge)" stroke-width="1.2"/>
+    <g transform="translate(11 8) scale(.525)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"><g stroke="var(--langgraph)">
+      <path d="M19 5 5 19l14 14 14-14L19 5M5 19h28" />
+      <g fill="var(--langgraph)" stroke="none">
+        <circle cx="19" cy="5" r="5" />
+        <circle cx="5" cy="19" r="5" />
+        <circle cx="33" cy="19" r="5" />
+        <circle cx="19" cy="33" r="5" />
+      </g>
+    </g></g>
+    <text x="74" y="23.5" text-anchor="middle">LangGraph</text>
+  </g>
+  <g transform="translate(55 129)">
+    <rect x=".75" y=".75" width="113.5" height="34.5" rx="8" fill="var(--tag)" stroke="var(--edge)" stroke-width="1.2"/>
+    <g transform="translate(11 8) scale(.525)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"><g stroke="var(--milvus)">
+      <path d="M4 30V8l15 17L34 8v22" stroke-width="4" />
+      <g fill="var(--milvus)" stroke="none">
+        <circle cx="4" cy="8" r="4" />
+        <circle cx="34" cy="8" r="4" />
+        <circle cx="19" cy="25" r="4" />
+      </g>
+      <circle cx="19" cy="7" r="4" fill="#64d7b5" stroke="none" />
+    </g></g>
+    <text x="71" y="23.5" text-anchor="middle">Milvus 2.6</text>
+  </g>
+  <g transform="translate(177 129)">
+    <rect x=".75" y=".75" width="84.5" height="34.5" rx="8" fill="var(--tag)" stroke="var(--edge)" stroke-width="1.2"/>
+    <g transform="translate(11 8) scale(.525)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"><path fill="#0ca553" d="M19 0L35 9V28L19 37L3 28V9Z"/><path stroke="white" d="M12 26V11L26 26V11" stroke-width="4"/></g>
+    <text x="56.5" y="23.5" text-anchor="middle">Nginx</text>
+  </g>
+  <g transform="translate(270 129)">
+    <rect x=".75" y=".75" width="93.5" height="34.5" rx="8" fill="var(--tag)" stroke="var(--edge)" stroke-width="1.2"/>
+    <g transform="translate(11 8) scale(.525)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"><path fill="#1689e9" d="M0 19H28Q26 15 28 10Q32 12 33 16Q36 15 40 17Q38 21 33 21Q29 33 15 33Q2 33 0 19ZM2 13H7V18H2ZM8 13H13V18H8ZM14 13H19V18H14ZM20 13H25V18H20ZM8 7H13V12H8ZM14 7H19V12H14ZM14 1H19V6H14Z"/></g>
+    <text x="61" y="23.5" text-anchor="middle">Docker</text>
+  </g>
+</svg>

@@ -1,18 +1,39 @@
 <div align="center">
 <a id="citylens"></a>
+<img src="docs/readme/citylens.svg" width="288" alt="CityLens 觅城">
+<h3>AI 探店与本地生活交易平台</h3>
+<p>
 <picture>
-  <source media="(max-width: 650px)" srcset="docs/readme/citylens-mobile.svg">
-  <img src="docs/readme/citylens.svg" width="100%" alt="CityLens 觅城 · 地图找店、探店笔记与到店用券。杭州西湖的山影、石桥与小船。">
+  <source media="(max-width: 580px)" srcset="docs/readme/stack-mobile.svg">
+  <img src="docs/readme/stack.svg" width="766" alt="Java 21、Spring Boot 4、MySQL 8、Redis、RocketMQ、Kafka、Vue、Python 3.12、FastAPI、LangGraph、Milvus 2.6、Nginx、Docker">
 </picture>
+</p>
 </div>
 
 <div align="center">
 
-**[快速开始](#快速开始)** · **[界面演示](#界面演示)** · **[助手指南](agent/README.md)** · **[系统架构](#系统架构)**
+**[快速开始](#快速开始)** · **[架构图](#系统架构)** · **[助手指南](agent/README.md)** · **[压测报告](docs/seckill-load.md)**
 
 </div>
 
-**CityLens（觅城）** 把探店笔记、地图和优惠券放在一起。看到喜欢的店，可以直接查位置、收藏或领券。也可以打开「问问觅城」，让 **CityLens Agent** 按预算和到店时间帮你选店。
+<p align="center">
+<picture>
+  <source media="(max-width: 650px)" srcset="docs/readme/showcase-mobile.png">
+  <img src="docs/readme/showcase.png" width="100%" alt="CityLens 本地演示。左侧为杭州探店首页，右侧的 CityLens Agent 沿用筛选条件，在地图上标出第二家店。">
+</picture>
+</p>
+
+在 **CityLens（觅城）**，你可以从探店笔记找到地图上的店，比较优惠，领券后到店核销。<br>
+让 **CityLens Agent** 推荐几家人均 100 元以内的餐厅，再问「第二家在哪里？」它会在地图上标出对应门店。
+
+[界面演示](#界面演示) · [对话示例](#agent-demo) · [接口文档](docs/api.md)
+
+## 工程亮点
+
+- **限时抢券**　Redis Lua 原子预占库存，RocketMQ 异步履约。[两组单机压测](docs/seckill-load.md#消息服务暂停和恢复)逐笔核对了 **3,426 笔订单**，未发现超卖或重复单。
+- **多级缓存**　门店详情使用 Caffeine、Memcached 和 Redis。Java 通过 Canal 跟踪 MySQL 行变更，[让相关缓存失效](#缓存与消息)。
+- **笔记检索**　助手合并关键词与 Milvus 向量检索结果，引用前逐篇[复核授权和原文版本](src/main/java/com/citylens/agent/notes/NoteRegistry.java#L58-L91)。作者撤回授权后，新回答不再引用。
+- **领券幂等**　普通券需本人在卡片上确认。网络中断后可[回查结果或重试](src/main/java/com/citylens/agent/checkout/CheckoutService.java#L195-L249)，重复确认会返回原订单。
 
 ## 快速开始
 
@@ -146,11 +167,7 @@ node dev/start.mjs
 
 ## 系统架构
 
-<img src="docs/readme/stack.svg" width="100%" alt="Java 21、Spring Boot 4、MySQL、Redis、RocketMQ、Kafka、Vue">
-
 网页使用 Vue，Nginx 提供静态文件并代理 API。Java 负责登录、找店、收藏、领券、订单和核销。**网站的基本功能不依赖对话助手**，即使 Python 服务暂时不可用，你仍可从网页完成这些操作。
-
-<img src="docs/readme/agent-stack.svg" width="100%" alt="Python 3.12、FastAPI、LangGraph、Milvus 2.6.10">
 
 用户在「问问觅城」提问时，Java 按需调用 Python 解析意图或检索笔记。模型只处理允许的公开问题，门店信息、优惠和订单由 Java 读取并校验。
 
